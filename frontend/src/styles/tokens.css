@@ -1,0 +1,65 @@
+/* Design tokens — PRD_FRONTEND 8.1. Components use the Tailwind names from index.css, never hex codes. */
+
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --border: #e3e6eb;
+  --border-strong: #d5dae1;
+  --input-border: #c9cfd8;
+  --fg: #141a24;
+  --fg-2: #3a4352;
+  --fg-muted: #5f6878;
+  --placeholder: #6b7383;
+  --accent: #1f4fd1;
+  --accent-solid: #1f4fd1;
+  --accent-solid-fg: #ffffff;
+  --accent-soft: #eaf0fd;
+  --graph: #a84b0c;
+  --graph-soft: #fdf1e7;
+  --graph-border: #f1d3bc;
+  --success: #13794b;
+  --success-soft: #e7f5ee;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --danger-fg: #7a1a12;
+  --warn-soft: #fff6db;
+  --warn-fg: #5c3f00;
+  --neutral-chip: #eef0f3;
+  --disabled: #c9d3e6;
+  --disabled-fg: #ffffff;
+  --shadow-composer: 0 6px 24px rgb(20 26 36 / 0.06);
+  --logo-node-accent: #f2a65a;
+}
+
+.dark {
+  --bg: #0e1117;
+  --surface: #161b24;
+  --surface-2: #1f2531;
+  --border: #262d3a;
+  --border-strong: #2e3646;
+  --input-border: #3a4354;
+  --fg: #e8ecf2;
+  --fg-2: #b7c0ce;
+  --fg-muted: #8d97a8;
+  --placeholder: #7d8799;
+  --accent: #8eaeff;
+  --accent-solid: #2f5fe0;
+  --accent-solid-fg: #ffffff;
+  --accent-soft: #1a2a4d;
+  --graph: #f2a65a;
+  --graph-soft: #3a2414;
+  --graph-border: #5a3a22;
+  --success: #5bd39a;
+  --success-soft: #12301f;
+  --danger: #ff8a80;
+  --danger-soft: #3b1715;
+  --danger-fg: #ffb4ab;
+  --warn-soft: #3a2e0f;
+  --warn-fg: #f5d27a;
+  --neutral-chip: #232a36;
+  --disabled: #2a3550;
+  --disabled-fg: #7d8799;
+  --shadow-composer: 0 8px 28px rgb(0 0 0 / 0.35);
+  --logo-node-accent: #f2a65a;
+}
