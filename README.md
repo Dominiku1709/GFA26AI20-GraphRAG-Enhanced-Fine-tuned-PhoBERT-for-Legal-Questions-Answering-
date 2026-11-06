@@ -50,6 +50,27 @@ uv run pytest -m "not integration and not parity"
 python ../contract/validate_examples.py ..
 ```
 
+## Hạ tầng thật: PostgreSQL + pgvector, Neo4j, Redis (S1)
+Cần Docker Desktop (WSL2). Ollama chạy native trên máy, không nằm trong compose.
+
+```bash
+cp .env.example .env                        # máy đã có PostgreSQL native chiếm 5432: đặt POSTGRES_PORT=5433
+docker compose up -d --wait postgres neo4j redis
+cd backend
+uv run alembic upgrade head                 # tạo extension vector + bảng (PRD 9.1)
+uv run pytest -m integration                # kiểm 3 dịch vụ thật
+uv run python scripts/verify_inputs.py      # kiểm đầu vào của nhóm (PRD mục 3); thiếu => exit 1
+```
+
+| Dịch vụ | Image | Địa chỉ trên máy |
+|---|---|---|
+| PostgreSQL 18 + pgvector 0.8.7 | `pgvector/pgvector:0.8.7-pg18-trixie` | `127.0.0.1:${POSTGRES_PORT}` |
+| Neo4j 5.26 LTS Community | `neo4j:5.26.32-community` | Browser `http://localhost:7474`, Bolt `7687` |
+| Redis 8.8 | `redis:8.8.4-alpine` | `127.0.0.1:6379` |
+
+API trong container (tuỳ chọn): `docker compose --profile app up -d --build` (cổng 8000; hiện chạy chế độ mock).
+Dừng: `docker compose down` (giữ dữ liệu) · `docker compose down -v` (xoá cả volume).
+
 ## Nguồn số liệu
 Mọi số liệu đánh giá trong luận văn lấy từ repo nghiên cứu `legal-graphrag` tại tag cố định. Repo này chỉ phục vụ hệ thống và được kiểm bằng parity test (PRD mục 12.2).
 
