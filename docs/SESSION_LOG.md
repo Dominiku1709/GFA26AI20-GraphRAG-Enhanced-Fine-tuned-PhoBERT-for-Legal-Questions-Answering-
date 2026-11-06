@@ -130,19 +130,28 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - **1.3** `app/db/` (base có naming convention, `models.py` theo PRD 9.1, `session.py` async) + Alembic (template async; URL lấy từ `Settings`) + migration `0001`: `CREATE EXTENSION vector` và 4 bảng. Đã chạy upgrade → downgrade → upgrade; `alembic check` không thấy khác biệt giữa ORM và DB; `passages` chỉ có index btree, **không có index ANN** (D2).
 - Test: `tests/integration/test_infra.py` (6 test chạy trên dịch vụ thật: schema, không có index ANN, truy vấn exact của PRD 9.1 kèm phá hoà bằng `ordinal`, ràng buộc CHECK và xoá dây chuyền, Neo4j, Redis) và `tests/unit/test_integrity.py` (12 test).
 
+#### Làm thêm trong lúc chờ đầu vào (2026-11-06, người dùng: "cứ làm những gì có thể trước")
+- `verify_inputs.py` bị lỗi `UnicodeEncodeError` khi in tiếng Việt trên console Windows (cp1252); đã chuyển stdout sang UTF-8.
+- `qa_dev.jsonl` (50 câu) do nhóm đặt ở `data/qa/`; đã chép sang `backend/tests/parity/` theo PRD mục 3, theo yêu cầu của người dùng. `data/corpus/*` và `data/graph/*` đã có nhưng **chưa commit**, chờ `CHECKSUMS.sha256` xác nhận.
+- **Một phần 1.6 — `repositories/vector_store.py` (`PgVectorIndex`)**: thay thế trực tiếp `faiss.IndexFlatIP`. `search(x, k)` trả `(scores float32, ordinals int64)` dạng (n, k); khi `k` vượt số dòng thì điền `-FLT_MAX` / `-1` như FAISS. Không lọc hiệu lực. Dùng engine đồng bộ (thêm `psycopg[binary]` 3.3.8 bằng `uv add`, `db/session.create_sync_engine`) vì engine chạy trong worker thread. Integration test so trực tiếp với faiss trên 4.056 vector × 768 chiều có 20 nhóm trùng: cùng thứ tự, điểm lệch < 1e-5. Một câu truy vấn k=50 mất khoảng 15 ms.
+- **Một phần 1.7 — `core/parity.py` + `scripts/parity_check.py`**: cổng P1–P4 theo PRD 12.2. P2 chỉ chấp nhận đổi chỗ khi chênh điểm < 1e-5, kể cả hoà ở mục thứ 50, và liệt kê mọi lần đổi chỗ. Báo cáo Markdown ghi vào `docs/parity/`; trượt thì exit 1. Script hiện nhận file kết quả có sẵn; phần chạy engine mới để sinh file này làm cùng 1.6. 18 unit test dùng dữ liệu tự tạo.
+- `fix(config)`: host mặc định đổi từ `localhost` sang `127.0.0.1` (trong `config.py`, `.env.example`, `.env` cục bộ). Trên Windows, `localhost` thử `::1` trước trong khi compose chỉ mở cổng trên 127.0.0.1, nên mỗi kết nối psycopg chờ khoảng 130 giây (asyncpg khoảng 2 giây). Bộ integration giảm từ 277 giây xuống 6,7 giây.
+
 ### DoD (PRD mục 13) — chưa đạt, chưa có đầu vào
 - [ ] P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND` (1.4–1.8 chưa làm)
 - [ ] Số latency NxGraph vs Neo4j
 - [ ] Báo cáo parity đã commit
 
-### Kết quả kiểm tra
-- ruff: pass | pytest (như CI): 179 passed | pytest -m integration: 6 passed | verify_inputs: exit 1 (thiếu đầu vào — đúng như dự kiến)
+### Kết quả kiểm tra (2026-11-06, sau phần làm thêm)
+- ruff: pass | pytest (như CI): 195 passed / **15 failed** | pytest -m integration: 8 passed | verify_inputs: exit 1 (thiếu đầu vào)
+- 15 test fail là test contract và `client_id`. Nguyên nhân: contract đã lên **v2.0.0** (tài khoản người dùng + JWT thay `X-Client-Id`) nhưng backend vẫn làm theo v1.1.0. Người dùng chọn để nguyên (xem mục tồn đọng).
 
 ### Đầu vào còn thiếu (verify_inputs, 2026-11-06)
-- `data/CHECKSUMS.sha256` (rỗng), `data/corpus/units.jsonl`, `data/corpus/documents.json`, `data/graph/nodes.csv`, `data/graph/edges.csv`
+- `data/CHECKSUMS.sha256`: phải tính từ repo nghiên cứu tại tag đóng băng, không tính từ bản trong repo này.
 - `artifacts/index/F1-D2-s42/{faiss.index, meta.json}`, `artifacts/models/F1-D2-s42/` (thư mục rỗng)
-- `backend/tests/parity/qa_dev.jsonl`, `reference_dev50.jsonl`
+- `backend/tests/parity/reference_dev50.jsonl`
 - commit `chore(engine): vendor frozen engine source`
+- Đã có: `data/corpus/*`, `data/graph/*` (ngày sửa file 23/10, cần nhóm xác nhận đúng bản tại tag), `qa_dev.jsonl`.
 
 ### Vấn đề tồn đọng / quyết định phát sinh
 - Máy demo có dịch vụ **PostgreSQL 18 cài native** (`postgresql-x64-18`) chiếm cổng 5432. Tôi không đụng vào dịch vụ đó; file `.env` cục bộ đặt `POSTGRES_PORT=5433` (`.env.example` vẫn để 5432 cho cả nhóm). Máy cũng có container cũ của dự án khác (n8n, postgres, redis), không đụng tới.
@@ -151,6 +160,10 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - 1.4 (`migrate_vectors.py`) chưa viết: cần cấu trúc thật của `meta.json` (`ids`, `status`, `info`), viết trước thì phải đoán. 1.5 (`load_graph.py`) được port từ `load_neo4j.py` vendored, nên chờ commit engine.
 - Image API nặng 3,63 GB (torch CPU + transformers + scipy). Chấp nhận được vì profile `app` là tuỳ chọn.
 - Docker Desktop do Claude tự mở (không đòi đăng nhập). Ba container hạ tầng **đang chạy** (`restart: unless-stopped`); container API đã gỡ.
+- **Cần nhóm xác nhận: thứ tự phá hoà trong PRD 9.1.** PRD ghi `ORDER BY embedding <#> :q, ordinal` (tăng dần) và nói cột `ordinal` dùng "để phá hoà điểm giống FAISS". Đo thực tế với faiss-cpu 1.15.1, `IndexFlatIP` luôn xếp **id lớn hơn trước** khi hoà tuyệt đối (466/466 nhóm hoà; 4.056 × 768 chiều; k = 5/50/100). Tôi làm theo FAISS (`ordinal DESC`) và sửa `test_infra.py` cho khớp. Nếu theo đúng chữ trong PRD thì các đoạn có embedding trùng nhau sẽ đổi chỗ so với tham chiếu, làm lệch thứ hạng RRF và có thể trượt P2/P3. Đề xuất sửa câu SQL ở PRD 9.1 thành `ordinal DESC`.
+- **Contract v2.0.0 mâu thuẫn với PRD 2.0**: contract có tài khoản người dùng, PRD 2.2/G5/D16 ghi người dùng ẩn danh. `docs/PRD_FRONTEND.md` phụ lục C ghi rằng sửa PRD backend là việc của nhóm và hoãn tới sau FS6. Ảnh hưởng lên S1: chỉ có migration `0001` đang dùng `conversations.client_id`, sau này thêm migration mới là xong. Người dùng chọn để 15 test đỏ cho tới khi PRD được cập nhật.
+- Thêm dependency runtime `psycopg[binary]` (PRD 6 chỉ ghi asyncpg): engine cần truy vấn vector **đồng bộ** từ worker thread. Phần async (API, repositories) vẫn dùng asyncpg.
+- Còn để ngỏ: có dừng ở Pha A hay không (quyết sau parity lần 1); có xoá `PRD.md` ở gốc repo và file zip bootstrap hay không; chưa có git remote nên CI trên GitHub vẫn chưa kiểm.
 
 ### Sign-off
 - Người duyệt: … | Ngày: … | Ghi chú: (S1 chưa xong — sign-off sau parity)
