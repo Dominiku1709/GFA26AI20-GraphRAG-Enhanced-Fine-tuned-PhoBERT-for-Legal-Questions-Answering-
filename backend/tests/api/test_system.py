@@ -1,0 +1,114 @@
+from collections.abc import Callable
+
+from fastapi.testclient import TestClient
+
+from tests.conftest import API
+from tests.helpers import example_json
+
+
+def test_health_mock(client: TestClient) -> None:
+    response = client.get(f"{API}/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["components"]["engine"] == {"state": "up", "latency_ms": None, "detail": "mock"}
+    assert {c["state"] for name, c in body["components"].items() if name != "engine"} == {"disabled"}
+
+
+def test_request_id_generated_and_echoed(client: TestClient) -> None:
+    generated = client.get(f"{API}/health").headers["X-Request-Id"]
+    assert generated.startswith("req-")
+    assert client.get(f"{API}/health", headers={"X-Request-Id": "abc-123"}).headers["X-Request-Id"] == "abc-123"
+    unsafe = client.get(f"{API}/health", headers={"X-Request-Id": "bad id\twith spaces"}).headers["X-Request-Id"]
+    assert unsafe.startswith("req-")
+
+
+def test_meta(client: TestClient) -> None:
+    body = client.get(f"{API}/meta").json()
+    assert body["qa_mode"] == "mock"
+    assert body["api_version"] == "1.1.0"
+    assert body["prompt_sha"] == "b1907aa72cee"
+    assert body["config_version"] == "b4c24a0975c8"
+    assert body["limits"] == {"max_question_chars": 1000, "questions_per_minute": 10, "max_queue": 8}
+    assert body["texts"] == example_json("meta.json")["texts"]
+
+
+def test_documents(client: TestClient) -> None:
+    body = client.get(f"{API}/documents").json()
+    assert body == example_json("documents.json")
+
+
+def test_unit_from_example(client: TestClient) -> None:
+    assert client.get(f"{API}/units/ND332_2026.D9.K5").json() == example_json("unit.json")
+
+
+def test_unit_from_citation(client: TestClient) -> None:
+    body = client.get(f"{API}/units/L116_2025.D7.K2.Pg").json()
+    assert (body["level"], body["number"], body["parent_id"]) == ("point", "g", "L116_2025.D7.K2")
+
+
+def test_unit_not_found(client: TestClient) -> None:
+    for unit_id in ("L91_2025.D999", "bad id!"):
+        response = client.get(f"{API}/units/{unit_id}")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_unknown_route_and_method_are_error_responses(client: TestClient) -> None:
+    missing = client.get(f"{API}/nope")
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "NOT_FOUND"
+    wrong_method = client.put(f"{API}/health")
+    assert wrong_method.status_code == 405
+    assert wrong_method.json()["error"]["request_id"] == wrong_method.headers["X-Request-Id"]
+
+
+def test_unhandled_error_is_internal(make_client: Callable[..., TestClient]) -> None:
+    client = make_client()
+
+    async def boom() -> None:
+        raise RuntimeError("boom")
+
+    client.app.add_api_route(f"{API}/boom", boom)  # type: ignore[attr-defined]
+    response = client.get(f"{API}/boom")
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL"
+    assert response.json()["error"]["request_id"] == response.headers["X-Request-Id"]
+
+
+def test_cors(client: TestClient) -> None:
+    preflight = client.options(
+        f"{API}/conversations",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "X-Client-Id, Content-Type, X-Mock-Scenario",
+        },
+    )
+    assert preflight.status_code == 200
+    allowed = preflight.headers["access-control-allow-headers"].lower()
+    assert "x-client-id" in allowed and "x-mock-scenario" in allowed
+    response = client.get(f"{API}/health", headers={"Origin": "http://localhost:5173"})
+    exposed = response.headers["access-control-expose-headers"].lower()
+    assert "x-request-id" in exposed and "retry-after" in exposed
+
+
+def test_cors_demo_does_not_allow_mock_header(make_client: Callable[..., TestClient]) -> None:
+    client = make_client(app_env="demo")
+    preflight = client.options(
+        f"{API}/conversations",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "X-Mock-Scenario",
+        },
+    )
+    assert preflight.status_code == 400
+
+
+def test_mock_header_not_in_openapi(client: TestClient) -> None:
+    assert "X-Mock-Scenario" not in client.get("/openapi.json").text
+
+
+def test_docs_page(client: TestClient) -> None:
+    assert client.get("/docs").status_code == 200

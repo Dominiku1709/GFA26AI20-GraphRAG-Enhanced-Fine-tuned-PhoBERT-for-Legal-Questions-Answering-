@@ -1,0 +1,276 @@
+import time
+from collections.abc import Callable
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.conftest import API
+from tests.helpers import assert_matches, event_shape, example_json, example_sse, parse_sse
+
+QUESTION = "Nộp xong bộ hồ sơ xin giấy phép bán sản phẩm an ninh mạng thì chờ bao lâu Bộ Công an trả lời?"
+SSE = {"Accept": "text/event-stream"}
+# Fields that depend on the request (ids, clock) and are not compared with the examples.
+VOLATILE = {"id", "conversation_id", "reply_to", "created_at", "completed_at", "timings_ms", "as_of"}
+
+
+def ask(
+    client: TestClient,
+    conversation_id: str,
+    headers: dict[str, str],
+    *,
+    sse: bool = False,
+    scenario: str | None = None,
+    **body: Any,
+) -> Any:
+    extra = {**(SSE if sse else {}), **({"X-Mock-Scenario": scenario} if scenario else {})}
+    return client.post(
+        f"{API}/conversations/{conversation_id}/messages",
+        json={"content": QUESTION, **body},
+        headers={**headers, **extra},
+    )
+
+
+def stable(message: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in message.items() if k not in VOLATILE}
+
+
+def test_json_mode_answered(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    response = ask(client, conversation_id, headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert stable(body) == stable(example_json("assistant_message_answered.json"))
+    conversation = client.get(f"{API}/conversations/{conversation_id}", headers=headers).json()
+    assert conversation["title"] == QUESTION[:60]
+    assert conversation["message_count"] == 2
+    assert conversation["last_message_at"] == body["completed_at"]
+
+
+def test_sse_answered(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    response = ask(client, conversation_id, headers, sse=True)
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["x-accel-buffering"] == "no"
+    frames = parse_sse(response.text)
+    expected = [s for s in event_shape(example_sse("sse_answered.txt")) if s != "status:queued"]
+    assert event_shape(frames) == expected
+    created, answer, done = frames[0][1], frames[-2][1], frames[-1][1]
+    assert created["user_message"]["content"] == QUESTION
+    assert created["assistant_message_id"] == answer["id"] == done["assistant_message_id"]
+    assert answer["reply_to"] == created["user_message"]["id"]
+    assert done["timings_ms"] == answer["timings_ms"]
+
+
+def test_sse_frames_are_single_line_json(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    for block in ask(client, conversation_id, headers, sse=True).text.split("\n\n"):
+        if block.strip():
+            lines = block.split("\n")
+            assert [line.split(": ", 1)[0] for line in lines] == ["event", "data"]
+
+
+def test_sse_queued_matches_example(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    frames = parse_sse(ask(client, conversation_id, headers, sse=True, scenario="queued").text)
+    assert event_shape(frames) == event_shape(example_sse("sse_answered.txt"))
+    queued = [data for event, data in frames if event == "status" and data["stage"] == "queued"]
+    # No completed answer yet => 15 s per position (contract 8.9).
+    assert [(q["queue_position"], q["eta_seconds"]) for q in queued] == [(2, 30), (1, 15)]
+    others = [data for event, data in frames if event == "status" and data["stage"] != "queued"]
+    assert all(s["queue_position"] is None and s["eta_seconds"] is None for s in others)
+
+
+def test_sse_fallback_matches_example(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    frames = parse_sse(ask(client, conversation_id, headers, sse=True, scenario="fallback").text)
+    example = example_sse("sse_fallback.txt")
+    assert event_shape(frames) == event_shape(example)
+    assert stable(frames[-2][1]) == stable(example[-2][1])
+
+
+def test_sse_error_matches_example(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    frames = parse_sse(ask(client, conversation_id, headers, sse=True, scenario="failed").text)
+    example = example_sse("sse_error.txt")
+    assert event_shape(frames) == event_shape(example)
+    error = frames[-1][1]
+    assert {k: error[k] for k in ("code", "message")} == {k: example[-1][1][k] for k in ("code", "message")}
+    stored = client.get(
+        f"{API}/conversations/{conversation_id}/messages/{error['assistant_message_id']}", headers=headers
+    ).json()
+    assert stable(stored) == stable(example_json("assistant_message_failed.json"))
+
+
+@pytest.mark.parametrize(
+    ("scenario", "example"),
+    [
+        ("answered", "assistant_message_answered.json"),
+        ("fallback", "assistant_message_fallback_debug.json"),
+        ("refused", "assistant_message_refused.json"),
+        ("partial_refusal", "assistant_message_partial_refusal.json"),
+        ("llm_unavailable", "assistant_message_llm_unavailable.json"),
+    ],
+)
+def test_answer_scenarios(
+    client: TestClient, headers: dict[str, str], conversation_id: str, scenario: str, example: str
+) -> None:
+    body = ask(client, conversation_id, headers, scenario=scenario).json()
+    expected = stable(example_json(example))
+    expected["debug"] = None
+    assert stable(body) == expected
+
+
+def test_failed_in_json_mode(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    body = ask(client, conversation_id, headers, scenario="failed").json()
+    assert (body["state"], body["error"]["code"]) == ("failed", "INTERNAL")
+
+
+def test_busy(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    for sse in (False, True):
+        response = ask(client, conversation_id, headers, sse=sse, scenario="busy")
+        assert response.status_code == 503
+        assert response.headers["content-type"].startswith("application/json")
+        assert int(response.headers["Retry-After"]) >= 1
+        error = response.json()["error"]
+        assert (error["code"], error["details"]) == ("BUSY", {"queue_size": 8})
+    assert client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()["items"] == []
+
+
+def test_scenario_from_settings(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+    client = make_client(mock_scenario="refused")
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    assert ask(client, conversation_id, headers).json()["status"] == "refused"
+
+
+def test_scenario_header_ignored_in_demo(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+    client = make_client(app_env="demo")
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    assert ask(client, conversation_id, headers, scenario="refused").json()["status"] == "answered"
+
+
+def test_unknown_scenario_header_ignored(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    assert ask(client, conversation_id, headers, scenario="nonsense").json()["status"] == "answered"
+
+
+def test_random_scenario(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+    client = make_client(mock_scenario="random")
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    statuses = {ask(client, conversation_id, headers).json()["status"] for _ in range(12)}
+    assert statuses <= {"answered", "fallback", "refused"}
+    extractive = ask(client, conversation_id, headers, generator="extractive").json()
+    assert (extractive["generator"], extractive["status"], extractive["system_warnings"]) == (
+        "extractive",
+        "fallback",
+        [],
+    )
+    assert extractive["usage"]["llm_calls"] == 0
+
+
+@pytest.mark.parametrize(
+    ("content", "code"),
+    [("", "INPUT_EMPTY"), ("   \n\t ", "INPUT_EMPTY"), ("x" * 1001, "INPUT_TOO_LONG")],
+)
+def test_input_errors(
+    client: TestClient, headers: dict[str, str], conversation_id: str, content: str, code: str
+) -> None:
+    response = ask(client, conversation_id, headers, sse=True, content=content)
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == code
+    if code == "INPUT_TOO_LONG":
+        assert error["details"] == {"length": 1001, "max": 1000}
+
+
+def test_validation_error_details(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    response = ask(client, conversation_id, headers, generator="gpt")
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["details"]["fields"][0]["loc"] == ["body", "generator"]
+
+
+@pytest.mark.parametrize("raw", [b'{"content": "Th\xe1i"}', b'{"content": ', b"not json"])
+def test_unreadable_body(client: TestClient, headers: dict[str, str], conversation_id: str, raw: bytes) -> None:
+    response = client.post(
+        f"{API}/conversations/{conversation_id}/messages",
+        content=raw,
+        headers={**headers, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_send_unknown_conversation(client: TestClient, headers: dict[str, str]) -> None:
+    response = ask(client, str(uuid4()), headers, sse=True)
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_debug_block(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    answer = ask(client, conversation_id, headers, scenario="fallback", debug=True).json()
+    debug = answer["debug"]
+    assert debug["first_draft"]["check"]["errors"][0]["code"] == "E6"
+    assert debug["analysis"]["normalized_question"] == QUESTION
+    assert (debug["tries"], debug["fallback"]) == (2, True)
+    plain = ask(client, conversation_id, headers).json()
+    assert plain["debug"] is None
+
+    url = f"{API}/conversations/{conversation_id}/messages"
+    history = client.get(url, headers=headers).json()["items"]
+    assert all(m["debug"] is None for m in history if m["role"] == "assistant")
+    with_debug = client.get(url, params={"include_debug": True}, headers=headers).json()["items"]
+    assert all(m["debug"] is not None for m in with_debug if m["role"] == "assistant")
+    one = client.get(f"{url}/{plain['id']}", params={"include_debug": True}, headers=headers).json()
+    assert one["debug"]["context"][0]["id"] == plain["citations"][0]["id"]
+
+
+def test_message_history_pagination(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    answers = [ask(client, conversation_id, headers, content=f"Câu hỏi {i}").json() for i in range(3)]
+    url = f"{API}/conversations/{conversation_id}/messages"
+    first = client.get(url, params={"limit": 4}, headers=headers).json()
+    assert [m["role"] for m in first["items"]] == ["user", "assistant", "user", "assistant"]
+    assert first["items"][-1]["id"] == answers[2]["id"]
+    assert first["items"][0]["content"] == "Câu hỏi 1"
+    older = client.get(url, params={"limit": 4, "cursor": first["next_cursor"]}, headers=headers).json()
+    assert [m["content"] for m in older["items"]] == ["Câu hỏi 0", answers[0]["content"]]
+    assert older["next_cursor"] is None
+
+
+def test_get_message_scoping(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    answer = ask(client, conversation_id, headers).json()
+    other_conversation = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    assert (
+        client.get(f"{API}/conversations/{other_conversation}/messages/{answer['id']}", headers=headers).status_code
+        == 404
+    )
+    other_client = {"X-Client-Id": str(uuid4())}
+    url = f"{API}/conversations/{conversation_id}/messages/{answer['id']}"
+    assert client.get(url, headers=other_client).status_code == 404
+    user = client.get(f"{API}/conversations/{conversation_id}/messages/{answer['reply_to']}", headers=headers).json()
+    assert user["role"] == "user"
+
+
+def test_heartbeat(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+    client = make_client(sse_ping_seconds=0.05, mock_delay_min=0.4, mock_delay_max=0.4)
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    response = ask(client, conversation_id, headers, sse=True)
+    assert ": ping\n\n" in response.text
+    assert "ping" in [data for event, data in parse_sse(response.text) if event == ":"]
+
+
+def test_disconnect_keeps_processing(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+    client = make_client(validate=False, mock_delay_min=0.6, mock_delay_max=0.6)
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    url = f"{API}/conversations/{conversation_id}/messages"
+    with client.stream("POST", url, json={"content": QUESTION}, headers={**headers, **SSE}) as response:
+        lines = response.iter_lines()
+        first, second = next(lines), next(lines)
+        assert first == "event: message.created"
+        created = parse_sse(f"{first}\n{second}\n\n")[0][1]
+    message_url = f"{url}/{created['assistant_message_id']}"
+    pending = client.get(message_url, headers=headers).json()
+    assert pending["state"] == "pending"
+    assert_matches(pending, "AssistantMessage")
+    assert stable(pending) == stable(example_json("assistant_message_pending.json"))
+    deadline = time.monotonic() + 5
+    while (message := client.get(message_url, headers=headers).json())["state"] == "pending":
+        assert time.monotonic() < deadline, "answer was not completed after the client disconnected"
+        time.sleep(0.05)
+    assert message["state"] == "completed"
+    assert_matches(message, "AssistantMessage")
