@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "USERNAME_TAKEN",
+    "message": "Tên đăng nhập đã được sử dụng.",
+    "request_id": "req-7f3a9c"
+  }
+}

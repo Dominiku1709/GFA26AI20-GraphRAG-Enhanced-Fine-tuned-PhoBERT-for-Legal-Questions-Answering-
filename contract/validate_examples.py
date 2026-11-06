@@ -12,7 +12,10 @@ def v(name):
     return Draft202012Validator({**root, "$ref": f"#/components/schemas/{name}"}, format_checker=FormatChecker())
 MAP = {
  "meta.json": "Meta", "health_ok.json": "Health", "health_degraded.json": "Health", "health_mock.json": "Health",
- "documents.json": "DocumentList", "unit.json": "Unit", "conversation_create_request.json": "ConversationCreate",
+ "auth_register_request.json": "RegisterRequest", "auth_login_request.json": "LoginRequest",
+ "auth_token.json": "AuthToken", "user.json": "User",
+ "documents.json": "DocumentList", "document_outline.json": "DocumentOutline", "unit.json": "Unit",
+ "conversation_create_request.json": "ConversationCreate",
  "conversation.json": "Conversation", "conversation_page.json": "ConversationPage",
  "conversation_update_request.json": "ConversationUpdate", "send_message_request.json": "SendMessageRequest",
  "user_message.json": "UserMessage", "message_page.json": "MessagePage",
