@@ -1,0 +1,123 @@
+"""Application settings: the only place configuration is read (PRD 5.3, CLAUDE.md)."""
+
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+REPO_DIR = BACKEND_DIR.parent
+
+APP_VERSION = "0.1.0"
+API_VERSION = "1.1.0"  # contract/openapi.yaml info.version
+API_PREFIX = "/api/v1"
+
+MockScenarioName = Literal[
+    "answered", "fallback", "refused", "partial_refusal", "llm_unavailable", "failed", "busy", "queued", "random"
+]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_DIR / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # --- App ---
+    app_env: Literal["dev", "demo"] = "dev"
+    qa_mode: Literal["mock", "real"] = "mock"
+    frontend_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://localhost:3000"]
+    log_level: str = "INFO"
+    log_retention_until: date = date(2026, 12, 31)
+
+    # --- Paths (relative paths are resolved against backend/) ---
+    data_dir: Path = REPO_DIR / "data"
+    artifacts_dir: Path = REPO_DIR / "artifacts"
+    contract_dir: Path = REPO_DIR / "contract"
+    dense_model_name: str = "F1-D2-s42"
+
+    # --- PostgreSQL + pgvector ---
+    postgres_user: str = "legalqa"
+    postgres_password: SecretStr = SecretStr("change-me")
+    postgres_db: str = "legalqa"
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+
+    # --- Neo4j ---
+    graph_backend: Literal["neo4j", "networkx"] = "neo4j"
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: SecretStr = SecretStr("change-me-too")
+    neo4j_database: str = "neo4j"
+
+    # --- Redis ---
+    redis_url: str = "redis://localhost:6379/0"
+    cache_ttl_seconds: int = 604800
+    rate_limit: str = "10/minute"
+
+    # --- Ollama ---
+    ollama_base_url: str = "http://localhost:11434"
+    llm_model: str = "qwen3.5:4b"
+    llm_model_digest: str = "d8b0f5e9760c"
+    llm_seed: int = 42
+    ollama_num_ctx: int = 8192
+    ollama_req_keep_alive: str = "30m"
+    ollama_timeout: float = 600
+
+    # --- Admin (PRD D16, 10.2) ---
+    admin_accounts: str = ""
+    admin_jwt_secret: SecretStr = SecretStr("change-me-long-random-string")
+    admin_token_ttl_hours: int = 8
+    admin_login_rate_limit: str = "5/minute"
+
+    # --- QA queue ---
+    qa_max_concurrency: int = 1
+    qa_max_queue: int = 8
+    max_question_chars: int = 1000
+
+    # --- SSE ---
+    sse_ping_seconds: float = Field(default=15, gt=0)
+
+    # --- Mock mode (PRD 10.1) ---
+    mock_scenario: MockScenarioName = "random"
+    mock_delay_min: float = Field(default=1.0, ge=0)
+    mock_delay_max: float = Field(default=3.0, ge=0)
+
+    @field_validator("frontend_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("data_dir", "artifacts_dir", "contract_dir")
+    @classmethod
+    def _resolve_path(cls, value: Path) -> Path:
+        return value if value.is_absolute() else (BACKEND_DIR / value).resolve()
+
+    @property
+    def mock_scenarios_enabled(self) -> bool:
+        """`X-Mock-Scenario` is honoured only in dev + mock (PRD 10.1)."""
+        return self.app_env == "dev" and self.qa_mode == "mock"
+
+    @property
+    def questions_per_minute(self) -> int:
+        return parse_rate(self.rate_limit)[0]
+
+
+def parse_rate(spec: str) -> tuple[int, int]:
+    """Parse `N/second|minute|hour` into (count, window seconds)."""
+    windows = {"second": 1, "minute": 60, "hour": 3600}
+    count, _, unit = spec.strip().partition("/")
+    if not count.isdigit() or unit not in windows or int(count) < 1:
+        raise ValueError(f"Invalid rate limit spec: {spec!r} (expected e.g. '10/minute')")
+    return int(count), windows[unit]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
