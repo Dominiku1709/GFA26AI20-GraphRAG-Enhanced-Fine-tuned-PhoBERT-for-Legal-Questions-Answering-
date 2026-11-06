@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "INPUT_TOO_LONG",
+    "message": "Câu hỏi dài 1250 ký tự, quá giới hạn 1000. Hãy rút gọn.",
+    "request_id": "req-7f3a9c",
+    "details": {
+      "length": 1250,
+      "max": 1000
+    }
+  }
+}

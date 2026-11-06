@@ -1,0 +1,351 @@
+# API Contract v1.1.0 — GraphRAG-PhoBERT-LegalQA
+
+| Mục | Giá trị |
+|---|---|
+| Phiên bản contract | 1.1.0 (2026-11-05) — bản đầu 1.0.0 (2026-11-04), xem mục 12 |
+| Nguồn chuẩn | `contract/openapi.yaml` (OpenAPI 3.1) |
+| Ví dụ | `contract/examples/` — mọi file đã được kiểm khớp schema (`validate_examples.py`) |
+| Thay thế | PRD mục 10 (PRD giờ chỉ trỏ về đây) |
+
+> Đây là bản thỏa thuận giữa frontend và backend. **Frontend sinh type từ `openapi.yaml`; backend phải trả đúng `openapi.yaml`.** Muốn đổi: sửa `openapi.yaml` → sửa ví dụ → chạy validate → tăng version → ghi mục 12.
+
+---
+
+## 1. Dùng contract ở frontend
+
+```bash
+# Sinh type TypeScript từ contract (chạy lại mỗi khi openapi.yaml đổi)
+npx openapi-typescript ../contract/openapi.yaml -o src/api/schema.d.ts
+
+# Client có type (tuỳ chọn): openapi-fetch dùng chính file schema.d.ts ở trên
+npm i openapi-fetch @microsoft/fetch-event-source
+```
+
+Mock trước khi backend có:
+- **Trước S0:** `npx @stoplight/prism-cli mock ../contract/openapi.yaml` (cổng 4010) — trả dữ liệu theo schema, **không giả lập được SSE**, chỉ dùng chế độ JSON.
+- **Sau S0:** chạy backend với `QA_MODE=mock` — đủ cả SSE, dữ liệu lấy từ `contract/examples/`.
+
+Thuật ngữ: *codegen* = sinh code tự động từ đặc tả. Tương tự CV: sinh class Dataset từ file annotation schema thay vì viết tay.
+
+---
+
+## 2. Quy ước chung
+
+| Quy ước | Chi tiết |
+|---|---|
+| Base URL | `http://localhost:8000/api/v1` |
+| Định danh người dùng | Header `X-Client-Id: <uuid v4>`. Frontend sinh **1 lần**, lưu localStorage, gửi ở mọi request trừ `/health`, `/meta`, `/documents`, `/units/*`, `/admin/*` |
+| Admin | Header `Authorization: Bearer <access_token>` cho `/admin/*` (trừ `/admin/login`) |
+| Truy vết | Response luôn có `X-Request-Id`; frontend có thể gửi kèm để gom log |
+| Thời gian | ISO 8601 UTC (`2026-10-01T09:01:10.823Z`); ngày thuần là `YYYY-MM-DD` |
+| Id | UUID (hội thoại, tin nhắn); mã đơn vị luật dạng `ND332_2026.D9.K5` |
+| Trường | **Luôn có mặt đủ trường**; không có giá trị thì là `null` (không bỏ trường). Không có trường lạ (`additionalProperties: false`) |
+| Ngôn ngữ | Tên trường + enum: tiếng Anh. Nội dung cho người đọc (câu trả lời, `message` lỗi, cảnh báo): tiếng Việt |
+| Phân trang | `?limit=1..50` (mặc định 20) + `?cursor=<next_cursor trang trước>`; hết trang khi `next_cursor = null`. Cursor là chuỗi mờ (opaque) — không tự tạo/giải mã |
+| Quyền riêng tư | Câu hỏi được **che PII trước khi lưu**: khi tải lại lịch sử, người dùng thấy `[EMAIL]`, `[SĐT]`, `[SỐ GIẤY TỜ]` thay cho dữ liệu gốc — đây là hành vi đúng |
+
+---
+
+## 3. Danh sách endpoint (18)
+
+| # | Method | Path | Xác thực | Response | Ví dụ |
+|---|---|---|---|---|---|
+| 1 | GET | `/health` | — | `Health` | `health_ok.json`, `health_degraded.json`, `health_mock.json` |
+| 2 | GET | `/meta` | — | `Meta` | `meta.json` |
+| 3 | GET | `/documents` | — | `DocumentList` | `documents.json` |
+| 4 | GET | `/units/{unit_id}` | — | `Unit` | `unit.json` |
+| 5 | POST | `/conversations` | Client | `201 Conversation` | `conversation_create_request.json` → `conversation.json` |
+| 6 | GET | `/conversations` | Client | `ConversationPage` | `conversation_page.json` |
+| 7 | GET | `/conversations/{id}` | Client | `Conversation` | `conversation.json` |
+| 8 | PATCH | `/conversations/{id}` | Client | `Conversation` | `conversation_update_request.json` |
+| 9 | DELETE | `/conversations/{id}` | Client | `204` | — |
+| 10 | GET | `/conversations/{id}/messages` | Client | `MessagePage` | `message_page.json` |
+| 11 | POST | `/conversations/{id}/messages` | Client | SSE hoặc `AssistantMessage` | `send_message_request.json`, `sse_*.txt` |
+| 12 | GET | `/conversations/{id}/messages/{mid}` | Client | `Message` | `assistant_message_*.json` |
+| 13 | PUT | `/messages/{mid}/feedback` | Client | `Feedback` | `feedback_request.json` → `feedback.json` |
+| 14 | DELETE | `/messages/{mid}/feedback` | Client | `204` | — |
+| 15 | POST | `/admin/login` | — | `AdminToken` | `admin_login_request.json` → `admin_token.json` |
+| 16 | GET | `/admin/me` | Admin | `AdminMe` | `admin_me.json` |
+| 17 | GET | `/admin/feedback?score=` | Admin | `AdminFeedbackPage` | `admin_feedback_page.json` |
+| 18 | GET | `/admin/stats?from=&to=` | Admin | `AdminStats` | `admin_stats.json` |
+
+Hội thoại / tin nhắn của client khác → `404` (không lộ là có tồn tại).
+
+---
+
+## 4. Luồng hỏi đáp (endpoint #11)
+
+### 4.1 Hai chế độ theo header `Accept`
+- `Accept: text/event-stream` → **SSE** (giao diện chat dùng chế độ này).
+- `Accept: application/json` (hoặc không gửi) → chờ xong, trả `AssistantMessage` (test, Locust, Prism dùng chế độ này).
+
+### 4.2 Trình tự
+```
+Frontend                                   Backend
+   │ POST /conversations/{id}/messages        │
+   │  {content, generator, debug}             │
+   │─────────────────────────────────────────►│ kiểm tra input, rate limit, hàng đợi
+   │                          lỗi? ◄── 4xx/503 JSON (KHÔNG mở stream)
+   │◄──── event: message.created ─────────────│ đã lưu câu hỏi + tạo câu trả lời state=pending
+   │◄──── event: status {queued, position}    │ (chỉ khi phải xếp hàng; lặp khi vị trí đổi)
+   │◄──── : ping   (15 giây/lần khi chờ)      │
+   │◄──── event: status {analyzing}           │
+   │◄──── event: status {retrieving}          │
+   │◄──── event: status {expanding_graph}     │
+   │◄──── event: status {generating}          │
+   │◄──── event: status {verifying}           │
+   │◄──── [status {regenerating} → {verifying}]  sinh lại 1 lần nếu trượt kiểm tra
+   │◄──── [status {fallback}]                 │  trượt lần 2 → trích nguyên văn
+   │◄──── event: answer  (AssistantMessage)   │ câu trả lời ĐÃ kiểm tra trích dẫn
+   │◄──── event: done                         │ đóng stream
+```
+Nếu lỗi sau khi stream đã mở: `message.created → status… → error` rồi đóng (không có `done`).
+Ví dụ thật: `examples/sse_answered.txt` (có GraphRAG), `examples/sse_fallback.txt` (sinh lại rồi dự phòng), `examples/sse_error.txt`.
+
+### 4.3 Định dạng khung SSE
+```
+event: status
+data: {"stage": "retrieving", "queue_position": null}
+
+```
+Mỗi khung: dòng `event:`, dòng `data:` (JSON 1 dòng), một dòng trống. Dòng bắt đầu bằng `:` là heartbeat — bỏ qua.
+
+| event | schema `data` |
+|---|---|
+| `message.created` | `SseMessageCreated` — `user_message` (bản đã che PII, thay cho tin nhắn tạm trên UI) + `assistant_message_id` (**lưu lại để khôi phục**) |
+| `status` | `SseStatus` — `stage` + `queue_position` + `eta_seconds` (hai trường sau chỉ có giá trị khi `queued`, còn lại `null`) |
+| `answer` | `AssistantMessage` (`state = completed`) |
+| `done` | `SseDone` — `assistant_message_id`, `timings_ms` |
+| `error` | `SseError` — `assistant_message_id`, `code`, `message` |
+
+### 4.4 Nhãn gợi ý cho từng `stage`
+| stage | Hiển thị |
+|---|---|
+| `queued` | Đang xếp hàng (vị trí {queue_position}, còn khoảng {eta_seconds} giây)… — `eta_seconds` là **ước lượng**; đếm ngược trên UI rồi chờ sự kiện tiếp theo, không coi là hết giờ |
+| `analyzing` | Đang phân tích câu hỏi… |
+| `retrieving` | Đang tìm điều luật liên quan… |
+| `expanding_graph` | Đang mở rộng theo đồ thị tri thức… |
+| `generating` | Đang soạn câu trả lời… |
+| `verifying` | Đang kiểm tra trích dẫn… |
+| `regenerating` | Trích dẫn chưa đạt, đang soạn lại… |
+| `fallback` | Chuyển sang trích nguyên văn điều luật… |
+
+### 4.5 Mẫu code frontend
+```ts
+import { fetchEventSource } from "@microsoft/fetch-event-source";
+
+let assistantId: string | null = null;
+await fetchEventSource(`${BASE}/conversations/${convId}/messages`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Client-Id": clientId },
+  body: JSON.stringify({ content, generator: "llm", debug }),
+  openWhenHidden: true,                       // không tự ngắt khi đổi tab
+  async onopen(res) {
+    if (!res.ok) throw await res.json();      // 4xx/503: ErrorResponse, xử lý theo error.code
+  },
+  onmessage(ev) {
+    const data = JSON.parse(ev.data);
+    switch (ev.event) {
+      case "message.created": assistantId = data.assistant_message_id; replaceTempUserMessage(data.user_message); break;
+      case "status":          setStage(data.stage, data.queue_position, data.eta_seconds); break;
+      case "answer":          renderAnswer(data); break;
+      case "error":           showError(data.code, data.message); break;
+      case "done":            break;
+    }
+  },
+  onerror(err) {
+    if (assistantId) pollMessage(convId, assistantId);   // mất mạng: khôi phục bằng endpoint #12
+    throw err;                                           // KHÔNG để thư viện tự gửi lại POST (sẽ hỏi trùng)
+  },
+});
+```
+
+Thời gian tham khảo (test chính thức Ch.21, Kaggle T4, `keep_alive = 0`): **trung bình 14,2 giây, p95 29,7 giây** mỗi câu, gần như toàn bộ là thời gian LLM (truy hồi < 50 ms). Hàng đợi tối đa 8 câu ⇒ câu cuối có thể chờ khoảng 2 phút trước khi bắt đầu.
+
+### 4.6 Khôi phục khi rớt mạng
+1. Có `assistant_message_id` (đã nhận `message.created`) → gọi `GET /conversations/{id}/messages/{assistant_message_id}` mỗi **2 giây** khi `state = pending`, dừng khi `completed` / `failed`, tối đa **3 phút**.
+2. Chưa có `assistant_message_id` → tải lại `GET /conversations/{id}/messages`; nếu câu hỏi chưa có trong lịch sử thì cho người dùng gửi lại.
+3. Server **luôn xử lý xong và lưu** câu trả lời dù client đã ngắt.
+
+### 4.7 Xử lý lỗi trước khi stream mở
+| `error.code` | HTTP | Frontend làm gì |
+|---|---|---|
+| `INPUT_EMPTY`, `INPUT_TOO_LONG` | 422 | Báo dưới ô nhập (nên chặn sớm ở client: trim, ≤ 1000 ký tự) |
+| `VALIDATION_ERROR` | 422 | Lỗi lập trình phía frontend — log `details.fields` |
+| `RATE_LIMITED` | 429 | Khoá nút gửi `Retry-After` giây, hiện đếm ngược |
+| `BUSY` | 503 | "Hệ thống đang bận", cho thử lại sau `Retry-After` giây |
+| `ENGINE_NOT_READY` | 503 | "Hệ thống đang khởi động", tự thử lại sau `Retry-After` |
+| `NOT_FOUND` | 404 | Hội thoại đã bị xoá → về danh sách |
+| `CLIENT_ID_REQUIRED` | 400 | Sinh lại `client_id` (lỗi lập trình) |
+| `INTERNAL` | 500 | Thông báo chung + cho gửi lại |
+
+**Rẽ nhánh theo `error.code`, không theo `message`.**
+
+---
+
+## 5. Hiển thị `AssistantMessage`
+
+### 5.1 Trạng thái
+| `state` | `status` | UI |
+|---|---|---|
+| `pending` | `null` | Bong bóng đang chờ + nhãn stage |
+| `failed` | `null` | Thông báo `error.message` + nút thử lại |
+| `completed` | `answered` | Câu trả lời bình thường |
+| `completed` | `fallback` | Nhãn "Trích nguyên văn" (câu trả lời là các đoạn luật ghép lại, không diễn đạt lại) |
+| `completed` | `refused` | Nhãn "Không tìm thấy căn cứ"; `citations` rỗng |
+
+Thêm: `partial_refusal = true` → nhãn "Trả lời một phần"; `system_warnings` không rỗng → banner vàng hiện `message`; `effective_note` khác rỗng → khung lưu ý **phía trên** câu trả lời; `cache_hit = true` → (tuỳ chọn) biểu tượng ⚡.
+
+### 5.2 Mã trích dẫn trong `content`
+- `content` chứa mã dạng `[ND332_2026.D9.K5]`; đôi khi LLM gộp nhiều mã trong một ngoặc `[A; B]`.
+- Cách xử lý: tìm `\[([^\[\]]+)\]`, tách theo `;` hoặc `,`, giữ token nào **có trong `citations[].id`** → thay bằng chip bấm được (mở thẻ căn cứ / gọi `/units/{id}`). Token không khớp thì để nguyên chữ.
+- `content` **đã có sẵn câu miễn trừ** ở cuối (trừ khi `refused`) — không thêm lần nữa. Văn bản cố định lấy ở `/meta.texts`.
+
+### 5.3 Thẻ căn cứ (`citations[]`)
+Hiển thị `location`, `document_short_title`, `text`, `status`, `effective_from`. Nếu `source = graph` thì thêm nhãn "Từ đồ thị tri thức" và câu lý do:
+
+| `reason.direction` | Câu hiển thị (`{seed}` = `reason.seed`, `{via}` = `reason.via`) |
+|---|---|
+| `outgoing` | Được {seed} dẫn chiếu tới |
+| `incoming` | Dẫn chiếu tới {seed} |
+| `outgoing_2hop` | Được {seed} dẫn chiếu tới (2 bước, qua {via}) |
+| `incoming_2hop` | Dẫn chiếu tới {seed} (2 bước, qua {via}) |
+| `concept` | Định nghĩa / nhắc tới khái niệm {via} trong câu hỏi |
+| `delegation` | Văn bản quy định chi tiết của {seed} |
+| `sibling` | Cùng Điều với {seed} |
+
+`seed` là mã đơn vị → hiển thị bằng `location` của nó (lấy từ `/units/{seed}` hoặc từ `debug.context`).
+
+### 5.4 Panel gỡ lỗi (`debug`, dành cho hội đồng)
+Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=true`. Gồm:
+- `analysis`: câu hỏi đã chuẩn hoá, `question_type`, thực thể, `as_of`.
+- `context`: 5 đoạn tầng 1 + tối đa 3 đoạn đồ thị (kèm `reason`) đã đưa cho LLM.
+- `check`: kết quả kiểm tra trích dẫn của câu trả lời cuối (`errors`, `warnings`, `cited_ids`).
+- `first_draft`: bản nháp đầu + lỗi khiến nó bị loại (ví dụ thật: E6 trong `assistant_message_fallback_debug.json`).
+- `tries`, `fallback`; cộng với `usage` (token) và `timings_ms` ở cấp ngoài.
+
+---
+
+## 6. Bảng enum
+
+| Enum | Giá trị → nhãn tiếng Việt |
+|---|---|
+| `AnswerStatus` | `answered` Đã trả lời · `fallback` Trích nguyên văn · `refused` Không tìm thấy căn cứ |
+| `MessageState` | `pending` Đang xử lý · `completed` Hoàn tất · `failed` Lỗi |
+| `Generator` | `llm` Mô hình ngôn ngữ (Qwen3.5-4B) · `extractive` Trích nguyên văn |
+| `CitationSource` | `first_stage` Tìm trực tiếp · `graph` Đồ thị tri thức |
+| `InForceStatus` | `in_force` Còn hiệu lực · `expired` Hết hiệu lực |
+| `DocumentType` | `law` Luật · `resolution` Nghị quyết · `decree` Nghị định · `circular` Thông tư |
+| `DocumentLayer` | `core` Văn bản chính · `supplementary` Văn bản hướng dẫn · `historical` Lịch sử (chỉ metadata) |
+| `UnitLevel` | `chapter` Chương · `section` Mục · `article` Điều · `clause` Khoản · `point` Điểm |
+| `QuestionType` | `definition` Định nghĩa · `condition` Điều kiện · `deadline_or_number` Thời hạn/con số · `penalty` Chế tài · `rights_obligations` Quyền/nghĩa vụ · `prohibited_act` Hành vi bị cấm · `effectiveness` Hiệu lực · `comparison` So sánh · `other` Khác |
+| `SystemWarningCode` | `LLM_UNAVAILABLE` Không kết nối được LLM → trích nguyên văn · `LLM_FAILED` LLM lỗi giữa chừng → trích nguyên văn · `CACHE_UNAVAILABLE` Cache tạm tắt |
+| `ComponentState` | `up` · `down` · `loading` · `disabled` (không dùng ở chế độ hiện tại) |
+
+`CheckIssueCode` (kiểm tra trích dẫn — chống *hallucination*, tức LLM bịa nội dung/mã):
+
+| Mã | Loại | Ý nghĩa | `target` / `score` |
+|---|---|---|---|
+| E1 | Lỗi | Mã căn cứ không tồn tại | mã |
+| E2 | Lỗi | Mã không có trong ngữ cảnh đưa LLM | mã |
+| E3 | Lỗi | Văn bản không có hiệu lực tại ngày áp dụng | mã |
+| E4 | Lỗi | Con số không có trong đoạn được trích | con số |
+| E5 | Lỗi | Phủ định bị đảo | cụm phủ định |
+| E6 | Lỗi | Nội dung gần như không có trong đoạn trích | `score` < 0,35 |
+| E7 | Lỗi | Chủ thể/cơ quan không có trong đoạn trích | chủ thể |
+| E8 | Lỗi | Chế tài không có trong đoạn trích | chế tài |
+| W1 | Cảnh báo | Câu khẳng định không có trích dẫn | trích 60 ký tự đầu câu |
+| W2 | Cảnh báo | Độ hỗ trợ từ vựng thấp | `score` 0,35–0,5 |
+| W3 | Cảnh báo | Đoạn trích có ngoại lệ mà câu trả lời không nhắc | mã |
+| W4 | Cảnh báo | Từ chối bằng câu tự viết thay vì câu chuẩn | — |
+
+`passed = true` khi không có lỗi E nào (cảnh báo W không làm trượt).
+
+---
+
+## 7. Admin
+
+1. `POST /admin/login` → lưu `access_token` vào **sessionStorage** (đóng tab là hết), hết hạn ở `expires_at` (8 giờ).
+2. Mở trang admin → `GET /admin/me`; nhận `401` → về trang đăng nhập.
+3. Đăng xuất = xoá token phía frontend (không có endpoint logout).
+4. Không có đăng ký; tài khoản do server cấu hình (`ADMIN_ACCOUNTS` trong `.env`, mật khẩu lưu dạng hash argon2).
+5. Admin **chỉ xem**: phản hồi 👍/👎 kèm câu hỏi/câu trả lời đã che PII, và thống kê. Không thấy `client_id`.
+6. `/admin/login` có giới hạn số lần thử (chống *brute force* — thử mật khẩu liên tục).
+
+---
+
+## 8. Quy tắc backend phải tuân thủ (S0, S2)
+
+1. **Định dạng lỗi:** mọi lỗi (kể cả lỗi validate mặc định của FastAPI `{"detail": …}` và 404/405 của router) phải đổi sang `ErrorResponse`. `RequestValidationError` → `VALIDATION_ERROR` với `details.fields`; riêng `content` rỗng sau trim → `INPUT_EMPTY`, dài hơn 1000 → `INPUT_TOO_LONG` (`details: {length, max}`).
+2. **Đủ trường:** serialize với giá trị `null` (không dùng `exclude_none`).
+3. **Tin nhắn pending:** tạo bản ghi assistant `state = pending` ngay khi bắt đầu xử lý (trước `message.created`), cập nhật thành `completed` / `failed` khi xong.
+4. **SSE:** header `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`; heartbeat `: ping` 15 giây; `data` là JSON một dòng; client ngắt thì vẫn xử lý xong và lưu.
+5. **CORS:** cho phép `FRONTEND_ORIGINS`, header `X-Client-Id`, `Authorization`, `Content-Type`, `Accept`; expose `X-Request-Id`, `Retry-After`.
+6. **`prompt_sha`** = 12 ký tự hex đầu của `sha1(SYSTEM_PROMPT.encode("utf-8"))` — trùng `sha_system` trong metadata lần chạy Ch.19/Ch.21; giá trị hiện tại `b1907aa72cee` (đã kiểm với `answer_gen.SYSTEM_V2`). **`config_version`** = 12 ký tự hex đầu của `sha256(bytes(data/config/retrieval.json) + b"\n" + prompt_sha + b"\n" + b"d8b0f5e9760c")`; giá trị hiện tại `b4c24a0975c8`. Hai giá trị tính lúc khởi động từ file/prompt thật, không gõ tay; lệch giá trị trên ⇒ log cảnh báo (prompt hoặc tham số truy hồi đã bị đổi so với bản đã đánh giá).
+7. **`Unit.text`:** với Điều/Khoản có đơn vị con, ghép lời dẫn + nội dung các đơn vị con (dùng `full_text` nếu có).
+8. **Test hợp đồng (S0):** test so `/openapi.json` sinh từ FastAPI với `contract/openapi.yaml` (cùng path, method, tên schema, trường bắt buộc, enum) và validate mọi file trong `examples/` (dùng `contract/validate_examples.py`).
+
+9. **`eta_seconds`** = `ceil(queue_position × TB timings_ms.total của 20 câu hoàn tất gần nhất không dùng cache / 1000)`; chưa có lịch sử thì 15 giây mỗi vị trí. Gửi lại sự kiện `queued` mỗi khi vị trí đổi.
+10. **`AdminStats.graph`**: đếm trên câu trả lời `completed` có ngữ cảnh không rỗng; `answers_with_graph_context` = có ≥ 1 đoạn `source = graph` trong ngữ cảnh, `answers_citing_graph` = có ≥ 1 trích dẫn `source = graph`; tỉ lệ = số đó / mẫu số, mẫu số bằng 0 ⇒ `null`.
+11. **Không tự lọc mã trích dẫn thừa.** Ch.22 cho thấy nguyên nhân lỗi lớn nhất là LLM trích thừa mã (53/177 câu), nhưng mọi bước lọc thêm sẽ làm câu trả lời khác hệ P đã báo cáo ⇒ để Future work.
+
+---
+
+## 9. Ánh xạ engine cũ → contract (dùng khi làm S2)
+
+| Engine cũ | Contract |
+|---|---|
+| `trang_thai`: `tra_loi` / `du_phong` / `tu_choi` | `status`: `answered` / `fallback` / `refused` |
+| `bo_sinh` | `generator` |
+| `canh_bao_he_thong` (chuỗi) | `system_warnings` (`{code, message}`) |
+| `luu_y_hieu_luc` | `effective_note` |
+| `check.tu_choi_mot_phan` | `partial_refusal` (cấp ngoài) + `check.partial_refusal` |
+| `vi_tri` / `van_ban` / `hieu_luc_tu` | `location` / `document_title` / `effective_from` |
+| `status` `con_hieu_luc` / `het_hieu_luc` | `in_force` / `expired` |
+| `nguon`: `tang1` / `do_thi` | `source`: `first_stage` / `graph` |
+| `ly_do {hat_giong, chieu, qua}` | `reason {seed, direction, via}` |
+| `chieu`: `ra` / `vao` / `ra_buoc2` / `vao_buoc2` / `khai_niem` / `uy_quyen` / `anh_em` | `outgoing` / `incoming` / `outgoing_2hop` / `incoming_2hop` / `concept` / `delegation` / `sibling` |
+| `check {dat, tu_choi, tu_choi_mot_phan, tu_choi_tu_viet, loi, canh_bao, trich_dan}` | `{passed, refused, partial_refusal, self_written_refusal, errors, warnings, cited_ids}` |
+| Bộ `(mã, câu, X, mô tả)` | `CheckIssue {code, sentence_index, target, score, message}`: E6/W2 → `score = X`; W1 → `target = phần tử thứ 4`; W4 → `target = null`; còn lại → `target = X` |
+| `usage {in_tok, out_tok, lan_goi[]}` | `usage {prompt_tokens, completion_tokens, llm_calls = len(lan_goi)}` |
+| `ms {retrieval, total}` | `timings_ms {queue_wait, retrieval, total}` |
+| `analysis {text_norm, text_truy_hoi, refs, doc_hint, entities{canon}, qtype, as_of, no_diacritics}` | `QuestionAnalysis {normalized_question, retrieval_query, explicit_refs, document_hint, entities{canonical}, question_type, as_of, no_diacritics}` |
+| `qtype` (`dinh_nghia`, `dieu_kien`, `thoi_han_con_so`, `che_tai`, `quyen_nghia_vu`, `hanh_vi_cam`, `hieu_luc`, `so_sanh`, `khac`) | `definition`, `condition`, `deadline_or_number`, `penalty`, `rights_obligations`, `prohibited_act`, `effectiveness`, `comparison`, `other` |
+| `first {answer, check}` | `debug.first_draft {content, check}` |
+| `documents.json`: `type` / `layer` / `issued` | `type` (law…) / `layer` (`chinh`→`core`, `tuy_chon`→`supplementary`, `lich_su`→`historical`) / `issued_date` |
+| `units.level`: `chuong` / `muc` / `dieu` / `khoan` / `diem` | `chapter` / `section` / `article` / `clause` / `point` |
+
+---
+
+## 10. Nguồn gốc ví dụ
+
+- **Dữ liệu thật** (từ kết quả Ch.19 chạy trên Kaggle, `sinh_v2_qwen4b.jsonl`, câu DEV; corpus; đồ thị):
+  - `assistant_message_answered.json`: Q143 — có 1 căn cứ do GraphRAG kéo vào (`ND332_2026.D9.K4`, `outgoing` từ `ND332_2026.D12.K4`).
+  - `assistant_message_fallback_debug.json`: Q192 — bản nháp đầu trượt E6, sinh lại vẫn trượt → trích nguyên văn; có `debug` đầy đủ.
+  - `assistant_message_refused.json`: Q224 — câu ngoài phạm vi (Luật Giao dịch điện tử).
+  - `assistant_message_partial_refusal.json`: Q035 — trả lời một phần, cảnh báo W1, W4.
+  - `documents.json`, `unit.json`, `meta.json` (số văn bản, số passage, `config_version`).
+  - `reason` của các đoạn đồ thị được tính lại bằng `build_context` và **khớp đúng ngữ cảnh** đã ghi trong kết quả Ch.19.
+  - `timings_ms` / `usage` lấy từ lần chạy dev Ch.19 trên Kaggle (`keep_alive = 0`, nạp lại model mỗi câu) → trên máy demo với `keep_alive = 30m` thời gian sẽ khác. Số tham khảo chính thức là của test Ch.21 (mục 4.5).
+  - `eta_seconds` trong `sse_answered.txt` tính theo công thức mục 8.9 với trung bình 14,19 giây của test Ch.21.
+- **Minh hoạ** (không phải số liệu thật): `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), id UUID, thời điểm tạo.
+
+---
+
+## 11. Kiểm tra contract
+
+```bash
+pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
+openapi-spec-validator contract/openapi.yaml
+python contract/validate_examples.py .        # chạy ở thư mục gốc repo
+```
+Trạng thái lúc phát hành v1.1.0: spec hợp lệ; **62 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi**.
+
+---
+
+## 12. Lịch sử thay đổi
+
+| Version | Ngày | Thay đổi |
+|---|---|---|
+| 1.1.0 | 2026-11-05 | Theo báo cáo Ch.21–22. Thêm: `SseStatus.eta_seconds`; `AdminStats.graph` (tần suất GraphRAG vào ngữ cảnh / được trích); `Meta.prompt_sha`. Đổi công thức `config_version` dùng `prompt_sha` thay chuỗi "v2" (giá trị `5fcd7fa00dba` → `b4c24a0975c8`). Ghi thời gian tham khảo của test chính thức; quy tắc không lọc mã thừa. Không thêm/bớt endpoint; tương thích ngược (chỉ thêm trường) |
+| 1.0.0 | 2026-11-04 | Bản đầu. So với PRD v1.0 mục 10: enum tiếng Anh (`in_force`/`expired`, `direction`); thêm `refused`, `partial_refusal`, `self_written_refusal` vào check + `partial_refusal` cấp ngoài; `warnings` cấp ngoài → `system_warnings` dạng `{code, message}`; thêm `GET /conversations/{id}/messages/{mid}`, `DELETE /messages/{mid}/feedback`; thêm `state` (pending/completed/failed) cho tin nhắn trả lời; thêm stage `expanding_graph`, `queued` kèm vị trí; thêm `timings_ms.queue_wait`; thêm 4 endpoint admin (phương án B, mỗi admin một tài khoản); `debug` có thể lấy lại qua `include_debug`; chỉ định rõ `CheckIssue`, E8, W4 |

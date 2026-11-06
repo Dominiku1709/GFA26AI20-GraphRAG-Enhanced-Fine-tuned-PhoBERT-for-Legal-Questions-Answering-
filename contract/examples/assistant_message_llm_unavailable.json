@@ -1,0 +1,62 @@
+{
+  "id": "1a47106b-612a-599b-911a-06dc810c4ca2",
+  "conversation_id": "9636df1f-240d-58b4-9fef-f3a162dc047f",
+  "role": "assistant",
+  "reply_to": "386211e9-af1b-5334-ab92-bcb4a7a28e1b",
+  "state": "completed",
+  "status": "fallback",
+  "generator": "extractive",
+  "content": "Theo các quy định liên quan: Sử dụng trí tuệ nhân tạo hoặc công nghệ mới để giả mạo video, hình ảnh, giọng nói của người khác trái quy định của pháp luật; tạo lập, đăng tải, phát tán thông tin quy định tại khoản 1 Điều này [L116_2025.D7.K2.Pg]. Không được sử dụng công nghệ thông tin, phương tiện điện tử, trí tuệ nhân tạo, phần mềm, công cụ kỹ thuật để giả mạo, xuyên tạc, lừa đảo, kích động, dụ dỗ, xúi giục, hướng dẫn hoặc tiếp tay cho hành vi vi phạm pháp luật [ND327_2026.D10.K3].\n\nThông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
+  "effective_note": "",
+  "partial_refusal": false,
+  "as_of": "2026-10-01",
+  "citations": [
+    {
+      "id": "L116_2025.D7.K2.Pg",
+      "location": "điểm g khoản 2 Điều 7 Luật ANM 2025",
+      "document_id": "L116_2025",
+      "document_title": "Luật An ninh mạng số 116/2025/QH15",
+      "document_short_title": "Luật ANM 2025",
+      "text": "Sử dụng trí tuệ nhân tạo hoặc công nghệ mới để giả mạo video, hình ảnh, giọng nói của người khác trái quy định của pháp luật; tạo lập, đăng tải, phát tán thông tin quy định tại khoản 1 Điều này;",
+      "status": "in_force",
+      "effective_from": "2026-07-01",
+      "source": "first_stage",
+      "reason": null
+    },
+    {
+      "id": "ND327_2026.D10.K3",
+      "location": "khoản 3 Điều 10 NĐ 327/2026",
+      "document_id": "ND327_2026",
+      "document_title": "Nghị định số 327/2026/NĐ-CP quy định về phòng ngừa, xử lý thông tin và hành vi sử dụng công nghệ thông tin, mạng máy tính, mạng viễn thông, phương tiện điện tử xâm phạm an ninh quốc gia, trật tự, an toàn xã hội trên không gian mạng",
+      "document_short_title": "NĐ 327/2026",
+      "text": "Không được sử dụng công nghệ thông tin, phương tiện điện tử, trí tuệ nhân tạo, phần mềm, công cụ kỹ thuật để giả mạo, xuyên tạc, lừa đảo, kích động, dụ dỗ, xúi giục, hướng dẫn hoặc tiếp tay cho hành vi vi phạm pháp luật.",
+      "status": "in_force",
+      "effective_from": "2026-08-19",
+      "source": "first_stage",
+      "reason": null
+    }
+  ],
+  "system_warnings": [
+    {
+      "code": "LLM_UNAVAILABLE",
+      "message": "Không kết nối được mô hình ngôn ngữ (Ollama). Đã chuyển sang chế độ trích nguyên văn."
+    }
+  ],
+  "cache_hit": false,
+  "usage": {
+    "model": "extractive",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "llm_calls": 0
+  },
+  "timings_ms": {
+    "queue_wait": 0.0,
+    "retrieval": 20.8,
+    "total": 48.6
+  },
+  "feedback": null,
+  "error": null,
+  "debug": null,
+  "created_at": "2026-10-01T09:20:00.120Z",
+  "completed_at": "2026-10-01T09:20:31.210Z"
+}

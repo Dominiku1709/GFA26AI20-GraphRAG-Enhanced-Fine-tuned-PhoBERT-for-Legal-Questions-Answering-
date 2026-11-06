@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "CLIENT_ID_REQUIRED",
+    "message": "Thiếu hoặc sai định dạng X-Client-Id.",
+    "request_id": "req-7f3a9c"
+  }
+}

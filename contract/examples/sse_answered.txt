@@ -1,0 +1,32 @@
+event: message.created
+data: {"user_message": {"id": "8a442718-d4ca-5aa7-aa05-cb900998fc3a", "conversation_id": "1668b312-14e6-58ec-ae77-627f28a85419", "role": "user", "content": "Nộp xong bộ hồ sơ xin giấy phép bán sản phẩm an ninh mạng thì chờ bao lâu Bộ Công an trả lời?", "created_at": "2026-10-01T09:01:00.000Z"}, "assistant_message_id": "1810f171-f0ef-53eb-b44d-911a00f4c4d9"}
+
+event: status
+data: {"stage": "queued", "queue_position": 2, "eta_seconds": 29}
+
+event: status
+data: {"stage": "queued", "queue_position": 1, "eta_seconds": 15}
+
+: ping
+
+event: status
+data: {"stage": "analyzing", "queue_position": null, "eta_seconds": null}
+
+event: status
+data: {"stage": "retrieving", "queue_position": null, "eta_seconds": null}
+
+event: status
+data: {"stage": "expanding_graph", "queue_position": null, "eta_seconds": null}
+
+event: status
+data: {"stage": "generating", "queue_position": null, "eta_seconds": null}
+
+event: status
+data: {"stage": "verifying", "queue_position": null, "eta_seconds": null}
+
+event: answer
+data: {"id": "1810f171-f0ef-53eb-b44d-911a00f4c4d9", "conversation_id": "1668b312-14e6-58ec-ae77-627f28a85419", "role": "assistant", "reply_to": "8a442718-d4ca-5aa7-aa05-cb900998fc3a", "state": "completed", "status": "answered", "generator": "llm", "content": "Bộ Công an có thời hạn 28 ngày làm việc để thẩm định và xem xét cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng [ND332_2026.D9.K5]. Trước thời hạn đó, cơ quan tiếp nhận hồ sơ phải kiểm tra tính hợp lệ của hồ sơ trong vòng 03 ngày làm việc kể từ thời điểm nhận được hồ sơ [ND332_2026.D9.K4].\n\nThông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.", "effective_note": "", "partial_refusal": false, "as_of": "2026-10-01", "citations": [{"id": "ND332_2026.D9.K5", "location": "khoản 5 Điều 9 NĐ 332/2026", "document_id": "ND332_2026", "document_title": "Nghị định số 332/2026/NĐ-CP quy định về hoạt động kinh doanh sản phẩm, dịch vụ an ninh mạng", "document_short_title": "NĐ 332/2026", "text": "Trong thời hạn 28 ngày làm việc kể từ ngày nhận đủ hồ sơ hợp lệ, Bộ Công an thẩm định hồ sơ đề nghị cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng và xem xét cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng theo Mẫu số 01 tại Phụ lục I ban hành kèm theo Nghị định này nếu hồ sơ đề nghị cung cấp đầy đủ thông tin xác định đủ điều kiện theo quy định tại Nghị định. Trường hợp không đủ điều kiện thì Bộ Công an có văn bản từ chối cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng cho tổ chức, doanh nghiệp theo Mẫu số 12 tại Phụ lục I ban hành kèm theo Nghị định này, trong đó nêu rõ lý do.", "status": "in_force", "effective_from": "2026-08-19", "source": "first_stage", "reason": null}, {"id": "ND332_2026.D9.K4", "location": "khoản 4 Điều 9 NĐ 332/2026", "document_id": "ND332_2026", "document_title": "Nghị định số 332/2026/NĐ-CP quy định về hoạt động kinh doanh sản phẩm, dịch vụ an ninh mạng", "document_short_title": "NĐ 332/2026", "text": "Thời điểm nhận hồ sơ là thời điểm cán bộ tiếp nhận hồ sơ từ tổ chức, doanh nghiệp nộp hồ sơ (trường hợp nộp hồ sơ trực tiếp) hoặc nhận được hồ sơ từ nhân viên bưu chính chuyển đến (trường hợp nộp qua dịch vụ bưu chính) hoặc ngày cán bộ tiếp nhận hồ sơ ghi nhận hồ sơ trên hệ thống cổng dịch vụ công và xác nhận tiếp nhận hồ sơ với tổ chức, doanh nghiệp gửi hồ sơ (trường hợp nộp thông qua cổng dịch vụ công). Trong vòng 03 ngày làm việc kể từ thời điểm nhận được hồ sơ, cơ quan tiếp nhận hồ sơ kiểm tra, thông báo cho tổ chức, doanh nghiệp tính hợp lệ của hồ sơ:", "status": "in_force", "effective_from": "2026-08-19", "source": "graph", "reason": {"seed": "ND332_2026.D12.K4", "direction": "outgoing", "via": "ND332_2026.D9.K4"}}], "system_warnings": [], "cache_hit": false, "usage": {"model": "ollama:qwen3.5:4b", "prompt_tokens": 1320, "completion_tokens": 98, "llm_calls": 1}, "timings_ms": {"queue_wait": 0.0, "retrieval": 30.0, "total": 10703.5}, "feedback": null, "error": null, "debug": null, "created_at": "2026-10-01T09:01:00.120Z", "completed_at": "2026-10-01T09:01:10.823Z"}
+
+event: done
+data: {"assistant_message_id": "1810f171-f0ef-53eb-b44d-911a00f4c4d9", "timings_ms": {"queue_wait": 0.0, "retrieval": 30.0, "total": 10703.5}}
+

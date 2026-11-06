@@ -1,0 +1,1224 @@
+openapi: 3.1.0
+info:
+  title: GraphRAG-PhoBERT-LegalQA API
+  version: 1.1.0
+  summary: Legal QA over Vietnam's Personal Data Protection Law and Cybersecurity Law, with verified citations.
+  description: |
+    Contract v1 between the frontend and the serving backend. This file is the source of truth:
+    backend Pydantic schemas must match it, frontend TypeScript types are generated from it.
+
+    * End users are anonymous and identified by the `X-Client-Id` header (UUID v4 generated once by the frontend).
+    * Admins log in with an account listed in the server configuration and use a Bearer JWT.
+    * `POST /conversations/{conversation_id}/messages` streams progress as Server-Sent Events when
+      `Accept: text/event-stream`; event payloads are the `Sse*` schemas (see `x-sse-events`).
+    * The LLM draft is never streamed: the answer is sent once, after citation verification.
+    * Field names and enum values are English; user-facing text (answers, error messages) is Vietnamese.
+    * See `contract/API_CONTRACT.md` for flows, rules and examples.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development / demo machine
+tags:
+  - name: system
+  - name: documents
+  - name: conversations
+  - name: messages
+  - name: feedback
+  - name: admin
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Status of the API and its dependencies
+      security: []
+      responses:
+        "200":
+          description: Always 200 while the API process is alive; read `status` for the overall state.
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /meta:
+    get:
+      tags: [system]
+      operationId: getMeta
+      summary: Static information about the running system (model, corpus, limits, fixed texts)
+      security: []
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meta" }
+
+  /documents:
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: All legal documents known to the system (no pagination, 16 items)
+      security: []
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentList" }
+
+  /units/{unit_id}:
+    get:
+      tags: [documents]
+      operationId: getUnit
+      summary: Full text of one legal unit (chapter / section / article / clause / point)
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/UnitId"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Unit" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /conversations:
+    post:
+      tags: [conversations]
+      operationId: createConversation
+      summary: Create a conversation for the current client
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConversationCreate" }
+      responses:
+        "201":
+          description: Created
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    get:
+      tags: [conversations]
+      operationId: listConversations
+      summary: Conversations of the current client, most recently updated first
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversationPage" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /conversations/{conversation_id}:
+    parameters:
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      tags: [conversations]
+      operationId: getConversation
+      summary: One conversation
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [conversations]
+      operationId: updateConversation
+      summary: Rename a conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConversationUpdate" }
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [conversations]
+      operationId: deleteConversation
+      summary: Delete a conversation (soft delete; it disappears from every list immediately)
+      responses:
+        "204":
+          description: Deleted
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /conversations/{conversation_id}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      tags: [messages]
+      operationId: listMessages
+      summary: Message history
+      description: |
+        The first page holds the most recent `limit` messages. Items inside a page are in chronological
+        order (oldest first). `next_cursor` points to the page of OLDER messages (scroll up), null when none.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/IncludeDebug"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessagePage" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [messages]
+      operationId: sendMessage
+      summary: Ask a question
+      description: |
+        Response mode is chosen by the `Accept` header:
+        * `text/event-stream`: progress events, then the verified answer (see `x-sse-events`).
+        * `application/json`: blocks until the answer is ready and returns the `AssistantMessage`.
+
+        Errors detected before processing starts (validation, rate limit, full queue, unknown conversation)
+        are returned as normal HTTP errors with `ErrorResponse`, never as a stream.
+        If the client disconnects, processing continues and the result is stored; recover it with
+        `GET /conversations/{conversation_id}/messages/{message_id}` using `assistant_message_id`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendMessageRequest" }
+      responses:
+        "200":
+          description: Answer stream (SSE) or final answer (JSON)
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  `event: <name>` / `data: <JSON>` frames. Order:
+                  message.created → status (0..n) → answer → done, or message.created → status (0..n) → error.
+                  A comment line `: ping` is sent every 15 s while waiting.
+              x-sse-events:
+                message.created: { $ref: "#/components/schemas/SseMessageCreated" }
+                status: { $ref: "#/components/schemas/SseStatus" }
+                answer: { $ref: "#/components/schemas/AssistantMessage" }
+                done: { $ref: "#/components/schemas/SseDone" }
+                error: { $ref: "#/components/schemas/SseError" }
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantMessage" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /conversations/{conversation_id}/messages/{message_id}:
+    parameters:
+      - $ref: "#/components/parameters/ConversationId"
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      tags: [messages]
+      operationId: getMessage
+      summary: One message (used to recover an answer after a dropped stream; poll while `state` is `pending`)
+      parameters:
+        - $ref: "#/components/parameters/IncludeDebug"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /messages/{message_id}/feedback:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    put:
+      tags: [feedback]
+      operationId: putFeedback
+      summary: Set 👍 / 👎 on an assistant answer (idempotent; sending again overwrites)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackRequest" }
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Feedback" }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InvalidState" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [feedback]
+      operationId: deleteFeedback
+      summary: Remove feedback (un-click the thumb)
+      responses:
+        "204":
+          description: Removed (also returned when there was no feedback)
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/login:
+    post:
+      tags: [admin]
+      operationId: adminLogin
+      summary: Log in as an admin (accounts are configured on the server, there is no sign-up)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminLoginRequest" }
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminToken" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /admin/me:
+    get:
+      tags: [admin]
+      operationId: adminMe
+      summary: Check the current admin token (call on page load)
+      security: [{ AdminBearer: [] }]
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminMe" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/feedback:
+    get:
+      tags: [admin]
+      operationId: adminListFeedback
+      summary: Feedback with the question and answer it refers to (PII already masked), newest first
+      security: [{ AdminBearer: [] }]
+      parameters:
+        - in: query
+          name: score
+          required: false
+          schema: { type: integer, enum: [-1, 1] }
+          description: Filter by thumb; omit for both.
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminFeedbackPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /admin/stats:
+    get:
+      tags: [admin]
+      operationId: adminStats
+      summary: Aggregated usage, quality and performance statistics
+      security: [{ AdminBearer: [] }]
+      parameters:
+        - in: query
+          name: from
+          required: false
+          schema: { type: string, format: date }
+          description: Inclusive start date (UTC). Default = 30 days before `to`.
+        - in: query
+          name: to
+          required: false
+          schema: { type: string, format: date }
+          description: Inclusive end date (UTC). Default = today.
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminStats" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+security:
+  - ClientId: []
+
+components:
+  securitySchemes:
+    ClientId:
+      type: apiKey
+      in: header
+      name: X-Client-Id
+      description: Anonymous client identifier, UUID v4 generated once by the frontend and kept in localStorage.
+    AdminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    XRequestId:
+      description: Request id for tracing; echoed from the request header or generated by the server.
+      schema: { type: string }
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema: { type: integer, minimum: 1 }
+
+  parameters:
+    ConversationId:
+      in: path
+      name: conversation_id
+      required: true
+      schema: { type: string, format: uuid }
+    MessageId:
+      in: path
+      name: message_id
+      required: true
+      schema: { type: string, format: uuid }
+    UnitId:
+      in: path
+      name: unit_id
+      required: true
+      schema: { $ref: "#/components/schemas/UnitIdString" }
+    Limit:
+      in: query
+      name: limit
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Cursor:
+      in: query
+      name: cursor
+      required: false
+      description: Opaque value copied from `next_cursor` of the previous page.
+      schema: { type: string }
+    IncludeDebug:
+      in: query
+      name: include_debug
+      required: false
+      description: Include the `debug` block in assistant messages.
+      schema: { type: boolean, default: false }
+
+  responses:
+    ClientIdRequired:
+      description: Missing or malformed `X-Client-Id` (code `CLIENT_ID_REQUIRED`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Resource does not exist or belongs to another client (code `NOT_FOUND`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InvalidState:
+      description: Action not allowed in the current state, e.g. feedback on a pending answer (code `INVALID_STATE`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ValidationError:
+      description: Invalid input (codes `VALIDATION_ERROR`, `INPUT_EMPTY`, `INPUT_TOO_LONG`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RateLimited:
+      description: Too many requests (code `RATE_LIMITED`)
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Unavailable:
+      description: Queue full or engine still loading (codes `BUSY`, `ENGINE_NOT_READY`)
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Unauthorized:
+      description: Missing, invalid or expired admin token (code `UNAUTHORIZED`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InvalidCredentials:
+      description: Wrong username or password (code `INVALID_CREDENTIALS`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  schemas:
+    # ---------------------------------------------------------------- common
+    UnitIdString:
+      type: string
+      pattern: "^[A-Za-z0-9_]+(\\.[A-Za-z0-9]+)*$"
+      description: Legal unit id, e.g. `L91_2025.D23.K1.Pa` (document.Article.Clause.Point).
+      examples: ["ND332_2026.D9.K5"]
+    ErrorCode:
+      type: string
+      enum:
+        - CLIENT_ID_REQUIRED
+        - VALIDATION_ERROR
+        - INPUT_EMPTY
+        - INPUT_TOO_LONG
+        - NOT_FOUND
+        - INVALID_STATE
+        - RATE_LIMITED
+        - BUSY
+        - ENGINE_NOT_READY
+        - UNAUTHORIZED
+        - INVALID_CREDENTIALS
+        - INTERNAL
+    ErrorResponse:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          additionalProperties: false
+          properties:
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message:
+              type: string
+              description: Vietnamese, safe to show to the user. Branch on `code`, never on `message`.
+            details:
+              type: object
+              description: |
+                Optional structured data. `VALIDATION_ERROR`: `{ "fields": [{ "loc": [...], "msg": "..." }] }`;
+                `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int }`.
+              additionalProperties: true
+            request_id: { type: string }
+
+    # ---------------------------------------------------------------- system
+    ComponentState:
+      type: string
+      enum: [up, down, loading, disabled]
+      description: "`disabled` = not used in the current mode (e.g. `qa_mode = mock`)."
+    ComponentHealth:
+      type: object
+      required: [state]
+      additionalProperties: false
+      properties:
+        state: { $ref: "#/components/schemas/ComponentState" }
+        latency_ms: { type: [number, "null"] }
+        detail: { type: [string, "null"] }
+    Health:
+      type: object
+      required: [status, components, checked_at]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+          description: |
+            `down`: postgres, neo4j or engine is not up → questions cannot be answered.
+            `degraded`: ollama or redis is down → answers still work (extractive fallback / no cache).
+        components:
+          type: object
+          required: [postgres, neo4j, redis, ollama, engine]
+          additionalProperties: false
+          properties:
+            postgres: { $ref: "#/components/schemas/ComponentHealth" }
+            neo4j: { $ref: "#/components/schemas/ComponentHealth" }
+            redis: { $ref: "#/components/schemas/ComponentHealth" }
+            ollama: { $ref: "#/components/schemas/ComponentHealth" }
+            engine: { $ref: "#/components/schemas/ComponentHealth" }
+        checked_at: { type: string, format: date-time }
+    Meta:
+      type: object
+      required: [app_version, api_version, qa_mode, llm, prompt_version, prompt_sha, dense_encoder, graph_backend, corpus, config_version, limits, texts]
+      additionalProperties: false
+      properties:
+        app_version: { type: string }
+        api_version: { type: string, examples: ["1.0.0"] }
+        qa_mode: { type: string, enum: [mock, real] }
+        llm:
+          type: object
+          required: [model, digest]
+          additionalProperties: false
+          properties:
+            model: { type: string, examples: ["qwen3.5:4b"] }
+            digest: { type: string, examples: ["d8b0f5e9760c"] }
+        prompt_version: { type: string, examples: ["v2"] }
+        prompt_sha:
+          type: string
+          pattern: "^[0-9a-f]{12}$"
+          description: First 12 hex chars of SHA-1 of the system prompt (same value as `sha_system` in the Ch.19/Ch.21 run metadata).
+          examples: ["b1907aa72cee"]
+        dense_encoder: { type: string, examples: ["F1-D2-s42"] }
+        graph_backend: { type: string, enum: [neo4j, networkx] }
+        corpus:
+          type: object
+          required: [cutoff_date, document_count, in_force_document_count, passage_count]
+          additionalProperties: false
+          properties:
+            cutoff_date: { type: string, format: date, description: "Corpus snapshot date (2026-09-13)." }
+            document_count: { type: integer }
+            in_force_document_count: { type: integer }
+            passage_count: { type: integer }
+        config_version:
+          type: string
+          pattern: "^[0-9a-f]{12}$"
+          description: "First 12 hex chars of sha256(retrieval.json bytes + '\\n' + prompt_sha + '\\n' + model digest)."
+        limits:
+          type: object
+          required: [max_question_chars, questions_per_minute, max_queue]
+          additionalProperties: false
+          properties:
+            max_question_chars: { type: integer, examples: [1000] }
+            questions_per_minute: { type: integer, examples: [10] }
+            max_queue: { type: integer, examples: [8] }
+        texts:
+          type: object
+          required: [disclaimer, refusal]
+          additionalProperties: false
+          properties:
+            disclaimer: { type: string }
+            refusal: { type: string }
+
+    # ---------------------------------------------------------------- documents
+    InForceStatus:
+      type: string
+      enum: [in_force, expired]
+    DocumentType:
+      type: string
+      enum: [law, resolution, decree, circular]
+      description: "Luật / Nghị quyết / Nghị định / Thông tư."
+    DocumentLayer:
+      type: string
+      enum: [core, supplementary, historical]
+      description: "`historical` = expired document kept as metadata only (no full text)."
+    Document:
+      type: object
+      required: [doc_id, title, short_title, number, type, issuer, issued_date, effective_from, effective_to, status, layer, has_full_text, source_url]
+      additionalProperties: false
+      properties:
+        doc_id: { type: string, examples: ["L91_2025"] }
+        title: { type: string }
+        short_title: { type: string, examples: ["Luật BVDLCN 2025"] }
+        number: { type: string, examples: ["91/2025/QH15"] }
+        type: { $ref: "#/components/schemas/DocumentType" }
+        issuer: { type: string }
+        issued_date: { type: [string, "null"], format: date }
+        effective_from: { type: [string, "null"], format: date }
+        effective_to: { type: [string, "null"], format: date }
+        status: { $ref: "#/components/schemas/InForceStatus" }
+        layer: { $ref: "#/components/schemas/DocumentLayer" }
+        has_full_text: { type: boolean }
+        source_url: { type: [string, "null"] }
+    DocumentList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Document" }
+    UnitLevel:
+      type: string
+      enum: [chapter, section, article, clause, point]
+      description: "Chương / Mục / Điều / Khoản / Điểm."
+    Unit:
+      type: object
+      required: [id, doc_id, document_short_title, level, number, location, heading, path, text, parent_id, children_ids, status]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/UnitIdString" }
+        doc_id: { type: string }
+        document_short_title: { type: string }
+        level: { $ref: "#/components/schemas/UnitLevel" }
+        number: { type: string }
+        location: { type: string, description: "Readable position, e.g. `khoản 5 Điều 9 NĐ 332/2026`." }
+        heading: { type: string, description: Empty string when the unit has no heading. }
+        path:
+          type: array
+          items: { type: string }
+          description: Ancestor headings, outermost first (breadcrumb).
+        text: { type: string, description: Full text of the unit including its lead-in and its sub-units. }
+        parent_id: { anyOf: [{ $ref: "#/components/schemas/UnitIdString" }, { type: "null" }] }
+        children_ids:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+        status: { $ref: "#/components/schemas/InForceStatus" }
+
+    # ---------------------------------------------------------------- conversations
+    ConversationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: [string, "null"], maxLength: 120 }
+    ConversationUpdate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+    Conversation:
+      type: object
+      required: [id, title, message_count, created_at, updated_at, last_message_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title:
+          type: [string, "null"]
+          description: Null until set; the server fills it with the first 60 characters of the first question (PII masked).
+        message_count: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_message_at: { type: [string, "null"], format: date-time }
+    ConversationPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Conversation" }
+        next_cursor: { type: [string, "null"] }
+
+    # ---------------------------------------------------------------- messages
+    SendMessageRequest:
+      type: object
+      required: [content]
+      additionalProperties: false
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The question. Whitespace-only → `INPUT_EMPTY`; longer than 1000 characters → `INPUT_TOO_LONG`.
+        generator:
+          $ref: "#/components/schemas/Generator"
+        debug:
+          type: boolean
+          default: false
+          description: Include the `debug` block in the answer.
+    Generator:
+      type: string
+      enum: [llm, extractive]
+      default: llm
+      description: "`llm` = Qwen3.5-4B via Ollama; `extractive` = quotes retrieved legal text verbatim (no GPU)."
+    MessageState:
+      type: string
+      enum: [pending, completed, failed]
+    AnswerStatus:
+      type: string
+      enum: [answered, fallback, refused]
+      description: |
+        `answered`: LLM answer that passed citation verification.
+        `fallback`: verbatim quotes (LLM failed verification twice, `extractive` chosen, or LLM unavailable).
+        `refused`: no legal basis found in the corpus.
+    UserMessage:
+      type: object
+      required: [id, conversation_id, role, content, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        role: { type: string, const: user }
+        content: { type: string, description: "Stored with PII masked ([EMAIL], [SĐT], [SỐ GIẤY TỜ])." }
+        created_at: { type: string, format: date-time }
+    AssistantMessage:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - role
+        - reply_to
+        - state
+        - status
+        - generator
+        - content
+        - effective_note
+        - partial_refusal
+        - as_of
+        - citations
+        - system_warnings
+        - cache_hit
+        - usage
+        - timings_ms
+        - feedback
+        - error
+        - debug
+        - created_at
+        - completed_at
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        role: { type: string, const: assistant }
+        reply_to: { type: string, format: uuid, description: Id of the user message being answered. }
+        state: { $ref: "#/components/schemas/MessageState" }
+        status:
+          description: Null unless `state = completed`.
+          anyOf: [{ $ref: "#/components/schemas/AnswerStatus" }, { type: "null" }]
+        generator:
+          description: Generator actually used (may differ from the request, see `system_warnings`). Null while pending.
+          anyOf: [{ $ref: "#/components/schemas/Generator" }, { type: "null" }]
+        content:
+          type: [string, "null"]
+          description: |
+            Final verified answer (Vietnamese). Every claim carries citation markers such as `[ND332_2026.D9.K5]`
+            that match `citations[].id`. Ends with the disclaimer except for refusals. Null unless completed.
+        effective_note:
+          type: string
+          description: Note shown above the answer when the question mentions an expired document; empty string otherwise.
+        partial_refusal:
+          type: boolean
+          description: True when part of the question could not be answered from the corpus.
+        as_of:
+          type: [string, "null"]
+          format: date
+          description: Date at which the law was applied (from the question, default = today).
+        citations:
+          type: array
+          items: { $ref: "#/components/schemas/Citation" }
+          description: Cited units in order of first appearance. Empty for refusals and while pending.
+        system_warnings:
+          type: array
+          items: { $ref: "#/components/schemas/SystemWarning" }
+        cache_hit: { type: boolean }
+        usage:
+          anyOf: [{ $ref: "#/components/schemas/Usage" }, { type: "null" }]
+        timings_ms:
+          anyOf: [{ $ref: "#/components/schemas/Timings" }, { type: "null" }]
+        feedback:
+          anyOf: [{ $ref: "#/components/schemas/Feedback" }, { type: "null" }]
+        error:
+          description: Set only when `state = failed`.
+          anyOf: [{ $ref: "#/components/schemas/MessageError" }, { type: "null" }]
+        debug:
+          description: "Present only when requested (`debug: true` / `include_debug=true`) and the message is completed."
+          anyOf: [{ $ref: "#/components/schemas/DebugInfo" }, { type: "null" }]
+        created_at: { type: string, format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+    Message:
+      oneOf:
+        - $ref: "#/components/schemas/UserMessage"
+        - $ref: "#/components/schemas/AssistantMessage"
+      discriminator:
+        propertyName: role
+        mapping:
+          user: "#/components/schemas/UserMessage"
+          assistant: "#/components/schemas/AssistantMessage"
+    MessagePage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Message" }
+        next_cursor: { type: [string, "null"], description: Cursor of the page of OLDER messages. }
+    MessageError:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string }
+    CitationSource:
+      type: string
+      enum: [first_stage, graph]
+      description: "`first_stage` = found by RRF(BM25 + PhoBERT); `graph` = added by GraphRAG expansion."
+    GraphDirection:
+      type: string
+      enum: [outgoing, incoming, outgoing_2hop, incoming_2hop, concept, delegation, sibling]
+      description: |
+        `outgoing`: the seed refers to this unit. `incoming`: this unit refers to the seed.
+        `*_2hop`: same through one intermediate unit. `concept`: defines/mentions a concept found in the question.
+        `delegation`: detailed guidance document for the seed. `sibling`: another part of the same article.
+    GraphReason:
+      type: object
+      required: [seed, direction, via]
+      additionalProperties: false
+      properties:
+        seed:
+          description: First-stage unit the expansion started from (null for `concept`).
+          anyOf: [{ $ref: "#/components/schemas/UnitIdString" }, { type: "null" }]
+        direction: { $ref: "#/components/schemas/GraphDirection" }
+        via:
+          type: [string, "null"]
+          description: Unit, concept or document ids traversed (several joined by `|` for `delegation`).
+    Citation:
+      type: object
+      required: [id, location, document_id, document_title, document_short_title, text, status, effective_from, source, reason]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/UnitIdString" }
+        location: { type: string, examples: ["khoản 5 Điều 9 NĐ 332/2026"] }
+        document_id: { type: string }
+        document_title: { type: string }
+        document_short_title: { type: string }
+        text: { type: string, description: Verbatim text of the cited unit. }
+        status: { $ref: "#/components/schemas/InForceStatus" }
+        effective_from: { type: [string, "null"], format: date }
+        source: { $ref: "#/components/schemas/CitationSource" }
+        reason:
+          description: Set only when `source = graph`.
+          anyOf: [{ $ref: "#/components/schemas/GraphReason" }, { type: "null" }]
+    SystemWarningCode:
+      type: string
+      enum: [LLM_UNAVAILABLE, LLM_FAILED, CACHE_UNAVAILABLE]
+    SystemWarning:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/SystemWarningCode" }
+        message: { type: string, description: Vietnamese, safe to show. }
+    Usage:
+      type: object
+      required: [model, prompt_tokens, completion_tokens, llm_calls]
+      additionalProperties: false
+      properties:
+        model: { type: string, description: "`ollama:qwen3.5:4b` or `extractive`." }
+        prompt_tokens: { type: integer, minimum: 0, description: Tokens sent to the LLM, summed over calls. }
+        completion_tokens: { type: integer, minimum: 0, description: Tokens generated, summed over calls. }
+        llm_calls: { type: integer, minimum: 0, maximum: 2, description: "0 = no LLM call, 2 = regenerated once." }
+    Timings:
+      type: object
+      required: [queue_wait, retrieval, total]
+      additionalProperties: false
+      properties:
+        queue_wait: { type: number, description: Time spent waiting for a free worker. }
+        retrieval: { type: number, description: Question analysis + first stage + graph expansion. }
+        total: { type: number, description: From start of processing to verified answer (excludes queue_wait). }
+
+    # ---------------------------------------------------------------- debug
+    QuestionType:
+      type: string
+      enum: [effectiveness, comparison, deadline_or_number, penalty, definition, prohibited_act, condition, rights_obligations, other]
+    QuestionAnalysis:
+      type: object
+      required: [normalized_question, retrieval_query, question_type, document_hint, explicit_refs, entities, as_of, no_diacritics]
+      additionalProperties: false
+      properties:
+        normalized_question: { type: string }
+        retrieval_query: { type: string, description: Text sent to the first stage (normalized, abbreviations not expanded). }
+        question_type: { $ref: "#/components/schemas/QuestionType" }
+        document_hint: { type: [string, "null"] }
+        explicit_refs:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+        entities:
+          type: array
+          items:
+            type: object
+            required: [label, text, canonical]
+            additionalProperties: false
+            properties:
+              label: { type: string }
+              text: { type: string }
+              canonical: { type: [string, "null"] }
+        as_of: { type: string, format: date }
+        no_diacritics: { type: boolean, description: True when the question was typed without Vietnamese diacritics. }
+    ContextItem:
+      type: object
+      required: [id, location, source, reason, text]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/UnitIdString" }
+        location: { type: string }
+        source: { $ref: "#/components/schemas/CitationSource" }
+        reason: { anyOf: [{ $ref: "#/components/schemas/GraphReason" }, { type: "null" }] }
+        text: { type: string }
+    CheckIssueCode:
+      type: string
+      enum: [E1, E2, E3, E4, E5, E6, E7, E8, W1, W2, W3, W4]
+      description: |
+        Errors (fail the check): E1 unknown citation id; E2 citation not in context; E3 cited document not in force;
+        E4 number not found in cited text; E5 negation flipped; E6 content not supported by cited text;
+        E7 actor/authority not in cited text; E8 sanction not in cited text.
+        Warnings: W1 claim without citation; W2 low lexical support; W3 cited text has an exception the answer ignores;
+        W4 self-written refusal instead of the standard sentence.
+    CheckIssue:
+      type: object
+      required: [code, sentence_index, target, score, message]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/CheckIssueCode" }
+        sentence_index: { type: integer, minimum: 0, description: 0 = whole answer. }
+        target:
+          type: [string, "null"]
+          description: "What the issue is about: citation id (E1-E3, W3), number (E4), negation (E5), actor (E7), sanction (E8), sentence excerpt (W1)."
+        score: { type: [number, "null"], description: Lexical support score (E6, W2). }
+        message: { type: string, description: Vietnamese description. }
+    CitationCheck:
+      type: object
+      required: [passed, refused, partial_refusal, self_written_refusal, errors, warnings, cited_ids]
+      additionalProperties: false
+      properties:
+        passed: { type: boolean, description: True when there is no E* error. }
+        refused: { type: boolean }
+        partial_refusal: { type: boolean }
+        self_written_refusal: { type: boolean }
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/CheckIssue" }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/CheckIssue" }
+        cited_ids:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+    DraftCheck:
+      type: object
+      required: [content, check]
+      additionalProperties: false
+      properties:
+        content: { type: string }
+        check: { $ref: "#/components/schemas/CitationCheck" }
+    DebugInfo:
+      type: object
+      required: [analysis, context, check, first_draft, tries, fallback]
+      additionalProperties: false
+      properties:
+        analysis: { $ref: "#/components/schemas/QuestionAnalysis" }
+        context:
+          type: array
+          items: { $ref: "#/components/schemas/ContextItem" }
+          description: Passages given to the generator (5 first-stage + up to 3 graph).
+        check: { $ref: "#/components/schemas/CitationCheck" }
+        first_draft:
+          description: First LLM draft and its check (null when no LLM call was made).
+          anyOf: [{ $ref: "#/components/schemas/DraftCheck" }, { type: "null" }]
+        tries: { type: integer, minimum: 0, maximum: 2 }
+        fallback: { type: boolean }
+
+    # ---------------------------------------------------------------- SSE events
+    Stage:
+      type: string
+      enum: [queued, analyzing, retrieving, expanding_graph, generating, verifying, regenerating, fallback]
+    SseMessageCreated:
+      type: object
+      required: [user_message, assistant_message_id]
+      additionalProperties: false
+      properties:
+        user_message: { $ref: "#/components/schemas/UserMessage" }
+        assistant_message_id: { type: string, format: uuid }
+    SseStatus:
+      type: object
+      required: [stage, queue_position, eta_seconds]
+      additionalProperties: false
+      properties:
+        stage: { $ref: "#/components/schemas/Stage" }
+        queue_position:
+          type: [integer, "null"]
+          minimum: 1
+          description: 1-based position in the queue when `stage = queued`; null otherwise.
+        eta_seconds:
+          type: [integer, "null"]
+          minimum: 0
+          description: |
+            Estimated seconds until processing starts, only when `stage = queued` (null otherwise).
+            = ceil(queue_position × mean `timings_ms.total` of the last 20 completed non-cached answers / 1000);
+            15 s per position when there is no history yet. An estimate, not a promise.
+    SseDone:
+      type: object
+      required: [assistant_message_id, timings_ms]
+      additionalProperties: false
+      properties:
+        assistant_message_id: { type: string, format: uuid }
+        timings_ms: { $ref: "#/components/schemas/Timings" }
+    SseError:
+      type: object
+      required: [assistant_message_id, code, message]
+      additionalProperties: false
+      properties:
+        assistant_message_id: { type: string, format: uuid }
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string }
+
+    # ---------------------------------------------------------------- feedback
+    FeedbackRequest:
+      type: object
+      required: [score]
+      additionalProperties: false
+      properties:
+        score: { type: integer, enum: [-1, 1] }
+        note: { type: [string, "null"], maxLength: 500 }
+    Feedback:
+      type: object
+      required: [message_id, score, note, updated_at]
+      additionalProperties: false
+      properties:
+        message_id: { type: string, format: uuid }
+        score: { type: integer, enum: [-1, 1] }
+        note: { type: [string, "null"], description: PII masked. }
+        updated_at: { type: string, format: date-time }
+
+    # ---------------------------------------------------------------- admin
+    AdminLoginRequest:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256 }
+    AdminToken:
+      type: object
+      required: [access_token, token_type, expires_at, username]
+      additionalProperties: false
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: bearer }
+        expires_at: { type: string, format: date-time }
+        username: { type: string }
+    AdminMe:
+      type: object
+      required: [username, expires_at]
+      additionalProperties: false
+      properties:
+        username: { type: string }
+        expires_at: { type: string, format: date-time }
+    AdminFeedbackEntry:
+      type: object
+      required: [message_id, conversation_id, score, note, question, answer, status, generator, cited_ids, answered_at, feedback_at]
+      additionalProperties: false
+      properties:
+        message_id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        score: { type: integer, enum: [-1, 1] }
+        note: { type: [string, "null"] }
+        question: { type: string, description: PII masked. }
+        answer: { type: string, description: PII masked. }
+        status: { $ref: "#/components/schemas/AnswerStatus" }
+        generator: { $ref: "#/components/schemas/Generator" }
+        cited_ids:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+        answered_at: { type: string, format: date-time }
+        feedback_at: { type: string, format: date-time }
+    AdminFeedbackPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminFeedbackEntry" }
+        next_cursor: { type: [string, "null"] }
+    AdminStats:
+      type: object
+      required: [period, questions, generator, feedback, graph, tokens, latency_ms, llm_calls_avg, check_issues]
+      additionalProperties: false
+      properties:
+        period:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        questions:
+          type: object
+          required: [total, answered, fallback, refused, failed, partial_refusal, cache_hits]
+          additionalProperties: false
+          properties:
+            total: { type: integer }
+            answered: { type: integer }
+            fallback: { type: integer }
+            refused: { type: integer }
+            failed: { type: integer }
+            partial_refusal: { type: integer }
+            cache_hits: { type: integer }
+        generator:
+          type: object
+          required: [llm, extractive]
+          additionalProperties: false
+          properties:
+            llm: { type: integer }
+            extractive: { type: integer }
+        feedback:
+          type: object
+          required: [up, down]
+          additionalProperties: false
+          properties:
+            up: { type: integer }
+            down: { type: integer }
+        graph:
+          type: object
+          required: [answers_with_graph_context, answers_citing_graph, graph_context_rate, graph_citation_rate]
+          additionalProperties: false
+          description: |
+            How often GraphRAG changes what the LLM sees / cites (operational counterpart of RQ2).
+            Denominator of both rates = completed answers that had a non-empty context; rates are null when it is 0.
+          properties:
+            answers_with_graph_context:
+              type: integer
+              description: Answers whose context contains at least one passage with `source = graph`.
+            answers_citing_graph:
+              type: integer
+              description: Answers with at least one citation whose `source = graph`.
+            graph_context_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+            graph_citation_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        tokens:
+          type: object
+          required: [prompt_avg, prompt_p95, completion_avg]
+          additionalProperties: false
+          description: Over answers with at least one LLM call; null when there are none.
+          properties:
+            prompt_avg: { type: [number, "null"] }
+            prompt_p95: { type: [number, "null"] }
+            completion_avg: { type: [number, "null"] }
+        latency_ms:
+          type: object
+          required: [total_p50, total_p95, retrieval_p50, retrieval_p95, queue_wait_p95]
+          additionalProperties: false
+          description: Over non-cached completed answers; null when there are none.
+          properties:
+            total_p50: { type: [number, "null"] }
+            total_p95: { type: [number, "null"] }
+            retrieval_p50: { type: [number, "null"] }
+            retrieval_p95: { type: [number, "null"] }
+            queue_wait_p95: { type: [number, "null"] }
+        llm_calls_avg: { type: [number, "null"] }
+        check_issues:
+          type: object
+          description: 'Count of each issue code in final answers, e.g. `{ "W1": 12 }`.'
+          propertyNames: { $ref: "#/components/schemas/CheckIssueCode" }
+          additionalProperties: { type: integer }

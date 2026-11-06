@@ -1,0 +1,48 @@
+{
+  "period": {
+    "from": "2026-09-02",
+    "to": "2026-10-01"
+  },
+  "questions": {
+    "total": 120,
+    "answered": 98,
+    "fallback": 15,
+    "refused": 6,
+    "failed": 1,
+    "partial_refusal": 9,
+    "cache_hits": 23
+  },
+  "generator": {
+    "llm": 112,
+    "extractive": 8
+  },
+  "feedback": {
+    "up": 31,
+    "down": 7
+  },
+  "graph": {
+    "answers_with_graph_context": 31,
+    "answers_citing_graph": 9,
+    "graph_context_rate": 0.2696,
+    "graph_citation_rate": 0.0783
+  },
+  "tokens": {
+    "prompt_avg": 1285.4,
+    "prompt_p95": 2512.0,
+    "completion_avg": 143.2
+  },
+  "latency_ms": {
+    "total_p50": 11020.0,
+    "total_p95": 29870.0,
+    "retrieval_p50": 27.5,
+    "retrieval_p95": 61.0,
+    "queue_wait_p95": 8400.0
+  },
+  "llm_calls_avg": 1.14,
+  "check_issues": {
+    "W1": 12,
+    "W4": 3,
+    "E6": 9,
+    "E4": 2
+  }
+}

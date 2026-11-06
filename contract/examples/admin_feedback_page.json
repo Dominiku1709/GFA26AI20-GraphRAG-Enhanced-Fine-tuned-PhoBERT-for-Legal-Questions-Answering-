@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "message_id": "e531a436-8af3-5751-ba60-b86f59ae9636",
+      "conversation_id": "9636df1f-240d-58b4-9fef-f3a162dc047f",
+      "score": -1,
+      "note": "Câu trả lời chỉ trích nguyên văn, khó đọc.",
+      "question": "Dùng trí tuệ nhân tạo để giả mạo, xuyên tạc hay lừa đảo người khác trên mạng có được không?",
+      "answer": "Theo các quy định liên quan: Sử dụng trí tuệ nhân tạo hoặc công nghệ mới để giả mạo video, hình ảnh, giọng nói của người khác trái quy định của pháp luật; tạo lập, đăng tải, phát tán thông tin quy định tại khoản 1 Điều này [L116_2025.D7.K2.Pg]. Không được sử dụng công nghệ thông tin, phương tiện điện tử, trí tuệ nhân tạo, phần mềm, công cụ kỹ thuật để giả mạo, xuyên tạc, lừa đảo, kích động, dụ dỗ, xúi giục, hướng dẫn hoặc tiếp tay cho hành vi vi phạm pháp luật [ND327_2026.D10.K3].\n\nThông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
+      "status": "fallback",
+      "generator": "llm",
+      "cited_ids": [
+        "L116_2025.D7.K2.Pg",
+        "ND327_2026.D10.K3"
+      ],
+      "answered_at": "2026-10-01T09:05:31.210Z",
+      "feedback_at": "2026-10-01T09:07:02.000Z"
+    }
+  ],
+  "next_cursor": null
+}

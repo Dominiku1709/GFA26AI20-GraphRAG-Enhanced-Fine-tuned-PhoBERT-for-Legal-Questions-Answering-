@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "BUSY",
+    "message": "Hệ thống đang bận, vui lòng thử lại sau ít phút.",
+    "request_id": "req-7f3a9c",
+    "details": {
+      "queue_size": 8
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "_source": "Frozen from research repo: finetune/ket_qua/ch16/chon_rrf.json + finetune/ket_qua/bm25_tham_so.json (selected on DEV). Do not edit by hand.",
+  "first_stage": {
+    "type": "rrf",
+    "rrf_k": 10,
+    "rrf_n": 50,
+    "rrf_w": 2.0
+  },
+  "bm25": {
+    "k1": 0.9,
+    "b": 0.3
+  },
+  "dense": {
+    "encoder": "F1-D2-s42",
+    "dim": 768,
+    "max_seq_length": 256,
+    "segment_input": true,
+    "normalize": true
+  },
+  "context": {
+    "m": 5,
+    "e": 3,
+    "n_seed": 3,
+    "graph": {}
+  },
+  "only_valid": true,
+  "regenerate": true,
+  "dev_metrics_first_stage": {
+    "R@1": 0.49652777777777773,
+    "R@5": 0.7916666666666666,
+    "R@10": 0.8472222222222222,
+    "MRR@10": 0.6706597222222223,
+    "nDCG@10": 0.6778768488954617
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "1810f171-f0ef-53eb-b44d-911a00f4c4d9",
+  "conversation_id": "1668b312-14e6-58ec-ae77-627f28a85419",
+  "role": "assistant",
+  "reply_to": "8a442718-d4ca-5aa7-aa05-cb900998fc3a",
+  "state": "failed",
+  "status": null,
+  "generator": null,
+  "content": null,
+  "effective_note": "",
+  "partial_refusal": false,
+  "as_of": null,
+  "citations": [],
+  "system_warnings": [],
+  "cache_hit": false,
+  "usage": null,
+  "timings_ms": null,
+  "feedback": null,
+  "error": {
+    "code": "INTERNAL",
+    "message": "Đã xảy ra lỗi khi xử lý câu hỏi. Vui lòng thử lại."
+  },
+  "debug": null,
+  "created_at": "2026-10-01T09:01:00.120Z",
+  "completed_at": null
+}

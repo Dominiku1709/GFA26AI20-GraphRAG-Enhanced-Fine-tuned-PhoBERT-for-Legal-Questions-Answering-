@@ -1,0 +1,13 @@
+# Chuẩn hoá xuống dòng LF (nhóm dùng Windows)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Dữ liệu giữ nguyên byte (CSV gốc dùng CRLF) để sha256 khớp repo nghiên cứu
+data/** -text
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.safetensors binary
+*.index binary

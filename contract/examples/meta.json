@@ -1,0 +1,29 @@
+{
+  "app_version": "0.1.0",
+  "api_version": "1.0.0",
+  "qa_mode": "real",
+  "llm": {
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760c"
+  },
+  "prompt_version": "v2",
+  "prompt_sha": "b1907aa72cee",
+  "dense_encoder": "F1-D2-s42",
+  "graph_backend": "neo4j",
+  "corpus": {
+    "cutoff_date": "2026-09-13",
+    "document_count": 16,
+    "in_force_document_count": 12,
+    "passage_count": 4056
+  },
+  "config_version": "b4c24a0975c8",
+  "limits": {
+    "max_question_chars": 1000,
+    "questions_per_minute": 10,
+    "max_queue": 8
+  },
+  "texts": {
+    "disclaimer": "Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
+    "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để trả lời câu hỏi này."
+  }
+}

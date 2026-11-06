@@ -1,0 +1,6 @@
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJwaHVjIn0.example-signature",
+  "token_type": "bearer",
+  "expires_at": "2026-10-01T17:00:00Z",
+  "username": "phuc"
+}

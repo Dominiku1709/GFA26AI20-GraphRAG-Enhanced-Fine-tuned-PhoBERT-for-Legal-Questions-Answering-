@@ -1,0 +1,31 @@
+{
+  "status": "degraded",
+  "components": {
+    "postgres": {
+      "state": "up",
+      "latency_ms": 1.3,
+      "detail": null
+    },
+    "neo4j": {
+      "state": "up",
+      "latency_ms": 3.1,
+      "detail": null
+    },
+    "redis": {
+      "state": "up",
+      "latency_ms": 0.5,
+      "detail": null
+    },
+    "ollama": {
+      "state": "down",
+      "latency_ms": null,
+      "detail": "Không kết nối được Ollama (http://localhost:11434)"
+    },
+    "engine": {
+      "state": "up",
+      "latency_ms": null,
+      "detail": null
+    }
+  },
+  "checked_at": "2026-10-01T09:00:00Z"
+}

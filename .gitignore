@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Artifacts nặng (chỉ giữ manifest + README)
+artifacts/*
+!artifacts/README.md
+!artifacts/manifest.json
+
+# Dữ liệu chạy / log
+logs/
+*.log
+*.jsonl.tmp
+
+# Tuyệt đối không đưa tập test luận văn vào repo này
+**/qa_test*
+
+# Docker volumes (nếu bind mount cục bộ)
+.docker-data/
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.next/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

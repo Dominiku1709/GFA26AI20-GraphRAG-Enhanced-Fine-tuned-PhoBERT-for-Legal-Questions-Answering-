@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ENGINE_NOT_READY",
+    "message": "Hệ thống đang khởi động, vui lòng thử lại sau.",
+    "request_id": "req-7f3a9c"
+  }
+}

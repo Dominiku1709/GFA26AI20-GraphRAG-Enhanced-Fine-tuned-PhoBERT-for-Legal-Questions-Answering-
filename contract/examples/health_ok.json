@@ -1,0 +1,31 @@
+{
+  "status": "ok",
+  "components": {
+    "postgres": {
+      "state": "up",
+      "latency_ms": 1.2,
+      "detail": null
+    },
+    "neo4j": {
+      "state": "up",
+      "latency_ms": 3.4,
+      "detail": null
+    },
+    "redis": {
+      "state": "up",
+      "latency_ms": 0.4,
+      "detail": null
+    },
+    "ollama": {
+      "state": "up",
+      "latency_ms": 5.1,
+      "detail": null
+    },
+    "engine": {
+      "state": "up",
+      "latency_ms": null,
+      "detail": null
+    }
+  },
+  "checked_at": "2026-10-01T09:00:00Z"
+}

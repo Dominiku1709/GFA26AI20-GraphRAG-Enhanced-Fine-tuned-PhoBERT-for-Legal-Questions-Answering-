@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",
+    "request_id": "req-7f3a9c"
+  }
+}
