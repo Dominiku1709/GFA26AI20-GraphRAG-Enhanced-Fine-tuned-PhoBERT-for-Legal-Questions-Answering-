@@ -40,27 +40,30 @@ class Settings(BaseSettings):
     contract_dir: Path = REPO_DIR / "contract"
     dense_model_name: str = "F1-D2-s42"
 
+    # Hosts are 127.0.0.1, not localhost: on Windows localhost tries ::1 first and compose binds 127.0.0.1 only,
+    # which costs ~2 s per connection with asyncpg and ~130 s with psycopg.
+
     # --- PostgreSQL + pgvector ---
     postgres_user: str = "legalqa"
     postgres_password: SecretStr = SecretStr("change-me")
     postgres_db: str = "legalqa"
-    postgres_host: str = "localhost"
+    postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
 
     # --- Neo4j ---
     graph_backend: Literal["neo4j", "networkx"] = "neo4j"
-    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_uri: str = "bolt://127.0.0.1:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: SecretStr = SecretStr("change-me-too")
     neo4j_database: str = "neo4j"
 
     # --- Redis ---
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = "redis://127.0.0.1:6379/0"
     cache_ttl_seconds: int = 604800
     rate_limit: str = "10/minute"
 
     # --- Ollama ---
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_base_url: str = "http://127.0.0.1:11434"
     llm_model: str = "qwen3.5:4b"
     llm_model_digest: str = "d8b0f5e9760c"
     llm_seed: int = 42
