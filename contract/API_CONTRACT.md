@@ -1,8 +1,8 @@
-# API Contract v1.1.0 — GraphRAG-PhoBERT-LegalQA
+# API Contract v2.0.0 — GraphRAG-PhoBERT-LegalQA
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | 1.1.0 (2026-11-05) — bản đầu 1.0.0 (2026-11-04), xem mục 12 |
+| Phiên bản contract | 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
 | Nguồn chuẩn | `contract/openapi.yaml` (OpenAPI 3.1) |
 | Ví dụ | `contract/examples/` — mọi file đã được kiểm khớp schema (`validate_examples.py`) |
 | Thay thế | PRD mục 10 (PRD giờ chỉ trỏ về đây) |
@@ -22,8 +22,8 @@ npm i openapi-fetch @microsoft/fetch-event-source
 ```
 
 Mock trước khi backend có:
-- **Trước S0:** `npx @stoplight/prism-cli mock ../contract/openapi.yaml` (cổng 4010) — trả dữ liệu theo schema, **không giả lập được SSE**, chỉ dùng chế độ JSON.
-- **Sau S0:** chạy backend với `QA_MODE=mock` — đủ cả SSE, dữ liệu lấy từ `contract/examples/`.
+- **Trước khi backend làm theo v2.0.0:** MSW trong trình duyệt (`npm run dev:mock`, `docs/PRD_FRONTEND.md` mục 10.9) — đủ cả SSE và đăng ký/đăng nhập, dữ liệu lấy từ `contract/examples/` và corpus.
+- **Sau đó:** chạy backend với `QA_MODE=mock` — đủ cả SSE, dữ liệu lấy từ `contract/examples/`.
 
 Thuật ngữ: *codegen* = sinh code tự động từ đặc tả. Tương tự CV: sinh class Dataset từ file annotation schema thay vì viết tay.
 
@@ -34,8 +34,8 @@ Thuật ngữ: *codegen* = sinh code tự động từ đặc tả. Tương tự
 | Quy ước | Chi tiết |
 |---|---|
 | Base URL | `http://localhost:8000/api/v1` |
-| Định danh người dùng | Header `X-Client-Id: <uuid v4>`. Frontend sinh **1 lần**, lưu localStorage, gửi ở mọi request trừ `/health`, `/meta`, `/documents`, `/units/*`, `/admin/*` |
-| Admin | Header `Authorization: Bearer <access_token>` cho `/admin/*` (trừ `/admin/login`) |
+| Người dùng | Đăng ký bằng tên đăng nhập + mật khẩu (không email) qua `/auth/register`, đăng nhập qua `/auth/login`. Gửi `Authorization: Bearer <access_token>` (scheme `UserBearer`) ở **mọi** request trừ `/health`, `/meta`, `/auth/register`, `/auth/login`, `/admin/*`. Thiếu, sai hoặc hết hạn token → `401 UNAUTHORIZED` (chi tiết mục 7.1) |
+| Admin | Header `Authorization: Bearer <access_token>` (scheme `AdminBearer`, token riêng) cho `/admin/*` (trừ `/admin/login`) |
 | Truy vết | Response luôn có `X-Request-Id`; frontend có thể gửi kèm để gom log |
 | Thời gian | ISO 8601 UTC (`2026-10-01T09:01:10.823Z`); ngày thuần là `YYYY-MM-DD` |
 | Id | UUID (hội thoại, tin nhắn); mã đơn vị luật dạng `ND332_2026.D9.K5` |
@@ -46,30 +46,36 @@ Thuật ngữ: *codegen* = sinh code tự động từ đặc tả. Tương tự
 
 ---
 
-## 3. Danh sách endpoint (18)
+## 3. Danh sách endpoint (22)
+
+Số thứ tự 1–18 giữ như v1.x để các tham chiếu "endpoint #11", "#12" vẫn đúng; 4 endpoint mới của v2.0.0 là 19–22.
 
 | # | Method | Path | Xác thực | Response | Ví dụ |
 |---|---|---|---|---|---|
 | 1 | GET | `/health` | — | `Health` | `health_ok.json`, `health_degraded.json`, `health_mock.json` |
 | 2 | GET | `/meta` | — | `Meta` | `meta.json` |
-| 3 | GET | `/documents` | — | `DocumentList` | `documents.json` |
-| 4 | GET | `/units/{unit_id}` | — | `Unit` | `unit.json` |
-| 5 | POST | `/conversations` | Client | `201 Conversation` | `conversation_create_request.json` → `conversation.json` |
-| 6 | GET | `/conversations` | Client | `ConversationPage` | `conversation_page.json` |
-| 7 | GET | `/conversations/{id}` | Client | `Conversation` | `conversation.json` |
-| 8 | PATCH | `/conversations/{id}` | Client | `Conversation` | `conversation_update_request.json` |
-| 9 | DELETE | `/conversations/{id}` | Client | `204` | — |
-| 10 | GET | `/conversations/{id}/messages` | Client | `MessagePage` | `message_page.json` |
-| 11 | POST | `/conversations/{id}/messages` | Client | SSE hoặc `AssistantMessage` | `send_message_request.json`, `sse_*.txt` |
-| 12 | GET | `/conversations/{id}/messages/{mid}` | Client | `Message` | `assistant_message_*.json` |
-| 13 | PUT | `/messages/{mid}/feedback` | Client | `Feedback` | `feedback_request.json` → `feedback.json` |
-| 14 | DELETE | `/messages/{mid}/feedback` | Client | `204` | — |
+| 3 | GET | `/documents` | User | `DocumentList` | `documents.json` |
+| 4 | GET | `/units/{unit_id}` | User | `Unit` | `unit.json` |
+| 5 | POST | `/conversations` | User | `201 Conversation` | `conversation_create_request.json` → `conversation.json` |
+| 6 | GET | `/conversations` | User | `ConversationPage` | `conversation_page.json` |
+| 7 | GET | `/conversations/{id}` | User | `Conversation` | `conversation.json` |
+| 8 | PATCH | `/conversations/{id}` | User | `Conversation` | `conversation_update_request.json` |
+| 9 | DELETE | `/conversations/{id}` | User | `204` | — |
+| 10 | GET | `/conversations/{id}/messages` | User | `MessagePage` | `message_page.json` |
+| 11 | POST | `/conversations/{id}/messages` | User | SSE hoặc `AssistantMessage` | `send_message_request.json`, `sse_*.txt` |
+| 12 | GET | `/conversations/{id}/messages/{mid}` | User | `Message` | `assistant_message_*.json` |
+| 13 | PUT | `/messages/{mid}/feedback` | User | `Feedback` | `feedback_request.json` → `feedback.json` |
+| 14 | DELETE | `/messages/{mid}/feedback` | User | `204` | — |
 | 15 | POST | `/admin/login` | — | `AdminToken` | `admin_login_request.json` → `admin_token.json` |
 | 16 | GET | `/admin/me` | Admin | `AdminMe` | `admin_me.json` |
 | 17 | GET | `/admin/feedback?score=` | Admin | `AdminFeedbackPage` | `admin_feedback_page.json` |
 | 18 | GET | `/admin/stats?from=&to=` | Admin | `AdminStats` | `admin_stats.json` |
+| 19 | POST | `/auth/register` | — | `201 AuthToken` | `auth_register_request.json` → `auth_token.json`; lỗi `error_username_taken.json` |
+| 20 | POST | `/auth/login` | — | `AuthToken` | `auth_login_request.json` → `auth_token.json`; lỗi `error_invalid_credentials.json` |
+| 21 | GET | `/auth/me` | User | `User` | `user.json`; lỗi `error_unauthorized.json` |
+| 22 | GET | `/documents/{doc_id}/outline` | User | `DocumentOutline` | `document_outline.json` |
 
-Hội thoại / tin nhắn của client khác → `404` (không lộ là có tồn tại).
+Mọi endpoint "User" trả `401 UNAUTHORIZED` khi thiếu, sai hoặc hết hạn token. Hội thoại / tin nhắn / phản hồi của người dùng khác → `404` (không lộ là có tồn tại).
 
 ---
 
@@ -137,7 +143,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source";
 let assistantId: string | null = null;
 await fetchEventSource(`${BASE}/conversations/${convId}/messages`, {
   method: "POST",
-  headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Client-Id": clientId },
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream", Authorization: `Bearer ${token}` },
   body: JSON.stringify({ content, generator: "llm", debug }),
   openWhenHidden: true,                       // không tự ngắt khi đổi tab
   async onopen(res) {
@@ -176,8 +182,10 @@ Thời gian tham khảo (test chính thức Ch.21, Kaggle T4, `keep_alive = 0`):
 | `BUSY` | 503 | "Hệ thống đang bận", cho thử lại sau `Retry-After` giây |
 | `ENGINE_NOT_READY` | 503 | "Hệ thống đang khởi động", tự thử lại sau `Retry-After` |
 | `NOT_FOUND` | 404 | Hội thoại đã bị xoá → về danh sách |
-| `CLIENT_ID_REQUIRED` | 400 | Sinh lại `client_id` (lỗi lập trình) |
+| `UNAUTHORIZED` | 401 | Token thiếu / sai / hết hạn → xoá token, về trang đăng nhập (giữ đường dẫn hiện tại để quay lại) |
 | `INTERNAL` | 500 | Thông báo chung + cho gửi lại |
+
+Lỗi riêng của `/auth/*` (không xuất hiện ở endpoint #11): `INVALID_CREDENTIALS` 401 (đăng nhập; báo chung, không nói sai tên hay sai mật khẩu), `USERNAME_TAKEN` 409 (đăng ký), `RATE_LIMITED` 429, `VALIDATION_ERROR` 422.
 
 **Rẽ nhánh theo `error.code`, không theo `message`.**
 
@@ -263,14 +271,25 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 
 ---
 
-## 7. Admin
+## 7. Tài khoản
 
+### 7.1 Người dùng
+1. **Đăng ký** `POST /auth/register {username, password}` → `201 AuthToken` (đăng nhập luôn, như `remember = true`). Tên đăng nhập 3–32 ký tự `[a-z0-9._]`; server `trim()` + chữ thường trước khi kiểm; trùng (không phân biệt hoa thường) → `409 USERNAME_TAKEN`. Mật khẩu 8–128 ký tự.
+2. **Đăng nhập** `POST /auth/login {username, password, remember}` → `AuthToken`. Sai tên hoặc mật khẩu → `401 INVALID_CREDENTIALS` (không nói rõ sai cái nào).
+3. **Thời hạn token**: `remember = false` → `USER_TOKEN_TTL_HOURS` (mặc định 12 giờ); `remember = true` → `USER_TOKEN_TTL_REMEMBER_DAYS` (mặc định 30 ngày). Thời điểm hết hạn ở `expires_at`.
+4. Mở app → `GET /auth/me`; nhận `401` → xoá token, về trang đăng nhập.
+5. Đăng xuất = xoá token phía frontend (không có endpoint logout; JWT không lưu trạng thái ở server).
+6. Không có quên mật khẩu, đổi mật khẩu, xoá tài khoản trong v2.0.0.
+7. Hội thoại, tin nhắn, phản hồi thuộc về `user_id` trong token.
+
+### 7.2 Admin
 1. `POST /admin/login` → lưu `access_token` vào **sessionStorage** (đóng tab là hết), hết hạn ở `expires_at` (8 giờ).
 2. Mở trang admin → `GET /admin/me`; nhận `401` → về trang đăng nhập.
 3. Đăng xuất = xoá token phía frontend (không có endpoint logout).
 4. Không có đăng ký; tài khoản do server cấu hình (`ADMIN_ACCOUNTS` trong `.env`, mật khẩu lưu dạng hash argon2).
-5. Admin **chỉ xem**: phản hồi 👍/👎 kèm câu hỏi/câu trả lời đã che PII, và thống kê. Không thấy `client_id`.
+5. Admin **chỉ xem**: phản hồi 👍/👎 kèm câu hỏi/câu trả lời đã che PII, và thống kê. Không thấy định danh người dùng (`user_id`, tên đăng nhập).
 6. `/admin/login` có giới hạn số lần thử (chống *brute force* — thử mật khẩu liên tục).
+7. Token admin và token người dùng **không dùng thay nhau được**: token người dùng gọi `/admin/*` → `401`.
 
 ---
 
@@ -279,8 +298,8 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 1. **Định dạng lỗi:** mọi lỗi (kể cả lỗi validate mặc định của FastAPI `{"detail": …}` và 404/405 của router) phải đổi sang `ErrorResponse`. `RequestValidationError` → `VALIDATION_ERROR` với `details.fields`; riêng `content` rỗng sau trim → `INPUT_EMPTY`, dài hơn 1000 → `INPUT_TOO_LONG` (`details: {length, max}`).
 2. **Đủ trường:** serialize với giá trị `null` (không dùng `exclude_none`).
 3. **Tin nhắn pending:** tạo bản ghi assistant `state = pending` ngay khi bắt đầu xử lý (trước `message.created`), cập nhật thành `completed` / `failed` khi xong.
-4. **SSE:** header `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`; heartbeat `: ping` 15 giây; `data` là JSON một dòng; client ngắt thì vẫn xử lý xong và lưu.
-5. **CORS:** cho phép `FRONTEND_ORIGINS`, header `X-Client-Id`, `Authorization`, `Content-Type`, `Accept`; expose `X-Request-Id`, `Retry-After`.
+4. **SSE:** header `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`; heartbeat `: ping` 15 giây; `data` là JSON một dòng; client ngắt thì vẫn xử lý xong và lưu. Request SSE xác thực bằng `Authorization: Bearer` như mọi request khác.
+5. **CORS:** cho phép `FRONTEND_ORIGINS`, header `Authorization`, `Content-Type`, `Accept`, `X-Request-Id`; expose `X-Request-Id`, `Retry-After`.
 6. **`prompt_sha`** = 12 ký tự hex đầu của `sha1(SYSTEM_PROMPT.encode("utf-8"))` — trùng `sha_system` trong metadata lần chạy Ch.19/Ch.21; giá trị hiện tại `b1907aa72cee` (đã kiểm với `answer_gen.SYSTEM_V2`). **`config_version`** = 12 ký tự hex đầu của `sha256(bytes(data/config/retrieval.json) + b"\n" + prompt_sha + b"\n" + b"d8b0f5e9760c")`; giá trị hiện tại `b4c24a0975c8`. Hai giá trị tính lúc khởi động từ file/prompt thật, không gõ tay; lệch giá trị trên ⇒ log cảnh báo (prompt hoặc tham số truy hồi đã bị đổi so với bản đã đánh giá).
 7. **`Unit.text`:** với Điều/Khoản có đơn vị con, ghép lời dẫn + nội dung các đơn vị con (dùng `full_text` nếu có).
 8. **Test hợp đồng (S0):** test so `/openapi.json` sinh từ FastAPI với `contract/openapi.yaml` (cùng path, method, tên schema, trường bắt buộc, enum) và validate mọi file trong `examples/` (dùng `contract/validate_examples.py`).
@@ -288,6 +307,11 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 9. **`eta_seconds`** = `ceil(queue_position × TB timings_ms.total của 20 câu hoàn tất gần nhất không dùng cache / 1000)`; chưa có lịch sử thì 15 giây mỗi vị trí. Gửi lại sự kiện `queued` mỗi khi vị trí đổi.
 10. **`AdminStats.graph`**: đếm trên câu trả lời `completed` có ngữ cảnh không rỗng; `answers_with_graph_context` = có ≥ 1 đoạn `source = graph` trong ngữ cảnh, `answers_citing_graph` = có ≥ 1 trích dẫn `source = graph`; tỉ lệ = số đó / mẫu số, mẫu số bằng 0 ⇒ `null`.
 11. **Không tự lọc mã trích dẫn thừa.** Ch.22 cho thấy nguyên nhân lỗi lớn nhất là LLM trích thừa mã (53/177 câu), nhưng mọi bước lọc thêm sẽ làm câu trả lời khác hệ P đã báo cáo ⇒ để Future work.
+12. **Quyền sở hữu (v2.0.0):** hội thoại, tin nhắn, phản hồi thuộc về `user_id` trong token; của người khác → `404 NOT_FOUND`.
+13. **Mật khẩu** người dùng lưu dạng hash argon2; không trả về ở bất kỳ response nào. Tài khoản chỉ gồm tên đăng nhập + hash mật khẩu (không email).
+14. **Hai secret:** token người dùng và token admin ký bằng hai secret khác nhau; token loại này gửi tới endpoint của loại kia → `401 UNAUTHORIZED`.
+15. **Rate limit:** câu hỏi theo `user_id`; `/auth/login` theo username; `/auth/register` theo IP, chỉ là bộ đếm Redis TTL 60 giây, **không ghi IP vào DB hay log**. Vượt → `429 RATE_LIMITED` + `Retry-After`.
+16. **`/documents/{doc_id}/outline`:** cây Chương → Mục → Điều dựng từ corpus (`chuong`/`muc`/`dieu`), con xếp theo thứ tự trong văn bản; không gồm Khoản/Điểm. Gốc là các Chương, hoặc các Điều với văn bản không chia chương. Văn bản không tồn tại hoặc `has_full_text = false` → `404 NOT_FOUND`.
 
 ---
 
@@ -325,10 +349,11 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
   - `assistant_message_refused.json`: Q224 — câu ngoài phạm vi (Luật Giao dịch điện tử).
   - `assistant_message_partial_refusal.json`: Q035 — trả lời một phần, cảnh báo W1, W4.
   - `documents.json`, `unit.json`, `meta.json` (số văn bản, số passage, `config_version`).
+  - `document_outline.json`: mục lục NĐ 332/2026 (4 Chương, 22 Điều) dựng từ `data/corpus/units.jsonl`.
   - `reason` của các đoạn đồ thị được tính lại bằng `build_context` và **khớp đúng ngữ cảnh** đã ghi trong kết quả Ch.19.
   - `timings_ms` / `usage` lấy từ lần chạy dev Ch.19 trên Kaggle (`keep_alive = 0`, nạp lại model mỗi câu) → trên máy demo với `keep_alive = 30m` thời gian sẽ khác. Số tham khảo chính thức là của test Ch.21 (mục 4.5).
   - `eta_seconds` trong `sse_answered.txt` tính theo công thức mục 8.9 với trung bình 14,19 giây của test Ch.21.
-- **Minh hoạ** (không phải số liệu thật): `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), id UUID, thời điểm tạo.
+- **Minh hoạ** (không phải số liệu thật): `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
 
 ---
 
@@ -339,7 +364,7 @@ pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
 openapi-spec-validator contract/openapi.yaml
 python contract/validate_examples.py .        # chạy ở thư mục gốc repo
 ```
-Trạng thái lúc phát hành v1.1.0: spec hợp lệ; **62 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi**.
+Trạng thái lúc phát hành v2.0.0: spec hợp lệ (`openapi-spec-validator` 0.9.0); **67 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi**.
 
 ---
 
@@ -347,5 +372,6 @@ Trạng thái lúc phát hành v1.1.0: spec hợp lệ; **62 payload ví dụ (g
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.0.0 | 2026-11-06 | **Breaking change** (`docs/PRD_FRONTEND.md` phụ lục A). Bỏ định danh ẩn danh `X-Client-Id` (security scheme `ClientId`, mã `CLIENT_ID_REQUIRED`, response `ClientIdRequired`, ví dụ `error_client_id_required.json`). Thay bằng tài khoản người dùng (tên đăng nhập + mật khẩu) và JWT Bearer `UserBearer`, là security mặc định; `/documents`, `/units/*` giờ cũng phải đăng nhập. Mọi endpoint người dùng khai báo `401 Unauthorized` thay cho `400`. Thêm 4 endpoint `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /documents/{doc_id}/outline`; 6 schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`; mã `USERNAME_TAKEN` (409). Quy tắc mục 7.1, 8.12–8.16; CORS bỏ `X-Client-Id`, thêm `X-Request-Id`. Endpoint admin, SSE và các schema còn lại không đổi. **Backend phải đổi theo** (bảng `users`, `conversations.user_id`, router `/auth`, outline): việc của nhánh backend, theo phụ lục C của PRD frontend |
 | 1.1.0 | 2026-11-05 | Theo báo cáo Ch.21–22. Thêm: `SseStatus.eta_seconds`; `AdminStats.graph` (tần suất GraphRAG vào ngữ cảnh / được trích); `Meta.prompt_sha`. Đổi công thức `config_version` dùng `prompt_sha` thay chuỗi "v2" (giá trị `5fcd7fa00dba` → `b4c24a0975c8`). Ghi thời gian tham khảo của test chính thức; quy tắc không lọc mã thừa. Không thêm/bớt endpoint; tương thích ngược (chỉ thêm trường) |
 | 1.0.0 | 2026-11-04 | Bản đầu. So với PRD v1.0 mục 10: enum tiếng Anh (`in_force`/`expired`, `direction`); thêm `refused`, `partial_refusal`, `self_written_refusal` vào check + `partial_refusal` cấp ngoài; `warnings` cấp ngoài → `system_warnings` dạng `{code, message}`; thêm `GET /conversations/{id}/messages/{mid}`, `DELETE /messages/{mid}/feedback`; thêm `state` (pending/completed/failed) cho tin nhắn trả lời; thêm stage `expanding_graph`, `queued` kèm vị trí; thêm `timings_ms.queue_wait`; thêm 4 endpoint admin (phương án B, mỗi admin một tài khoản); `debug` có thể lấy lại qua `include_debug`; chỉ định rõ `CheckIssue`, E8, W4 |
