@@ -119,4 +119,4 @@ Mỗi session thêm một mục mới ở **cuối file** theo mẫu. Session sa
 - Contract: cân nhắc thêm mã `METHOD_NOT_ALLOWED` vào `ErrorCode` (hiện 405 dùng `NOT_FOUND`).
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-06 | Ghi chú: duyệt S0; cho bắt đầu S1 với 1.1–1.3 trong lúc chờ đầu vào. CI trên GitHub vẫn chưa kiểm (chưa có remote).
