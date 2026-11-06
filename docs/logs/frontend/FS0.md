@@ -74,4 +74,4 @@ Theo PRD_FRONTEND, việc này hoãn tới sau FS6. Phạm vi trong code backend
 - Contract: mã `METHOD_NOT_ALLOWED` cho 405 (đề xuất cũ từ S0, vẫn chưa làm).
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-06 | Ghi chú: duyệt FS0, giữ cả 3 điểm thêm ngoài phụ lục A. Cho sang FS1.
