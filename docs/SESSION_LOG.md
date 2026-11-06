@@ -120,3 +120,37 @@ Mỗi session thêm một mục mới ở **cuối file** theo mẫu. Session sa
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-06 | Ghi chú: duyệt S0; cho bắt đầu S1 với 1.1–1.3 trong lúc chờ đầu vào. CI trên GitHub vẫn chưa kiểm (chưa có remote).
+
+## S1 — Hạ tầng + engine + parity (2026-11-06 → …) — ĐANG TẠM DỪNG, chờ đầu vào
+Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 1.2 yêu cầu "môi trường thật", đã chốt là chạy Docker thật (đúng PRD D6), không cài native.
+### Đã làm
+- **1.1** `app/core/integrity.py` + `scripts/verify_inputs.py` (`--write` tạo `artifacts/manifest.json`, `--quick` chỉ kiểm tồn tại + kích thước để app dùng lúc khởi động). Script kiểm: `data/` theo `CHECKSUMS.sha256` (đường dẫn ghi tương đối với `data/` hoặc dạng `data/...` đều nhận); 5 file dữ liệu bắt buộc phải có mặt trong file checksum; artifacts theo manifest; `qa_dev.jsonl` đủ 50 câu; `reference_dev50.jsonl` đủ 50 dòng, đủ trường của PRD 12.2, và mọi `qid` đều có trong qa_dev; commit `chore(engine): vendor frozen engine source`; phát hiện file `qa_test*` chỉ qua tên, không mở file. Chạy trên repo hiện tại → **exit 1, thiếu toàn bộ đầu vào** (xem dưới).
+- **1.2** `docker-compose.yml`: `pgvector/pgvector:0.8.7-pg18-trixie`, `neo4j:5.26.32-community` (LTS, heap 1 GB), `redis:8.8.4-alpine`. Tag đã kiểm trên Docker Hub ngày 2026-11-06. Có healthcheck và named volume; cổng chỉ mở trên 127.0.0.1. Profile `app` gồm `backend/Dockerfile` (`python:3.13.18-slim-trixie` + `ghcr.io/astral-sh/uv:0.13.7`, `uv sync --locked --no-dev`, user không phải root) và `.dockerignore`. `.env.example` thêm `NEO4J_HTTP_PORT`, `NEO4J_BOLT_PORT`, `REDIS_PORT`, `API_PORT`.
+  **Chạy thật trên máy:** cả 3 dịch vụ healthy; image `legalqa-api` build được (torch `2.9.1+cpu`, version engine đúng pin); container API trả `/health` và `/meta` 200, từ trong container gọi được postgres/neo4j/redis, `alembic current` = `0001 (head)`.
+- **1.3** `app/db/` (base có naming convention, `models.py` theo PRD 9.1, `session.py` async) + Alembic (template async; URL lấy từ `Settings`) + migration `0001`: `CREATE EXTENSION vector` và 4 bảng. Đã chạy upgrade → downgrade → upgrade; `alembic check` không thấy khác biệt giữa ORM và DB; `passages` chỉ có index btree, **không có index ANN** (D2).
+- Test: `tests/integration/test_infra.py` (6 test chạy trên dịch vụ thật: schema, không có index ANN, truy vấn exact của PRD 9.1 kèm phá hoà bằng `ordinal`, ràng buộc CHECK và xoá dây chuyền, Neo4j, Redis) và `tests/unit/test_integrity.py` (12 test).
+
+### DoD (PRD mục 13) — chưa đạt, chưa có đầu vào
+- [ ] P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND` (1.4–1.8 chưa làm)
+- [ ] Số latency NxGraph vs Neo4j
+- [ ] Báo cáo parity đã commit
+
+### Kết quả kiểm tra
+- ruff: pass | pytest (như CI): 179 passed | pytest -m integration: 6 passed | verify_inputs: exit 1 (thiếu đầu vào — đúng như dự kiến)
+
+### Đầu vào còn thiếu (verify_inputs, 2026-11-06)
+- `data/CHECKSUMS.sha256` (rỗng), `data/corpus/units.jsonl`, `data/corpus/documents.json`, `data/graph/nodes.csv`, `data/graph/edges.csv`
+- `artifacts/index/F1-D2-s42/{faiss.index, meta.json}`, `artifacts/models/F1-D2-s42/` (thư mục rỗng)
+- `backend/tests/parity/qa_dev.jsonl`, `reference_dev50.jsonl`
+- commit `chore(engine): vendor frozen engine source`
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- Máy demo có dịch vụ **PostgreSQL 18 cài native** (`postgresql-x64-18`) chiếm cổng 5432. Tôi không đụng vào dịch vụ đó; file `.env` cục bộ đặt `POSTGRES_PORT=5433` (`.env.example` vẫn để 5432 cho cả nhóm). Máy cũng có container cũ của dự án khác (n8n, postgres, redis), không đụng tới.
+- Chọn Neo4j 5.26 LTS thay vì bản theo lịch 2026.10 để ổn định; driver `neo4j==6.4.1` hỗ trợ cả hai. Nếu repo nghiên cứu nạp đồ thị trên một bản Neo4j khác thì cần đối chiếu ở 1.5.
+- Cột chỉ dành cho assistant mà PRD 9.1 không ghi NULL: đặt NOT NULL kèm giá trị mặc định (`citations`/`system_warnings` = `'[]'`, `effective_note` = `''`, `partial_refusal`/`cache_hit` = false). Riêng `state` và `config_version` cho phép NULL vì dòng user không có giá trị. `messages.reply_to` dùng `ON DELETE SET NULL`.
+- 1.4 (`migrate_vectors.py`) chưa viết: cần cấu trúc thật của `meta.json` (`ids`, `status`, `info`), viết trước thì phải đoán. 1.5 (`load_graph.py`) được port từ `load_neo4j.py` vendored, nên chờ commit engine.
+- Image API nặng 3,63 GB (torch CPU + transformers + scipy). Chấp nhận được vì profile `app` là tuỳ chọn.
+- Docker Desktop do Claude tự mở (không đòi đăng nhập). Ba container hạ tầng **đang chạy** (`restart: unless-stopped`); container API đã gỡ.
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: (S1 chưa xong — sign-off sau parity)
