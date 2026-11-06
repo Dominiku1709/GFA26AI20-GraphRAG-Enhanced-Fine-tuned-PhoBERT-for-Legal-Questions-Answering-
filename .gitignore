@@ -6,6 +6,8 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 *.egg-info/
 dist/
@@ -32,13 +34,24 @@ logs/
 # Docker volumes (nếu bind mount cục bộ)
 .docker-data/
 
+# Gói bootstrap / cập nhật repo đặt ở thư mục gốc
+/*.zip
+
 # Frontend
 node_modules/
 frontend/dist/
 frontend/.next/
+frontend/.vite/
+*.tsbuildinfo
+
+# Claude Code (cấu hình cá nhân; CLAUDE.md vẫn commit)
+.claude/settings.local.json
+CLAUDE.local.md
 
 # IDE / OS
 .vscode/
 .idea/
+*.swp
 .DS_Store
 Thumbs.db
+desktop.ini
