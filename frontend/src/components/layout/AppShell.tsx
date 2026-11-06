@@ -1,0 +1,94 @@
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Outlet, useLocation, useSearchParams } from "react-router";
+
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HistorySidebar } from "@/features/conversations/HistorySidebar";
+import { useMediaQuery, XL } from "@/hooks/useMediaQuery";
+
+import { LeftNav } from "./LeftNav";
+import { ShellContext } from "./shell-context";
+
+const DebugPanel = lazy(() => import("@/features/debug/DebugPanel"));
+
+function PanelSkeleton() {
+  return (
+    <div className="space-y-3 p-4">
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+/** PRD_FRONTEND 9.2: LeftNav · content · RightPanel (history, or the technical panel when `?debug=`). */
+export function AppShell() {
+  const [navOpen, setNavOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const isXl = useMediaQuery(XL);
+
+  const conversationId = pathname.startsWith("/c/") ? pathname.slice(3) : undefined;
+  const debugId = conversationId ? params.get("debug") : null;
+  const closeDebug = () =>
+    setParams(
+      (p) => {
+        p.delete("debug");
+        return p;
+      },
+      { replace: true },
+    );
+
+  const actions = useMemo(() => ({ openNav: () => setNavOpen(true), openHistory: () => setHistoryOpen(true) }), []);
+
+  const debug = debugId && conversationId && (
+    <Suspense fallback={<PanelSkeleton />}>
+      <DebugPanel conversationId={conversationId} messageId={debugId} onClose={closeDebug} />
+    </Suspense>
+  );
+
+  return (
+    <ShellContext.Provider value={actions}>
+      <div className="flex h-dvh overflow-hidden">
+        <aside className="hidden w-60 shrink-0 border-r bg-surface lg:flex">
+          <LeftNav />
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col">
+          <Outlet />
+        </main>
+
+        {isXl && (
+          <aside
+            className={`flex shrink-0 flex-col border-l bg-surface ${debug ? "w-[440px]" : "w-[280px]"}`}
+            aria-label={debug ? "Chi tiết kỹ thuật" : "Lịch sử trò chuyện"}
+          >
+            {debug || <HistorySidebar />}
+          </aside>
+        )}
+      </div>
+
+      <Sheet open={navOpen} onOpenChange={setNavOpen}>
+        <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <LeftNav onNavigate={() => setNavOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={historyOpen && !isXl} onOpenChange={setHistoryOpen}>
+        <SheetContent side="right" className="w-80 max-w-[85vw] p-0">
+          <SheetTitle className="sr-only">Lịch sử trò chuyện</SheetTitle>
+          <HistorySidebar onNavigate={() => setHistoryOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={Boolean(debug) && !isXl} onOpenChange={(open) => !open && closeDebug()}>
+        <SheetContent side="right" showCloseButton={false} className="w-full p-0 sm:max-w-full">
+          <SheetTitle className="sr-only">Chi tiết kỹ thuật</SheetTitle>
+          {!isXl && debug}
+        </SheetContent>
+      </Sheet>
+    </ShellContext.Provider>
+  );
+}
