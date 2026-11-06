@@ -35,6 +35,8 @@ def report(title: str, results: list[CheckResult]) -> bool:
 
 
 def main() -> int:
+    # Windows consoles default to cp1252, which cannot print the Vietnamese labels.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Kiểm đầu vào của nhóm (PRD mục 3).")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="tạo artifacts/manifest.json từ artifacts hiện có")
