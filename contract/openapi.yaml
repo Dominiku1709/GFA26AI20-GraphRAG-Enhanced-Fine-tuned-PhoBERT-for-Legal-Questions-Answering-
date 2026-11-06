@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: GraphRAG-PhoBERT-LegalQA API
-  version: 1.1.0
+  version: 2.0.0
   summary: Legal QA over Vietnam's Personal Data Protection Law and Cybersecurity Law, with verified citations.
   description: |
-    Contract v1 between the frontend and the serving backend. This file is the source of truth:
+    Contract v2 between the frontend and the serving backend. This file is the source of truth:
     backend Pydantic schemas must match it, frontend TypeScript types are generated from it.
 
-    * End users are anonymous and identified by the `X-Client-Id` header (UUID v4 generated once by the frontend).
+    * End users register with a username and password (no email), log in, and send `Authorization: Bearer <access_token>`
+      on every request except `/health`, `/meta`, `/auth/register`, `/auth/login` and `/admin/login`.
     * Admins log in with an account listed in the server configuration and use a Bearer JWT.
     * `POST /conversations/{conversation_id}/messages` streams progress as Server-Sent Events when
       `Accept: text/event-stream`; event payloads are the `Sse*` schemas (see `x-sse-events`).
@@ -19,6 +20,7 @@ servers:
     description: Local development / demo machine
 tags:
   - name: system
+  - name: auth
   - name: documents
   - name: conversations
   - name: messages
@@ -54,12 +56,69 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Meta" }
 
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create a user account (username + password, no email) and log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Created; the token is issued as if logged in with `remember = true`.
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthToken" }
+        "409": { $ref: "#/components/responses/UsernameTaken" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in as a user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthToken" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: The user of the current token (call on page load)
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /documents:
     get:
       tags: [documents]
       operationId: listDocuments
       summary: All legal documents known to the system (no pagination, 16 items)
-      security: []
       responses:
         "200":
           description: OK
@@ -67,13 +126,34 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DocumentList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /documents/{doc_id}/outline:
+    get:
+      tags: [documents]
+      operationId: getDocumentOutline
+      summary: Table of contents of one document (chapter → section → article; no clauses or points)
+      description: |
+        Exists because the corpus has no root unit per document (the roots are its chapters, or its articles when
+        the document has no chapters), so the tree cannot be built from `/units/{unit_id}` without hundreds of calls.
+        `404 NOT_FOUND` for an unknown document and for a document without full text (`has_full_text = false`).
+      parameters:
+        - $ref: "#/components/parameters/DocId"
+      responses:
+        "200":
+          description: OK
+          headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentOutline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /units/{unit_id}:
     get:
       tags: [documents]
       operationId: getUnit
       summary: Full text of one legal unit (chapter / section / article / clause / point)
-      security: []
       parameters:
         - $ref: "#/components/parameters/UnitId"
       responses:
@@ -83,13 +163,14 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Unit" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /conversations:
     post:
       tags: [conversations]
       operationId: createConversation
-      summary: Create a conversation for the current client
+      summary: Create a conversation for the current user
       requestBody:
         required: false
         content:
@@ -102,12 +183,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Conversation" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
     get:
       tags: [conversations]
       operationId: listConversations
-      summary: Conversations of the current client, most recently updated first
+      summary: Conversations of the current user, most recently updated first
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -118,7 +199,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ConversationPage" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
   /conversations/{conversation_id}:
@@ -135,7 +216,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Conversation" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [conversations]
@@ -153,7 +234,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Conversation" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
     delete:
@@ -164,7 +245,7 @@ paths:
         "204":
           description: Deleted
           headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /conversations/{conversation_id}/messages:
@@ -188,7 +269,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MessagePage" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
     post:
@@ -229,7 +310,7 @@ paths:
                 error: { $ref: "#/components/schemas/SseError" }
             application/json:
               schema: { $ref: "#/components/schemas/AssistantMessage" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -252,7 +333,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Message" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /messages/{message_id}/feedback:
@@ -274,7 +355,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Feedback" }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/InvalidState" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -286,7 +367,7 @@ paths:
         "204":
           description: Removed (also returned when there was no feedback)
           headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
-        "400": { $ref: "#/components/responses/ClientIdRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /admin/login:
@@ -378,15 +459,15 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
 
 security:
-  - ClientId: []
+  - UserBearer: []
 
 components:
   securitySchemes:
-    ClientId:
-      type: apiKey
-      in: header
-      name: X-Client-Id
-      description: Anonymous client identifier, UUID v4 generated once by the frontend and kept in localStorage.
+    UserBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: User token from `/auth/register` or `/auth/login`. Signed with a different secret than admin tokens.
     AdminBearer:
       type: http
       scheme: bearer
@@ -411,6 +492,11 @@ components:
       name: message_id
       required: true
       schema: { type: string, format: uuid }
+    DocId:
+      in: path
+      name: doc_id
+      required: true
+      schema: { type: string, examples: ["ND332_2026"] }
     UnitId:
       in: path
       name: unit_id
@@ -435,14 +521,8 @@ components:
       schema: { type: boolean, default: false }
 
   responses:
-    ClientIdRequired:
-      description: Missing or malformed `X-Client-Id` (code `CLIENT_ID_REQUIRED`)
-      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/ErrorResponse" }
     NotFound:
-      description: Resource does not exist or belongs to another client (code `NOT_FOUND`)
+      description: Resource does not exist or belongs to another user (code `NOT_FOUND`)
       headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
       content:
         application/json:
@@ -476,13 +556,21 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     Unauthorized:
-      description: Missing, invalid or expired admin token (code `UNAUTHORIZED`)
+      description: |
+        Missing, invalid or expired token (code `UNAUTHORIZED`). A user token sent to `/admin/*`, or an admin token
+        sent to a user endpoint, is also rejected with this response.
       headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     InvalidCredentials:
       description: Wrong username or password (code `INVALID_CREDENTIALS`)
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UsernameTaken:
+      description: The username is already registered, compared case-insensitively (code `USERNAME_TAKEN`)
       headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
       content:
         application/json:
@@ -498,7 +586,6 @@ components:
     ErrorCode:
       type: string
       enum:
-        - CLIENT_ID_REQUIRED
         - VALIDATION_ERROR
         - INPUT_EMPTY
         - INPUT_TOO_LONG
@@ -509,6 +596,7 @@ components:
         - ENGINE_NOT_READY
         - UNAUTHORIZED
         - INVALID_CREDENTIALS
+        - USERNAME_TAKEN
         - INTERNAL
     ErrorResponse:
       type: object
@@ -573,7 +661,7 @@ components:
       additionalProperties: false
       properties:
         app_version: { type: string }
-        api_version: { type: string, examples: ["1.0.0"] }
+        api_version: { type: string, examples: ["2.0.0"] }
         qa_mode: { type: string, enum: [mock, real] }
         llm:
           type: object
@@ -618,6 +706,46 @@ components:
           properties:
             disclaimer: { type: string }
             refusal: { type: string }
+
+    # ---------------------------------------------------------------- auth
+    User:
+      type: object
+      required: [id, username, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        created_at: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          pattern: "^[a-z0-9._]{3,32}$"
+          description: The server trims and lowercases before checking; unique case-insensitively.
+        password: { type: string, minLength: 8, maxLength: 128 }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256 }
+        remember:
+          type: boolean
+          default: false
+          description: "`true` → longer-lived token (`USER_TOKEN_TTL_REMEMBER_DAYS`, default 30 days) instead of `USER_TOKEN_TTL_HOURS` (default 12 hours)."
+    AuthToken:
+      type: object
+      required: [access_token, token_type, expires_at, user]
+      additionalProperties: false
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: bearer }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/User" }
 
     # ---------------------------------------------------------------- documents
     InForceStatus:
@@ -683,6 +811,28 @@ components:
           type: array
           items: { $ref: "#/components/schemas/UnitIdString" }
         status: { $ref: "#/components/schemas/InForceStatus" }
+    DocumentOutline:
+      type: object
+      required: [doc_id, items]
+      additionalProperties: false
+      properties:
+        doc_id: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OutlineNode" }
+    OutlineNode:
+      type: object
+      required: [id, level, number, heading, children]
+      additionalProperties: false
+      description: Chapter → section → article tree; stops at articles (no clauses or points).
+      properties:
+        id: { $ref: "#/components/schemas/UnitIdString" }
+        level: { $ref: "#/components/schemas/UnitLevel" }
+        number: { type: string }
+        heading: { type: string }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/OutlineNode" }
 
     # ---------------------------------------------------------------- conversations
     ConversationCreate:
