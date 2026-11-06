@@ -3,16 +3,52 @@
 Hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15)** và **Luật An ninh mạng (116/2025/QH15)** cùng các văn bản hướng dẫn, có trích dẫn căn cứ.
 Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Neo4j) → Qwen3.5-4B (Ollama) → kiểm tra trích dẫn.
 
-> Trạng thái: **khởi tạo** — backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
+> Trạng thái: **S0 — API chạy ở chế độ mock** (đủ 18 endpoint theo contract). Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
 
 ## Cấu trúc
 | Thư mục | Nội dung |
 |---|---|
-| `backend/` | FastAPI serving backend (tạo ở S0) |
+| `backend/` | FastAPI serving backend |
+| `contract/` | API contract v1.1.0 — nguồn chuẩn (`openapi.yaml`, `API_CONTRACT.md`, `examples/`) |
 | `frontend/` | Giao diện web (session riêng) |
 | `data/` | Corpus (16 văn bản: 12 đang hiệu lực + 4 lịch sử chỉ metadata), Knowledge Graph CSV, tham số truy hồi đã chốt |
 | `artifacts/` | Trọng số PhoBERT + chỉ mục — **không có trong git**, xem `artifacts/README.md` |
 | `docs/` | PRD, nhật ký session |
+
+## Chạy backend ở chế độ mock (S0)
+Không cần model, PostgreSQL, Neo4j, Redis hay Ollama. Dữ liệu trả về lấy từ `contract/examples/`.
+
+```bash
+cd backend
+uv sync --all-groups
+uv run uvicorn app.main:app --reload      # http://localhost:8000/docs
+```
+
+Cấu hình qua `.env` ở thư mục gốc (chép từ `.env.example`). Mặc định `QA_MODE=mock`, `APP_ENV=dev`.
+
+| Muốn | Cách |
+|---|---|
+| Chọn kịch bản trả lời | Header `X-Mock-Scenario: answered \| fallback \| refused \| partial_refusal \| llm_unavailable \| failed \| busy \| queued \| random` (chỉ khi `APP_ENV=dev`), hoặc biến `MOCK_SCENARIO` |
+| Câu trả lời nhanh khi phát triển | `MOCK_DELAY_MIN=0`, `MOCK_DELAY_MAX=0` |
+| Tài khoản admin | `uv run python scripts/hash_password.py <username>` → dán dòng in ra vào `ADMIN_ACCOUNTS` (bọc nháy đơn) |
+
+`random` chọn ngẫu nhiên một trong `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`. Riêng khi gửi `generator: "extractive"` thì trả câu trích nguyên văn. Hội thoại lưu trong bộ nhớ, mất khi tắt server.
+
+Thử nhanh luồng SSE:
+```bash
+CID=$(python -c "import uuid; print(uuid.uuid4())")
+CONV=$(curl -s -X POST localhost:8000/api/v1/conversations -H "X-Client-Id: $CID" | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
+curl -N -X POST localhost:8000/api/v1/conversations/$CONV/messages \
+  -H "X-Client-Id: $CID" -H "Accept: text/event-stream" -H "Content-Type: application/json" \
+  -H "X-Mock-Scenario: queued" -d '{"content": "Thoi han cap giay phep?"}'
+```
+
+Kiểm tra (như CI):
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run pytest -m "not integration and not parity"
+python ../contract/validate_examples.py ..
+```
 
 ## Nguồn số liệu
 Mọi số liệu đánh giá trong luận văn lấy từ repo nghiên cứu `legal-graphrag` tại tag cố định. Repo này chỉ phục vụ hệ thống và được kiểm bằng parity test (PRD mục 12.2).
