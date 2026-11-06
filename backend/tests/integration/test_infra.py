@@ -20,10 +20,11 @@ from app.db.session import create_engine
 
 pytestmark = pytest.mark.integration
 
-# Exact search query of PRD 9.1 (inner product on L2-normalized vectors, ties broken by ordinal like FAISS).
+# Exact search query of PRD 9.1 (inner product on L2-normalized vectors). Ties: higher ordinal first, as FAISS
+# IndexFlatIP does (see app/repositories/vector_store.py).
 SEARCH_SQL = text(
     "SELECT id, -(embedding <#> CAST(:q AS vector)) AS score FROM passages "
-    "ORDER BY embedding <#> CAST(:q AS vector), ordinal LIMIT :k"
+    "ORDER BY embedding <#> CAST(:q AS vector), ordinal DESC LIMIT :k"
 )
 
 
@@ -71,7 +72,7 @@ async def test_exact_vector_search_order(conn: AsyncConnection) -> None:
     rows = [
         ("A.D1", 0, unit_vector(1, 0)),
         ("B.D1", 1, unit_vector(0.6, 0.8)),
-        ("C.D1", 2, unit_vector(1, 0)),  # same vector as A: tie broken by ordinal
+        ("C.D1", 2, unit_vector(1, 0)),  # same vector as A: tie, higher ordinal first
         ("D.D1", 3, unit_vector(0, 1)),
     ]
     for passage_id, ordinal, vector in rows:
@@ -83,7 +84,7 @@ async def test_exact_vector_search_order(conn: AsyncConnection) -> None:
             {"id": passage_id, "ordinal": ordinal, "doc": passage_id.split(".")[0], "v": vector},
         )
     result = (await conn.execute(SEARCH_SQL, {"q": unit_vector(1, 0), "k": 3})).all()
-    assert [r.id for r in result] == ["A.D1", "C.D1", "B.D1"]
+    assert [r.id for r in result] == ["C.D1", "A.D1", "B.D1"]
     assert result[0].score == pytest.approx(1.0, abs=1e-6)
     assert result[2].score == pytest.approx(0.6, abs=1e-6)
 
