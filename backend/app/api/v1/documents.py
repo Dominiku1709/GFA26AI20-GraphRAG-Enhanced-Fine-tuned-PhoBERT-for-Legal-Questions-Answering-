@@ -1,0 +1,29 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Path
+
+from app.api.deps import ServicesDep
+from app.api.v1.responses import errors
+from app.schemas.common import UNIT_ID_PATTERN
+from app.schemas.document import DocumentList, Unit
+
+router = APIRouter(tags=["documents"])
+
+
+@router.get(
+    "/documents",
+    operation_id="listDocuments",
+    summary="All legal documents known to the system (no pagination, 16 items)",
+)
+async def list_documents(services: ServicesDep) -> DocumentList:
+    return services.documents.list_documents()
+
+
+@router.get(
+    "/units/{unit_id}",
+    operation_id="getUnit",
+    summary="Full text of one legal unit (chapter / section / article / clause / point)",
+    responses=errors(404),
+)
+async def get_unit(services: ServicesDep, unit_id: Annotated[str, Path(pattern=UNIT_ID_PATTERN)]) -> Unit:
+    return services.documents.get_unit(unit_id)
