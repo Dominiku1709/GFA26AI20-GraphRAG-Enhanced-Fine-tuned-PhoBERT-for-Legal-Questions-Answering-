@@ -75,3 +75,48 @@ Mỗi session thêm một mục mới ở **cuối file** theo mẫu. Session sa
 - Người duyệt: … | Ngày: … | Ghi chú: …
 
 **Session tiếp theo: S0 — Nền móng + contract (mock).**
+
+## S0 — Nền móng + contract (mock) (2026-11-06 → 2026-11-06)
+### Đã làm
+- **0.0 (chuẩn bị, đã được duyệt):** giải nén `contract/` (openapi.yaml, API_CONTRACT.md, 40 ví dụ, validate_examples.py) từ `artifacts/repo_update_contract_v1.1.0.zip`; thay `CLAUDE.md`, `docs/PRD.md` (2.0), `docs/SESSION_LOG.md`, `artifacts/README.md` bằng bản `artifacts/v2/`; `.env.example` lấy bản trong zip contract; `git init` + commit đầu. Chưa push (chưa có remote).
+- **0.1:** `backend/` bằng `uv init` (Python 3.13.12). Engine deps pin cứng theo PRD 6; serving/tooling do `uv add` chọn (fastapi 0.162.0, sse-starlette 3.6.0, pydantic 2.14.3, …, xem `uv.lock`). Các nhóm: `dev`, `loadtest` (locust), `migrate` (faiss-cpu 1.15.1). Trên Linux, torch lấy từ index PyTorch CPU (`2.9.1+cpu`, không kéo gói nvidia); Windows vẫn dùng PyPI.
+- **0.2:** ruff (line-length 120, E/F/I/UP/B/SIM); `.pre-commit-config.yaml` (hook local `uv run ruff`); `.github/workflows/ci.yml` (`actions/checkout@v7`, `astral-sh/setup-uv@v10.3.3`; đã kiểm tag và tên input trên GitHub): ruff + `validate_examples.py` + pytest trừ integration/parity.
+- **0.3:** `core/config.py` (Settings đọc `.env` ở gốc repo và ở `backend/`; đường dẫn tương đối tính từ `backend/`); `core/errors.py` (mọi lỗi đều là `ErrorResponse`, gồm 404/405/422 mặc định và 500; `INPUT_EMPTY`/`INPUT_TOO_LONG`); middleware ASGI thuần cho `X-Request-Id` (nhận giá trị client gửi nếu an toàn) và `X-Mock-Scenario`; CORS theo contract 8.5.
+- **0.4:** `schemas/`: tên class trùng tên schema của contract; `extra="forbid"`; luôn trả đủ trường (`null` thay vì bỏ trường); thời gian ISO UTC dạng `…sss Z`.
+- **0.5:** đủ 18 endpoint ở `QA_MODE=mock`, lưu in-memory. SSE theo contract mục 4: tạo tin nhắn `pending` trước `message.created`; xử lý chạy trong task riêng nên client ngắt vẫn chạy xong và lưu; heartbeat `: ping`; `queued` kèm `eta_seconds` tính theo công thức 8.9 (`services/queue.py`). Kịch bản mock: `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`, `failed`, `busy`, `queued`, `random`. `/openapi.json` có `x-sse-events` và các schema `Sse*`.
+- **0.6:** `scripts/hash_password.py` (getpass, nhập hai lần); đọc `ADMIN_ACCOUNTS`; `admin_auth.py` (argon2, JWT HS256, 8 giờ, so thời gian bằng hash giả khi username không tồn tại); rate limit đăng nhập in-memory 5 lần/phút theo username; `/admin/me`. `/admin/feedback` (lọc `score`, cursor) và `/admin/stats` (`from`/`to`) trả dữ liệu từ `contract/examples/`.
+- **0.7:** 167 test gồm unit, api và contract. Test contract so `/openapi.json` với `openapi.yaml`: path, method, operationId, mã response, media type, security, tham số, request body, tên schema; với từng schema so trường bắt buộc, enum, nullable, format, pattern, min/max (đã thử cố tình làm lệch để chắc test bắt được). Thêm vào đó, **mọi response trong test api đều được hook tự validate theo contract**, kể cả từng khung SSE; mã HTTP không có trong contract làm test fail. README có phần chạy mock.
+
+### DoD (PRD mục 13)
+- [x] `uv run uvicorn app.main:app` chạy được (đã smoke test qua HTTP thật: SSE `queued` → `answer` → `done`, có `: ping`, header đúng).
+- [x] `/docs` hiện đủ 18 endpoint (test `test_paths_and_methods`, `test_docs_page`).
+- [x] Test contract pass (62/62) và `validate_examples.py`: 62 payload, 0 lỗi.
+- [x] SSE mock khớp `sse_answered.txt` (kịch bản `queued`), `sse_fallback.txt`, `sse_error.txt`: cùng trình tự event/stage, payload trùng ví dụ trừ id, thời gian và `as_of`.
+- [x] Mọi kịch bản mock chạy (test riêng cho từng kịch bản).
+- [x] Admin: đúng mật khẩu → token; sai → 401 `INVALID_CREDENTIALS`; token hết hạn, sai chữ ký hoặc user đã bị xoá → 401 `UNAUTHORIZED`.
+- [ ] CI xanh trên GitHub: **chưa kiểm được** vì repo chưa có remote. Đã mô phỏng trên bản clone sạch (`uv sync --locked --group dev` → ruff → validate → pytest) và tất cả xanh.
+
+### Kết quả kiểm tra
+- ruff check: pass | ruff format --check: pass | pytest `-m "not integration and not parity"`: 167 passed / 0 failed | parity: không thuộc S0.
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- **405** dùng mã `NOT_FOUND` (HTTP vẫn 405) vì `ErrorCode` không có mã riêng cho trường hợp này.
+- **Id sai định dạng trong path** (UUID, mã đơn vị) → 404 `NOT_FOUND`, không trả 422, vì contract không khai báo 422 cho các path đó.
+- **Body không đọc được** (không phải UTF-8): FastAPI mặc định trả 400, đã đổi sang 422 `VALIDATION_ERROR` vì contract dành 400 cho `CLIENT_ID_REQUIRED`. Lỗi này lộ ra khi smoke test bằng curl trên Git Bash.
+- **Chế độ JSON khi xử lý lỗi:** trả 200 `AssistantMessage` với `state=failed` và `error`, không trả 500. Lý do: schema cho phép và client nhận được id tin nhắn.
+- `ComponentHealth.latency_ms`/`detail` không bắt buộc trong contract; backend khai báo đúng như vậy nhưng vẫn luôn trả hai trường này.
+- `/admin/stats` khi không truyền `from`: dùng `to − 30 ngày` theo đúng chữ trong contract. Riêng `admin_stats.json` minh hoạ khoảng 29 ngày; không ảnh hưởng gì.
+- CORS cho thêm `X-Request-Id` vào allow-headers, ngoài 4 header ở contract 8.5, vì contract mục 2 nói frontend có thể gửi kèm header này.
+- Hash argon2 có chứa dấu phẩy (`m=65536,t=3,p=4`), nên `ADMIN_ACCOUNTS` chỉ được tách tại dấu phẩy đứng ngay trước `username:$argon2`. Trong `.env` phải bọc giá trị bằng nháy đơn (đã ghi trong `.env.example`; docker compose ở S1 cũng cần lưu ý điều này).
+- Mock: `random` chỉ chọn trong 5 kiểu câu trả lời (không gồm `failed`/`busy`/`queued`). `generator=extractive` + `random` → câu trích nguyên văn. Kịch bản chỉ định cụ thể luôn được ưu tiên hơn `generator`. Ví dụ nào không có `debug` thì tự dựng `debug` cho khớp với `citations`. `timings_ms.total` và `queue_wait` là thời gian đo thật của mock; `retrieval` lấy từ ví dụ.
+- Để sang session sau đúng theo PRD: che PII (S2 2.6), nên mock hiện lưu nguyên văn câu hỏi trong bộ nhớ; rate limit câu hỏi (S3 3.2); `prompt_sha`/`config_version` ở `/meta` đang lấy từ `meta.json`, việc tính thật qua `core/integrity.py` làm ở S2 2.7. `QA_MODE=real` hiện làm app dừng ngay lúc khởi động với thông báo rõ.
+- File thừa ở gốc repo, **không commit và không xoá**: `PRD.md` (bản PRD cũ) và `graphrag-phobert-legalqa-app_bootstrap.zip`. Nhóm quyết định xoá hay giữ.
+- Đặt repo trong thư mục rất sâu trên Windows có thể gây lỗi `DLL load failed … filename too long` khi nạp argon2; gặp khi chạy thử ở thư mục tạm, cách xử lý là đặt `UV_PROJECT_ENVIRONMENT` ở đường dẫn ngắn. Thư mục repo hiện tại chạy bình thường.
+- Starlette 1.10 cảnh báo `httpx` + TestClient đã deprecated (gợi ý dùng `httpx2`). Chỉ là cảnh báo, chưa đổi.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Contract: `examples/meta.json` còn ghi `api_version: "1.0.0"` trong khi contract đã là 1.1.0; có thể cập nhật ở lần tăng version tới.
+- Contract: cân nhắc thêm mã `METHOD_NOT_ALLOWED` vào `ErrorCode` (hiện 405 dùng `NOT_FOUND`).
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
