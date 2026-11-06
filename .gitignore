@@ -25,6 +25,7 @@ artifacts/*
 
 # Dữ liệu chạy / log
 logs/
+!docs/logs/
 *.log
 *.jsonl.tmp
 
