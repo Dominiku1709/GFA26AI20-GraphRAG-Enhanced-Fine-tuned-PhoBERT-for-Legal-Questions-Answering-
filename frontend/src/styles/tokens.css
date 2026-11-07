@@ -1,65 +1,99 @@
-/* Design tokens — PRD_FRONTEND 8.1. Components use the Tailwind names from index.css, never hex codes. */
+/* Design tokens — PRD_FRONTEND 8.1 ("Thư viện luật"). Components use the Tailwind names from index.css, never hex codes. */
 
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --border: #e3e6eb;
-  --border-strong: #d5dae1;
-  --input-border: #c9cfd8;
-  --fg: #141a24;
-  --fg-2: #3a4352;
-  --fg-muted: #5f6878;
-  --placeholder: #6b7383;
-  --accent: #1f4fd1;
-  --accent-solid: #1f4fd1;
-  --accent-solid-fg: #ffffff;
-  --accent-soft: #eaf0fd;
-  --graph: #a84b0c;
-  --graph-soft: #fdf1e7;
-  --graph-border: #f1d3bc;
-  --success: #13794b;
-  --success-soft: #e7f5ee;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
-  --danger-fg: #7a1a12;
-  --warn-soft: #fff6db;
+  /* paper & ink */
+  --bg: #fbf7ee;
+  --bg-2: #f4ede0;
+  --surface: #fffdf8;
+  --surface-2: #f1e8d8;
+  --surface-3: #efe5d3;
+  --border: #d9c9a8;
+  --input-border: #b9a684;
+  --gold: #b08a3e;
+  --gold-strong: #74561f;
+  --fg: #2a1a14;
+  --fg-2: #3e2c24;
+  --fg-muted: #5e4a3e;
+  --placeholder: #7a665a;
+
+  /* accents */
+  --accent: #7a1f2b;
+  --accent-hover: #5c1520;
+  --accent-solid: #7a1f2b;
+  --accent-solid-fg: #fbf7ee;
+  --accent-soft: #f3e4e2;
+  --accent-border: #d9b3b3;
+  --graph: #0f766e;
+  --graph-soft: #e3f1ec;
+  --graph-border: #9ccfc4;
+  --success: #2e6b3f;
+  --success-soft: #e6f0e1;
+  --success-border: #a9c7a3;
+  --danger: #9b2c1f;
+  --danger-soft: #f8e3de;
+  --danger-fg: #6e1e14;
+  --danger-border: #e0b0a6;
+  --warn-soft: #f6eacb;
   --warn-fg: #5c3f00;
-  --neutral-chip: #eef0f3;
-  --disabled: #c9d3e6;
-  --disabled-fg: #ffffff;
-  --shadow-composer: 0 6px 24px rgb(20 26 36 / 0.06);
-  --logo-node-accent: #f2a65a;
+  --warn-border: #dec88a;
+  --disabled: #ede4d4;
+  --disabled-fg: #a8988a;
+  --shadow: 0 10px 26px rgb(43 18 22 / 0.1);
+
+  /* leather binding — same in both themes */
+  --leather: #2b1216;
+  --leather-fg: #e6d5c3;
+  --leather-fg-strong: #f6ebd9;
+  --leather-muted: #bfa996;
+  --leather-gold: #d9b86a;
+  --leather-active-bg: rgb(217 184 106 / 0.16);
+  --leather-active-ring: rgb(217 184 106 / 0.55);
+  --leather-border: #8c6b2e;
+  --logo-node-accent: #d9b86a;
+  --spine-1: #7a1f2b;
+  --spine-2: #5c1520;
+  --spine-3: #23413a;
+  --spine-4: #5a3a26;
+  --spine-5: #24324a;
+  --spine-6: #6b2430;
+  --shelf: #6e4a2a;
 }
 
 .dark {
-  --bg: #0e1117;
-  --surface: #161b24;
-  --surface-2: #1f2531;
-  --border: #262d3a;
-  --border-strong: #2e3646;
-  --input-border: #3a4354;
-  --fg: #e8ecf2;
-  --fg-2: #b7c0ce;
-  --fg-muted: #8d97a8;
-  --placeholder: #7d8799;
-  --accent: #8eaeff;
-  --accent-solid: #2f5fe0;
-  --accent-solid-fg: #ffffff;
-  --accent-soft: #1a2a4d;
-  --graph: #f2a65a;
-  --graph-soft: #3a2414;
-  --graph-border: #5a3a22;
-  --success: #5bd39a;
-  --success-soft: #12301f;
-  --danger: #ff8a80;
-  --danger-soft: #3b1715;
-  --danger-fg: #ffb4ab;
-  --warn-soft: #3a2e0f;
-  --warn-fg: #f5d27a;
-  --neutral-chip: #232a36;
-  --disabled: #2a3550;
-  --disabled-fg: #7d8799;
-  --shadow-composer: 0 8px 28px rgb(0 0 0 / 0.35);
-  --logo-node-accent: #f2a65a;
+  --bg: #1c1114;
+  --bg-2: #140a0c;
+  --surface: #251719;
+  --surface-2: #201316;
+  --surface-3: #2e1e1c;
+  --border: #45322b;
+  --input-border: #5c4838;
+  --gold: #7d6332;
+  --gold-strong: #c2a15a;
+  --fg: #efe4d3;
+  --fg-2: #d9cbb8;
+  --fg-muted: #bca898;
+  --placeholder: #9c887a;
+
+  --accent: #e8a6ae;
+  --accent-hover: #f4c3c9;
+  --accent-solid: #7a1f2b;
+  --accent-solid-fg: #fbf7ee;
+  --accent-soft: #3a1a20;
+  --accent-border: #6a3540;
+  --graph: #5cc2b3;
+  --graph-soft: #12302c;
+  --graph-border: #2c6a61;
+  --success: #7cc28e;
+  --success-soft: #16281b;
+  --success-border: #2f5a3a;
+  --danger: #f0a193;
+  --danger-soft: #3a1714;
+  --danger-fg: #f5c2b8;
+  --danger-border: #6e2f27;
+  --warn-soft: #33280e;
+  --warn-fg: #e8cb7a;
+  --warn-border: #6b5420;
+  --disabled: #2a1d1c;
+  --disabled-fg: #6b5a50;
+  --shadow: 0 10px 26px rgb(0 0 0 / 0.35);
 }

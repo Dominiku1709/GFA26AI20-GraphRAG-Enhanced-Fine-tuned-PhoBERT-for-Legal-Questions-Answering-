@@ -39,10 +39,12 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  closeClassName,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
+  closeClassName?: string;
 }) {
   return (
     <SheetPortal>
@@ -67,7 +69,10 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             aria-label="Đóng"
-            className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 hover:text-fg disabled:pointer-events-none"
+            className={cn(
+              "absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 hover:text-fg disabled:pointer-events-none",
+              closeClassName,
+            )}
           >
             <XIcon aria-hidden="true" className="size-5" />
           </SheetPrimitive.Close>
