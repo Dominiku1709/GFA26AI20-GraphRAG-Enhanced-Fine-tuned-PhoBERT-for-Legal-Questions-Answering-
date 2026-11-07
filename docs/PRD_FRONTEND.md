@@ -2,13 +2,13 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.1 (UI trước, mock bằng MSW — xem phụ lục D) |
-| Ngày | 2026-11-06 |
+| Phiên bản | 1.2 (giao diện "Thư viện luật" tông đỏ đô + trang chủ công khai — xem phụ lục D) |
+| Ngày | 2026-11-07 |
 | Trạng thái | Sẵn sàng FS0. FS1–FS6 chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
 | Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
-| Nguồn thiết kế | Canvas "LegalQA Mockup" (2 trang Sáng / Tối, 7 màn). Mọi giá trị cần cho code đã chép vào mục 8 và 9, Claude Code **không cần mở canvas** |
+| Nguồn thiết kế | Canvas "LegalQA Mockup", trang **"Thư viện luật (bản chốt)"** và **"Thư viện luật — tối"** (8 màn × 2 theme); bản HTML tĩnh + ảnh chụp: `docs/design/LegalQA-ThuVienLuat/` (`sang/`, `toi/`, ảnh trong `anh-chup/`). Các trang canvas khác (Sáng/Tối cũ, Phong cách, Bảng màu, Đỏ đô — phong cách) là phương án đã loại, **không dùng**. Mọi giá trị cần cho code đã chép vào mục 8 và 9, Claude Code **không cần mở canvas** |
 | Người đọc | Claude Code + nhóm phát triển |
 
 > Mọi phiên phải đọc `CLAUDE.md`, mục 4, mục 13 và `contract/API_CONTRACT.md` trước khi viết code. Frontend **không gọi API ngoài contract**, không tự thêm endpoint, không tự đổi tên trường.
@@ -17,17 +17,17 @@
 
 ## 1. Sản phẩm
 
-Ứng dụng web một trang (SPA) để người dùng đăng nhập, hỏi đáp về **Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15**, **Luật An ninh mạng 116/2025/QH15** và các văn bản hướng dẫn (corpus cố định, mốc 13/09/2026), xem căn cứ pháp lý của từng câu trả lời và tra cứu nguyên văn văn bản. Bố cục tham khảo trang AI Luật (sidebar điều hướng trái, khung chat giữa, lịch sử bên phải) nhưng **dùng thương hiệu riêng**, không dùng tên, logo, màu của AI Luật / LuatVietnam.
+Ứng dụng web một trang (SPA) để người dùng đăng nhập, hỏi đáp về **Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15**, **Luật An ninh mạng 116/2025/QH15** và các văn bản hướng dẫn (corpus cố định, mốc 13/09/2026), xem căn cứ pháp lý của từng câu trả lời và tra cứu nguyên văn văn bản. Bố cục tham khảo trang AI Luật (sidebar điều hướng trái, khung chat giữa, lịch sử bên phải) nhưng **dùng thương hiệu riêng**, không dùng tên, logo, màu của AI Luật / LuatVietnam. Phong cách hình ảnh: **"Thư viện luật"** — nền giấy, chữ serif, khung viền vàng kép, sidebar màu da bọc sách, màu chính **đỏ đô** (FD19).
 
 Điểm khác biệt phải nổi bật khi demo trước hội đồng:
-- Mỗi câu trả lời có **thẻ căn cứ**; đoạn do **GraphRAG** kéo vào được tô **màu cam** kèm lý do ("Được khoản 4 Điều 12 NĐ 332/2026 dẫn chiếu tới") → minh hoạ RQ2.
+- Mỗi câu trả lời có **thẻ căn cứ**; đoạn do **GraphRAG** kéo vào được tô **màu teal (xanh mòng két)** kèm lý do ("Được khoản 4 Điều 12 NĐ 332/2026 dẫn chiếu tới") → minh hoạ RQ2.
 - **Panel chi tiết kỹ thuật**: ngữ cảnh đưa cho LLM, bản nháp đầu bị loại vì lỗi kiểm tra trích dẫn (E/W), token, thời gian → minh hoạ RQ3 và trả lời câu hỏi "làm sao biết hệ thống không bịa".
 
 ### 1.1 Mục tiêu
 | ID | Mục tiêu | Đo bằng |
 |---|---|---|
 | FG1 | Gọi API đúng `contract/openapi.yaml` v2.0.0; type sinh tự động | `npm run gen:api` không tạo diff; `tsc --noEmit` pass |
-| FG2 | Đủ 7 màn theo mockup; chạy với MSW (FS1–FS6), sau đó với backend `QA_MODE=mock` và backend thật (FS7) **không sửa code ngoài cấu hình** | E2E Playwright pass mọi kịch bản ở cả MSW và backend mock |
+| FG2 | Đủ 8 màn theo mockup (gồm trang chủ công khai); chạy với MSW (FS1–FS6), sau đó với backend `QA_MODE=mock` và backend thật (FS7) **không sửa code ngoài cấu hình** | E2E Playwright pass mọi kịch bản ở cả MSW và backend mock |
 | FG3 | Luồng SSE đúng contract mục 4: hiện từng bước, xếp hàng có ETA, khôi phục khi rớt mạng, **không bao giờ gửi lại POST** | E2E + unit test reducer |
 | FG4 | Chuyển **Sáng / Tối / Theo hệ thống**, không chớp sai màu khi tải trang | E2E; kiểm tay khi reload |
 | FG5 | Truy cập được: tương phản WCAG AA, dùng được bằng bàn phím, đọc được bằng trình đọc màn hình | axe (Playwright) 0 lỗi mức serious/critical |
@@ -42,6 +42,7 @@
 ### 1.3 Use case
 | UC | Mô tả |
 |---|---|
+| FUC0 | Khách chưa đăng nhập mở trang chủ `/`: xem giới thiệu, cách hoạt động, 12 văn bản hỗ trợ; bấm "Đăng ký sử dụng" / "Đăng nhập" |
 | FUC1 | Đăng ký bằng tên đăng nhập + mật khẩu; đăng nhập, có "Ghi nhớ đăng nhập"; đăng xuất |
 | FUC2 | Mở cuộc trò chuyện mới, chọn câu hỏi mẫu hoặc tự nhập, gửi |
 | FUC3 | Thấy tiến trình: xếp hàng (vị trí + ETA) → phân tích → tìm điều luật → mở rộng đồ thị → soạn → kiểm tra trích dẫn (→ soạn lại → trích nguyên văn) |
@@ -51,14 +52,14 @@
 | FUC7 | Chọn bộ sinh "Mô hình ngôn ngữ" / "Trích nguyên văn" |
 | FUC8 | Mở panel chi tiết kỹ thuật cho một câu trả lời bất kỳ |
 | FUC9 | Duyệt 16 văn bản, đọc mục lục và nguyên văn từng Điều |
-| FUC10 | Chuyển Sáng / Tối / Theo hệ thống ở mọi màn, kể cả trang đăng nhập |
+| FUC10 | Chuyển Sáng / Tối / Theo hệ thống ở mọi màn, kể cả trang chủ và trang đăng nhập |
 
 ---
 
 ## 2. Phạm vi
 
 ### 2.1 Trong phạm vi
-- 7 màn: Đăng nhập, Đăng ký, Cuộc trò chuyện mới, Hội thoại (gồm mọi trạng thái câu trả lời), Panel chi tiết kỹ thuật, Tra cứu văn bản, trang 404.
+- 8 màn: Trang chủ (công khai), Đăng nhập, Đăng ký, Cuộc trò chuyện mới, Hội thoại (gồm mọi trạng thái câu trả lời), Panel chi tiết kỹ thuật, Tra cứu văn bản, trang 404.
 - Theme Sáng / Tối / Hệ thống.
 - Lớp API có type, xử lý lỗi thống nhất, SSE, xác thực Bearer.
 - Test unit, component, E2E, a11y; Docker image phục vụ bản build.
@@ -107,14 +108,16 @@
 | FD8 | Server state: TanStack Query. Client state: Zustand (theme, auth, tuỳ chọn, phiên SSE). URL state: React Router | Mỗi loại state một chỗ |
 | FD9 | SSE bằng `@microsoft/fetch-event-source`, **tắt tự gửi lại**; rớt mạng ⇒ poll `GET …/messages/{mid}` | Contract 4.5–4.6; tránh hỏi trùng |
 | FD10 | Tạo hội thoại **lười**: chỉ `POST /conversations` khi gửi câu hỏi đầu tiên | Không sinh hội thoại rỗng |
-| FD11 | Font tự host bằng `@fontsource` (Be Vietnam Pro, JetBrains Mono), không gọi Google Fonts lúc chạy | Máy demo có thể offline |
+| FD11 | Font tự host bằng `@fontsource` (Cormorant Garamond, EB Garamond, IBM Plex Mono — cả ba có bộ ký tự tiếng Việt), không gọi Google Fonts lúc chạy | Máy demo có thể offline |
 | FD12 | Dev: Vite proxy `/api` → `http://localhost:8000`. Demo: nginx phục vụ bản build và proxy `/api` (tắt buffering cho SSE) | Không vướng CORS; SSE không bị giữ |
 | FD13 | Chỉ tiếng Việt; ngày `dd/MM/yyyy`, số kiểu Việt (`2.459`, `10,7`), múi giờ `Asia/Ho_Chi_Minh` | Người dùng Việt |
 | FD14 | Rẽ nhánh theo `error.code`, **không** theo `message` | Contract 4.7 |
-| FD15 | Thương hiệu tạm **"LegalQA"**, logo 3 nút đồ thị (mục 8.5); đổi tên chỉ sửa một hằng số | Chưa chốt tên |
+| FD15 | Thương hiệu tạm **"LegalQA"**, logo 3 nút đồ thị trong ô đỏ đô viền vàng (mục 8.5); đổi tên chỉ sửa một hằng số | Chưa chốt tên |
 | FD16 | npm làm package manager; Node LTS hiện hành (≥ 22) | Có sẵn trên Windows |
 | FD17 | **Mock bằng MSW** (Mock Service Worker) trong trình duyệt, bật bằng `VITE_API_MOCK=msw`; dữ liệu lấy từ `contract/examples/` và corpus; SSE mock bằng `ReadableStream` | Làm giao diện trước khi có backend; app gọi `/api/v1` như thật nên không phải sửa code khi ghép |
 | FD18 | Mã MSW nạp bằng `import()` động **chỉ khi** `VITE_API_MOCK === "msw"`; bản build demo không chứa MSW (CI kiểm) | Không lẫn mock vào sản phẩm |
+| FD19 | Phong cách **"Thư viện luật"**, màu chính đỏ đô `#7A1F2B`, màu đồ thị teal; token mục 8.1, chữ mục 8.2 (chốt 07/11/2026) | Nhóm + thầy chọn sau khi so 5 phong cách × 5 tông màu; gắn với chủ đề luật, không "giống AI" |
+| FD20 | `/` là **trang chủ công khai** (giới thiệu đồ án); khu hỏi đáp chuyển sang `/chat`, hội thoại `/chat/:conversationId` | Hội đồng / người xem mở link là thấy giới thiệu trước khi đăng nhập |
 
 ---
 
@@ -124,7 +127,8 @@
 ```
 Trình duyệt
  └─ React SPA (frontend/)
-     ├─ Router ─ RequireAuth ─ AppShell(LeftNav | <Outlet> | RightPanel)
+     ├─ Router ─┬─ HomePage (/, công khai) · LoginPage · RegisterPage
+     │          └─ RequireAuth ─ AppShell(LeftNav | <Outlet> | RightPanel)
      ├─ TanStack Query  ── openapi-fetch ──┐
      ├─ SSE client (fetch-event-source) ───┤  Authorization: Bearer <token>
      └─ Zustand: theme · auth · prefs · stream sessions
@@ -138,7 +142,7 @@ Trình duyệt
 ### 5.2 Luồng gửi câu hỏi (chi tiết ở 10.4)
 ```
 Composer.submit
- → (chưa có hội thoại) POST /conversations → navigate /c/:id (replace)
+ → (chưa có hội thoại) POST /conversations → navigate /chat/:id (replace)
  → thêm tin nhắn user tạm (id tạm) + bong bóng assistant "pending"
  → POST /conversations/:id/messages  Accept: text/event-stream
      4xx/503 trước khi mở stream → xoá tin tạm, hiện lỗi theo error.code (10.6)
@@ -178,7 +182,7 @@ Composer.submit
 | Client state | `zustand` (+ middleware `persist` cho theme/prefs) |
 | API | `openapi-typescript` (dev), `openapi-fetch`, `@microsoft/fetch-event-source` |
 | Form | `react-hook-form` + `zod` + `@hookform/resolvers` |
-| Font | `@fontsource/be-vietnam-pro` (400, 500, 600, 700), `@fontsource/jetbrains-mono` (500) |
+| Font | `@fontsource/cormorant-garamond` (500, 600, 700, 500-italic), `@fontsource/eb-garamond` (400, 500, 600, 700, 400-italic), `@fontsource/ibm-plex-mono` (400, 500) |
 | Test | Vitest, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, Playwright, `@axe-core/playwright` |
 | Lint / format | ESLint (flat config, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`), Prettier (+ `prettier-plugin-tailwindcss`) |
 | Mock API (dev, test) | `msw` (devDependency), `tsx` (chạy script dựng dữ liệu mock) |
@@ -228,9 +232,10 @@ frontend/
     ├── components/
     │   ├── ui/                   # shadcn: button, input, label, dialog, dropdown-menu, sheet, tooltip, textarea, checkbox, toggle-group, skeleton, sonner
     │   ├── layout/               # AppShell, LeftNav, RightPanel, TopBar, MobileNav
-    │   ├── brand/                # Logo, BRAND_NAME
+    │   ├── brand/                # Logo, BRAND_NAME, Ornament (đường phân cách hình thoi, 8.2)
     │   └── theme/                # ThemeToggle, ThemeMenu
     ├── features/
+    │   ├── home/                 # HomePage, HomeHeader, BookShelf, CapabilityCards, StepsSection, ScopeSection, content.ts (9.11)
     │   ├── auth/                 # LoginPage, RegisterPage, api.ts, schemas.ts
     │   ├── conversations/        # HistorySidebar, ConversationItem, RenameDialog, DeleteDialog, api.ts
     │   ├── chat/                 # NewChatPage, ConversationPage, MessageList, UserBubble, AssistantMessage,
@@ -262,50 +267,75 @@ frontend/
 ## 8. Hệ thống thiết kế
 
 ### 8.1 Token màu (`src/styles/tokens.css`)
-Chép **đúng** giá trị dưới đây. Component chỉ dùng tên token (class Tailwind sinh từ `@theme inline`), **không** viết mã hex trong component.
+Chép **đúng** giá trị dưới đây. Component chỉ dùng tên token (class Tailwind sinh từ `@theme inline`), **không** viết mã hex trong component. Tỉ lệ tương phản ghi trong ngoặc là tỉ lệ đã tính cho cặp chữ/nền chính (chuẩn WCAG AA: ≥ 4,5:1 với chữ < 24 px).
 
+**Nền và chữ**
 | Token | Vai trò | Sáng | Tối |
 |---|---|---|---|
-| `--bg` | nền trang | `#F5F6F8` | `#0E1117` |
-| `--surface` | sidebar, thẻ, bong bóng trả lời | `#FFFFFF` | `#161B24` |
-| `--surface-2` | mục đang chọn, segmented, ô thống kê | `#F0F2F5` | `#1F2531` |
-| `--border` | viền thường | `#E3E6EB` | `#262D3A` |
-| `--border-strong` | viền composer, nút phụ | `#D5DAE1` | `#2E3646` |
-| `--input-border` | viền ô nhập | `#C9CFD8` | `#3A4354` |
-| `--fg` | chữ chính | `#141A24` | `#E8ECF2` |
-| `--fg-2` | chữ phụ | `#3A4352` | `#B7C0CE` |
-| `--fg-muted` | nhãn, chú thích | `#5F6878` | `#8D97A8` |
-| `--placeholder` | placeholder | `#6B7383` | `#7D8799` |
-| `--accent` | link, chữ nhấn, chip tìm trực tiếp | `#1F4FD1` | `#8EAEFF` |
-| `--accent-solid` | nút chính, bong bóng người dùng, logo | `#1F4FD1` | `#2F5FE0` |
-| `--accent-solid-fg` | chữ trên `--accent-solid` | `#FFFFFF` | `#FFFFFF` |
-| `--accent-soft` | nền chip, mục nav đang chọn | `#EAF0FD` | `#1A2A4D` |
-| `--graph` | **chỉ dành cho GraphRAG**: chữ, icon | `#A84B0C` | `#F2A65A` |
-| `--graph-soft` | nền chip / đoạn đồ thị | `#FDF1E7` | `#3A2414` |
-| `--graph-border` | viền thẻ căn cứ đồ thị | `#F1D3BC` | `#5A3A22` |
-| `--success` / `--success-soft` | Đã kiểm tra, Còn hiệu lực, Đạt | `#13794B` / `#E7F5EE` | `#5BD39A` / `#12301F` |
-| `--danger` / `--danger-soft` / `--danger-fg` | lỗi, xoá, Không đạt, mã E | `#B42318` / `#FDECEA` / `#7A1A12` | `#FF8A80` / `#3B1715` / `#FFB4AB` |
-| `--warn-soft` / `--warn-fg` | cảnh báo hệ thống, mã W | `#FFF6DB` / `#5C3F00` | `#3A2E0F` / `#F5D27A` |
-| `--neutral-chip` | nhãn "Tìm trực tiếp", "Trích nguyên văn" | `#EEF0F3` | `#232A36` |
-| `--disabled` / `--disabled-fg` | nút gửi bị khoá | `#C9D3E6` / `#FFFFFF` | `#2A3550` / `#7D8799` |
-| `--shadow-composer` | đổ bóng composer | `0 6px 24px rgb(20 26 36 / .06)` | `0 8px 28px rgb(0 0 0 / .35)` |
-| `--logo-node-accent` | nút cam của logo | `#F2A65A` | `#F2A65A` |
+| `--bg` | nền khung chat, nền trang trong app | `#FBF7EE` | `#1C1114` |
+| `--bg-2` | nền "giấy da": trang đăng nhập/đăng ký, trang chủ, vùng đọc văn bản | `#F4EDE0` | `#140A0C` |
+| `--surface` | thẻ, composer, ô nhập, trang Điều luật | `#FFFDF8` | `#251719` |
+| `--surface-2` | cột phải (lịch sử, panel kỹ thuật), cột danh sách văn bản, khối "Cách hoạt động" ở trang chủ | `#F1E8D8` | `#201316` |
+| `--surface-3` | bong bóng người dùng, nhãn trung tính ("Trích nguyên văn") | `#EFE5D3` | `#2E1E1C` |
+| `--border` | viền thường, đường kẻ | `#D9C9A8` | `#45322B` |
+| `--input-border` | viền ô nhập | `#B9A684` | `#5C4838` |
+| `--gold` | viền khung kép, đường trang trí, viền composer | `#B08A3E` | `#7D6332` |
+| `--gold-strong` | nhãn chữ hoa nhỏ ("LUẬT", "VĂN BẢN HƯỚNG DẪN") trên `--surface-2` | `#74561F` (5,6:1) | `#C2A15A` (7,3:1) |
+| `--fg` | chữ chính | `#2A1A14` (15,6:1) | `#EFE4D3` (14,7:1) |
+| `--fg-2` | chữ phụ đậm (đoạn trích, mô tả) | `#3E2C24` | `#D9CBB8` |
+| `--fg-muted` | chú thích, ngày, meta (thường in nghiêng) | `#5E4A3E` (7,8:1) | `#BCA898` (8,1:1) |
+| `--placeholder` | placeholder | `#7A665A` (5,3:1) | `#9C887A` (5,1:1) |
+
+**Màu nhấn**
+| Token | Vai trò | Sáng | Tối |
+|---|---|---|---|
+| `--accent` | link, chữ nhấn, chip "tìm trực tiếp", số thứ tự căn cứ | `#7A1F2B` (9,5:1) | `#E8A6AE` (9,2:1) |
+| `--accent-hover` | hover link | `#5C1520` | `#F4C3C9` |
+| `--accent-solid` | nền nút chính, logo, avatar, nút "Cuộc trò chuyện mới" | `#7A1F2B` | `#7A1F2B` |
+| `--accent-solid-fg` | chữ trên `--accent-solid` | `#FBF7EE` (9,5:1) | `#FBF7EE` |
+| `--accent-soft` | nền chip / khoản được trích trực tiếp | `#F3E4E2` | `#3A1A20` |
+| `--accent-border` | viền khoản được trích trực tiếp | `#D9B3B3` | `#6A3540` |
+| `--graph` | **chỉ GraphRAG**: chữ, icon, viền trên thẻ | `#0F766E` (4,7:1 trên `--graph-soft`) | `#5CC2B3` (6,6:1) |
+| `--graph-soft` | nền chip / đoạn đồ thị | `#E3F1EC` | `#12302C` |
+| `--graph-border` | viền thẻ / khối đồ thị | `#9CCFC4` | `#2C6A61` |
+| `--success` / `--success-soft` / `--success-border` | Đã kiểm tra, Còn hiệu lực, Đạt, Hệ thống sẵn sàng | `#2E6B3F` / `#E6F0E1` / `#A9C7A3` | `#7CC28E` / `#16281B` / `#2F5A3A` |
+| `--danger` / `--danger-soft` / `--danger-fg` / `--danger-border` | lỗi, xoá, Không đạt, mã E | `#9B2C1F` / `#F8E3DE` / `#6E1E14` / `#E0B0A6` | `#F0A193` / `#3A1714` / `#F5C2B8` / `#6E2F27` |
+| `--warn-soft` / `--warn-fg` / `--warn-border` | cảnh báo hệ thống, mã W | `#F6EACB` / `#5C3F00` / `#DEC88A` | `#33280E` / `#E8CB7A` / `#6B5420` |
+| `--disabled` / `--disabled-fg` | nút gửi bị khoá (không tính tương phản theo WCAG) | `#EDE4D4` / `#A8988A` | `#2A1D1C` / `#6B5A50` |
+| `--shadow` | đổ bóng composer, form, trang Điều | `0 10px 26px rgb(43 18 22 / .10)` | `0 10px 26px rgb(0 0 0 / .35)` |
+
+**Vùng "da bọc sách"** — giống nhau ở cả hai theme: `LeftNav`, hero và footer trang chủ.
+| Token | Vai trò | Giá trị |
+|---|---|---|
+| `--leather` | nền `LeftNav`, hero, footer | `#2B1216` |
+| `--leather-fg` / `--leather-fg-strong` / `--leather-muted` | chữ thường / tên thương hiệu, tiêu đề hero / chú thích | `#E6D5C3` / `#F6EBD9` / `#BFA996` |
+| `--leather-gold` | nhãn nhóm ("LEGALQA", "TIỆN ÍCH"), link, nút vàng ở hero | `#D9B86A` (9,2:1) |
+| `--leather-active-bg` / `--leather-active-ring` | mục nav đang chọn | `rgb(217 184 106 / .16)` / `rgb(217 184 106 / .55)` |
+| `--leather-border` | viền đôi bên phải `LeftNav`, khung hero | `#8C6B2E` |
+| `--logo-node-accent` | nút vàng của logo | `#D9B86A` |
+| `--spine-1` … `--spine-6`, `--shelf` | gáy sách và kệ ở trang chủ (9.11) | `#7A1F2B`, `#5C1520`, `#23413A`, `#5A3A26`, `#24324A`, `#6B2430`; kệ `#6E4A2A` |
 
 Quy tắc màu:
-- Cam (`--graph*`) **chỉ** dùng cho nội dung có `source = graph`. Không dùng cam cho cảnh báo hay trang trí.
+- Teal (`--graph*`) **chỉ** dùng cho nội dung có `source = graph`. Không dùng teal cho trang trí hay trạng thái khác.
+- Ở theme tối, **chữ** đỏ đô đổi sang hồng `--accent` (`#E8A6AE`); **nền** nút vẫn là đỏ đô `--accent-solid`. Không dùng `--accent-solid` làm màu chữ.
 - Mọi cặp chữ/nền phải đạt **4,5:1** (chữ < 24 px). Đổi token ⇒ kiểm lại bằng axe.
 - Màu không phải kênh duy nhất: thẻ đồ thị có thêm nhãn chữ "Từ đồ thị tri thức" và icon.
 
-### 8.2 Kiểu chữ, khoảng cách, bo góc
+### 8.2 Kiểu chữ, khoảng cách, viền
 | Thành phần | Giá trị |
 |---|---|
-| Font chữ | `Be Vietnam Pro` (400/500/600/700), fallback `system-ui, sans-serif` |
-| Font mã | `JetBrains Mono` 500 — chỉ cho mã đơn vị (`ND332_2026.D9.K5`), số thứ tự ngữ cảnh, mã E/W |
-| Cỡ chữ | tiêu đề trang trống 30/700; tiêu đề trang 24–26/700; tiêu đề hội thoại 16/600; thân 15 (line-height 1,75 trong câu trả lời, 1,55 trong bong bóng người dùng); phụ 13–14; nhãn 12/600 chữ hoa, `letter-spacing .06em` |
-| Khoảng cách | thang 4 px; padding khung chính 32 px (16 px khi < 768 px) |
-| Bo góc | nút / ô nhập 10–12 px; thẻ 14 px; composer 20 px; bong bóng người dùng `18 18 4 18`; bong bóng trả lời `4 18 18 18`; pill 999 px |
+| Font tiêu đề | `Cormorant Garamond` (500/600/700, nghiêng 500), fallback `Georgia, serif` — H1, H2, tên "LegalQA", số Chương I–V, tên căn cứ trên thẻ |
+| Font nội dung | `EB Garamond` (400/500/600/700, nghiêng 400), fallback `Georgia, serif` — mọi chữ còn lại, kể cả nút và ô nhập |
+| Font mã | `IBM Plex Mono` 400/500 — **chỉ** cho mã đơn vị (`ND332_2026.D9.K5`), mã E/W, số thứ tự ngữ cảnh, mã cấu hình |
+| Cỡ chữ | H1 trang chủ 64/600; H1 trang trống 44/600; tiêu đề form 38/600; tiêu đề panel / mục 28–34/600; tên căn cứ 21/700; nội dung câu trả lời **20** (line-height 1,75); bong bóng người dùng 19 (1,55); văn bản Điều luật 18 (1,8, căn đều); nav 17; chú thích 14–16 nghiêng; nhãn nhóm 13/600 chữ hoa `letter-spacing .14–.16em`. EB Garamond trông nhỏ hơn font sans cùng cỡ ⇒ **không** dùng chữ nội dung < 14 px |
+| Khoảng cách | thang 4 px; padding khung chính 32–36 px (16 px khi < 768 px) |
+| Bo góc | **Gần như vuông**: nút, ô nhập, thẻ, composer 0–3 px; chỉ pill (nút theme, avatar) 999 px |
+| Khung viền kép | Họa tiết chính của phong cách. **Khung trong**: `border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: -9px` (form đăng nhập, thẻ trang chủ, thẻ `StageProgress`, trang Điều luật — offset −10 px). **Khung ngoài**: `outline-offset: 3px` với cùng màu nền (nút chính, nút "Cuộc trò chuyện mới", composer) |
+| Đường kẻ đôi | `border-bottom: 4px double var(--gold)` dưới header trang chủ / trang đăng nhập và tiêu đề panel kỹ thuật; `border-right: 4px double var(--leather-border)` cho `LeftNav` |
+| `Ornament` | SVG 200×16: hai đoạn kẻ ngang `--gold` + hình thoi viền `--gold` + chấm `--accent-solid` ở giữa; đặt dưới H1/H2 căn giữa; `aria-hidden` |
+| Thẻ căn cứ / thẻ mục lục | `--surface`, viền 1 px `--border`, **viền trên 3 px** `--accent` (hoặc `--graph` cho đồ thị). Đây là viền trên của thẻ, **không** dùng viền trái làm điểm nhấn |
 | Vùng bấm | tối thiểu **44 × 44 px** cho mọi nút icon |
-| Độ rộng nội dung | danh sách tin nhắn tối đa 820 px; composer tối đa 860 px; khung đọc văn bản 820 px |
+| Độ rộng nội dung | danh sách tin nhắn tối đa 860 px; composer tối đa 980 px; trang Điều luật 820 px; form đăng nhập 560 px |
 
 ### 8.3 Theme Sáng / Tối
 - Store `theme`: `mode: 'light' | 'dark' | 'system'`, mặc định `'system'`, lưu `localStorage["lqa.theme"]`.
@@ -313,19 +343,19 @@ Quy tắc màu:
 - `ThemeProvider`: khi `mode = 'system'` thì lắng nghe `matchMedia(...).addEventListener('change', …)`. Khi đổi theme, thêm class tạm `theme-switching` (tắt `transition` toàn trang) trong 1 frame để không bị nhấp nháy chuyển màu.
 - Tailwind: `@custom-variant dark (&:where(.dark, .dark *));` trong `index.css`; token map bằng `@theme inline { --color-bg: var(--bg); … }`.
 - **`ThemeToggle`** (dropdown 3 lựa chọn, icon `Sun` / `Moon` / `Monitor`, nhãn "Sáng" / "Tối" / "Theo hệ thống"; `aria-label="Chế độ hiển thị: <hiện tại>"`):
-  - Trong `LeftNav`: ở hàng người dùng cuối sidebar, giữa tên người dùng và nút đăng xuất.
-  - Trong trang Đăng nhập / Đăng ký: góc trên phải của header.
+  - Trong `TopBar` của app: dạng pill viền `--gold` có icon + nhãn theme hiện tại, đặt trước avatar (đúng mockup).
+  - Trong trang chủ, Đăng nhập / Đăng ký: nút tròn 44 px chỉ có icon, góc trên phải của header.
   - Trong `MobileNav` (< 1024 px): trong menu ngăn kéo, cạnh nút đăng xuất.
 
 ### 8.4 Component cơ sở (shadcn)
 Cài qua CLI shadcn, sau đó **sửa màu sang token mục 8.1**: `button` (biến thể `primary`, `secondary`, `ghost`, `icon`, `danger-ghost`), `input`, `textarea`, `label`, `checkbox`, `toggle-group` (bộ sinh), `dropdown-menu` (theme, thao tác hội thoại), `dialog` (đổi tên, xác nhận xoá), `sheet` (ngăn kéo trên mobile), `tooltip`, `skeleton`, `sonner` (toast).
 
 ### 8.5 Logo
-SVG inline 32×32: hình chữ nhật bo 8 px màu `--accent-solid`; tam giác viền trắng nối 3 nút tròn bán kính 3 tại (16,10), (10,21), (22,21); hai nút trắng, nút (22,21) màu `--logo-node-accent`.
+SVG inline 32×32: ô vuông bo 3 px màu `--accent-solid`; khung trong viền `--logo-node-accent` 0,8 px (x = y = 1,5, cạnh 29, bo 2); tam giác viền trắng nối 3 nút tròn bán kính 3 tại (16,10), (10,21), (22,21); hai nút trắng, nút (22,21) màu `--logo-node-accent`.
 ```svg
-<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent-solid)"/><path d="M10 21 L16 10 L22 21 Z" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="16" cy="10" r="3" fill="#fff"/><circle cx="10" cy="21" r="3" fill="#fff"/><circle cx="22" cy="21" r="3" fill="var(--logo-node-accent)"/></svg>
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="3" fill="var(--accent-solid)"/><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="var(--logo-node-accent)" stroke-width="0.8"/><path d="M10 21 L16 10 L22 21 Z" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="16" cy="10" r="3" fill="#fff"/><circle cx="10" cy="21" r="3" fill="#fff"/><circle cx="22" cy="21" r="3" fill="var(--logo-node-accent)"/></svg>
 ```
-Tên thương hiệu và tagline nằm trong `src/components/brand/brand.ts`: `BRAND_NAME = "LegalQA"`, `BRAND_TAGLINE = "Hỏi đáp BVDLCN & An ninh mạng"`.
+Tên thương hiệu và tagline nằm trong `src/components/brand/brand.ts`: `BRAND_NAME = "LegalQA"`, `BRAND_TAGLINE = "Trợ lý pháp luật dữ liệu & an ninh mạng"`. Tên "LegalQA" luôn viết bằng Cormorant Garamond 700.
 
 ---
 
@@ -334,27 +364,28 @@ Tên thương hiệu và tagline nằm trong `src/components/brand/brand.ts`: `B
 ### 9.1 Route
 | Path | Màn | Bảo vệ | Ghi chú |
 |---|---|---|---|
-| `/login` | Đăng nhập | đã đăng nhập ⇒ chuyển `/` | nhận `?next=` |
-| `/register` | Đăng ký | đã đăng nhập ⇒ chuyển `/` | |
-| `/` | Cuộc trò chuyện mới | `RequireAuth` | |
-| `/c/:conversationId` | Hội thoại | `RequireAuth` | `?debug=<messageId>` mở panel kỹ thuật |
+| `/` | Trang chủ (9.11) | công khai | đã đăng nhập: nút header đổi thành "Vào hỏi đáp" + avatar |
+| `/login` | Đăng nhập | đã đăng nhập ⇒ chuyển `/chat` | nhận `?next=` |
+| `/register` | Đăng ký | đã đăng nhập ⇒ chuyển `/chat` | |
+| `/chat` | Cuộc trò chuyện mới | `RequireAuth` | |
+| `/chat/:conversationId` | Hội thoại | `RequireAuth` | `?debug=<messageId>` mở panel kỹ thuật |
 | `/documents` | Tra cứu — danh sách | `RequireAuth` | |
 | `/documents/:docId` | Tra cứu — mục lục văn bản | `RequireAuth` | |
 | `/documents/:docId/:unitId` | Tra cứu — đọc một Điều | `RequireAuth` | `?hl=<id1>,<id2>` tô các khoản được trích |
 | `*` | 404 | — | |
 
-`/documents/*` và panel kỹ thuật **tải lười** (`React.lazy`).
+`/documents/*` và panel kỹ thuật **tải lười** (`React.lazy`). Trang chủ nằm trong chunk đầu (là trang mở đầu tiên).
 
 ### 9.2 Khung ứng dụng (`AppShell`)
 | Bề rộng | Bố cục |
 |---|---|
-| ≥ 1280 px | 3 cột: `LeftNav` 240 px · nội dung (co giãn) · `RightPanel` 280 px (lịch sử) hoặc 440 px (panel kỹ thuật) |
+| ≥ 1280 px | 3 cột: `LeftNav` 272 px · nội dung (co giãn) · `RightPanel` 300 px (lịch sử) hoặc 440 px (panel kỹ thuật) |
 | 1024–1279 px | `LeftNav` + nội dung; lịch sử mở bằng nút trên `TopBar` dạng `Sheet` bên phải |
 | < 1024 px | `TopBar` (logo, nút menu, nút lịch sử); `LeftNav` và lịch sử là `Sheet`; panel kỹ thuật là `Sheet` toàn màn hình |
 
-**`LeftNav`**: logo + tên + tagline (bấm ⇒ `/`) · nhãn "CHỨC NĂNG" · "Hỏi đáp" (`/` hoặc hội thoại đang mở; active khi path là `/` hoặc `/c/*`) · "Tra cứu văn bản" (`/documents*`) · khoảng trống · hộp "Dữ liệu gồm **{in_force_document_count} văn bản** còn hiệu lực, chốt ngày **{cutoff_date}**." (từ `/meta`) · hàng người dùng: avatar chữ cái đầu username (nền `--fg`, chữ `--bg`), username, "Người dùng", `ThemeToggle`, nút đăng xuất (`aria-label="Đăng xuất"`).
+**`LeftNav`** (nền `--leather`, viền đôi phải `--leather-border`): logo 44 px + "LegalQA" + tagline nghiêng (bấm ⇒ `/`) · nhãn "LEGALQA" · "Trang chủ LegalQA" (`/`) · nhãn "TIỆN ÍCH" · "Hỏi đáp" (`/chat` hoặc hội thoại đang mở; active khi path là `/chat*`) · "Tra cứu văn bản" (`/documents*`) · kẻ ngang · hộp viền vàng chữ nghiêng "LegalQA trả lời dựa trên **{in_force_document_count} văn bản** còn hiệu lực đến ngày **{cutoff_date}**. Xem danh sách văn bản" (từ `/meta`; link → `/documents`) · khoảng trống · "Hướng dẫn sử dụng" (→ `/#cach-hoat-dong`) · "Thoát" (đăng xuất) · dòng chân nghiêng "Đồ án tốt nghiệp GraphRAG-PhoBERT-LegalQA". Mục đang chọn: nền `--leather-active-bg` + vòng `--leather-active-ring`, chữ đậm. Trên trang Tra cứu và khi mở panel kỹ thuật, ẩn hộp dữ liệu, "Hướng dẫn sử dụng" và dòng chân để nav gọn. Mockup có thêm mục "Cài đặt": **không làm** (không có trong contract).
 
-**`TopBar` của trang chat**: trái là tiêu đề hội thoại (16/600, cắt bằng `…`) và dòng phụ "Áp dụng pháp luật tại ngày {as_of} · Dữ liệu đến {cutoff_date}". `as_of` lấy từ câu trả lời mới nhất của hội thoại; chưa có thì lấy ngày hôm nay. Phải là `HealthPill`.
+**`TopBar` của trang chat** (nền `--bg`, viền dưới `--border`): trái là tiêu đề hội thoại (Cormorant 20/600, cắt bằng `…`) và dòng phụ nghiêng `--fg-muted` "Áp dụng pháp luật tại ngày {as_of} · Dữ liệu đến {cutoff_date}" (mockup chỉ vẽ ngày hôm nay — PRD thắng). `as_of` lấy từ câu trả lời mới nhất của hội thoại; chưa có thì lấy ngày hôm nay. Phải là `HealthPill` · `ThemeToggle` · avatar tròn 42 px (nền `--accent-solid`, vòng `--gold`, chữ cái đầu username; bấm mở menu: username, "Đăng xuất").
 
 **`HealthPill`** (`GET /health` mỗi 30 s, chỉ khi tab đang hiện):
 | Điều kiện | Nhãn | Màu |
@@ -365,22 +396,22 @@ Tên thương hiệu và tagline nằm trong `src/components/brand/brand.ts`: `B
 | `status = down` hoặc lỗi mạng | Hệ thống gián đoạn | danger |
 
 ### 9.3 Đăng nhập / Đăng ký
-Thẻ giữa trang rộng tối đa 440 px, header có logo (trái) và `ThemeToggle` (phải), footer "Đồ án tốt nghiệp · GraphRAG-PhoBERT-LegalQA · Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý."
+Nền `--bg-2`. Header: logo + "LegalQA" (trái), nút viền "‹ Quay về trang chủ" (→ `/`), `ThemeToggle` (phải); kẻ đôi `--gold` dưới header. Form giữa trang rộng tối đa 560 px: nền `--bg`, **khung viền kép trong** (8.2), bóng `--shadow`; đầu form là logo 48 px, tiêu đề Cormorant 38, `Ornament`. Ô nhập cao 48 px, viền `--input-border`, góc 2 px, chữ 18. Nút chính rộng hết form, nền `--accent-solid`, khung ngoài. Dòng chân nghiêng: "Đồ án tốt nghiệp GraphRAG-PhoBERT-LegalQA · Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý."
 
-**Đăng nhập**: tiêu đề "Đăng nhập"; mô tả "Hỏi đáp Luật Bảo vệ dữ liệu cá nhân và Luật An ninh mạng. Lịch sử trò chuyện được lưu theo tài khoản."; ô "Tên đăng nhập" (`autocomplete=username`); ô "Mật khẩu" có nút hiện/ẩn (`aria-label` đổi theo trạng thái); checkbox "Ghi nhớ đăng nhập trên thiết bị này" (mặc định bật); nút "Đăng nhập"; dòng "Chưa có tài khoản? **Đăng ký**".
-- Gọi `POST /auth/login` `{username, password, remember}` → lưu token theo FD5 → chuyển `next` hoặc `/`.
+**Đăng nhập**: tiêu đề "Đăng nhập để tiếp tục"; mô tả "Hỏi đáp Luật Bảo vệ dữ liệu cá nhân và Luật An ninh mạng. Lịch sử trò chuyện được lưu theo tài khoản."; ô "Tên đăng nhập" (`autocomplete=username`); ô "Mật khẩu" có nút hiện/ẩn (`aria-label` đổi theo trạng thái); checkbox "Ghi nhớ đăng nhập trên thiết bị này" (mặc định bật); nút "Đăng nhập"; dòng "Chưa có tài khoản? **Đăng ký**".
+- Gọi `POST /auth/login` `{username, password, remember}` → lưu token theo FD5 → chuyển `next` hoặc `/chat`.
 - `INVALID_CREDENTIALS` ⇒ báo lỗi chung dưới form: "Tên đăng nhập hoặc mật khẩu không đúng." (không nói rõ sai cái nào).
 - `RATE_LIMITED` ⇒ khoá nút, đếm ngược theo `Retry-After`.
 
-**Đăng ký**: tiêu đề "Tạo tài khoản"; mô tả "Không cần email. Chỉ cần tên đăng nhập và mật khẩu."; "Tên đăng nhập" (gợi ý: "3–32 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới."); "Mật khẩu" (gợi ý "Tối thiểu 8 ký tự."); "Nhập lại mật khẩu"; nút "Đăng ký"; "Đã có tài khoản? **Đăng nhập**".
+**Đăng ký**: tiêu đề "Tạo tài khoản LegalQA"; mô tả "Không cần email. Chỉ cần tên đăng nhập và mật khẩu."; "Tên đăng nhập" (gợi ý: "3–32 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới."); "Mật khẩu" (gợi ý "Tối thiểu 8 ký tự."); "Nhập lại mật khẩu"; nút "Đăng ký"; "Đã có tài khoản? **Đăng nhập**".
 - Kiểm phía client bằng zod, khớp ràng buộc contract (phụ lục A). Tên đăng nhập tự `trim().toLowerCase()` trước khi gửi.
 - `USERNAME_TAKEN` ⇒ lỗi dưới ô tên: "Tên đăng nhập đã được sử dụng." (viền `--danger`, `aria-invalid`, `aria-describedby`).
-- Thành công ⇒ coi như đăng nhập (`remember = true`), chuyển `/`.
+- Thành công ⇒ coi như đăng nhập (`remember = true`), chuyển `/chat`.
 
-### 9.4 Cuộc trò chuyện mới (`/`)
-- Logo 56 px; H1 "Hỏi về bảo vệ dữ liệu cá nhân và an ninh mạng"; mô tả "Mỗi câu trả lời đều dẫn tới điều, khoản cụ thể và được kiểm tra trích dẫn trước khi hiển thị."
-- 3 pill: "Luật BVDLCN 91/2025 · Luật ANM 116/2025", "{in_force_document_count − 2} nghị định, thông tư hướng dẫn", link "Xem danh sách văn bản" (→ `/documents`).
-- Lưới 2 cột (1 cột < 640 px) gồm 4 thẻ câu hỏi mẫu; bấm thẻ ⇒ **gửi ngay** câu đó:
+### 9.4 Cuộc trò chuyện mới (`/chat`)
+- Logo 60 px; H1 (Cormorant 44) "LegalQA sẵn sàng trợ giúp bạn!"; `Ornament`; mô tả "Mỗi câu trả lời đều dẫn tới điều, khoản cụ thể và được kiểm tra trích dẫn trước khi hiển thị."
+- 2 nút viền vàng nền `--surface` (góc vuông): "Hướng dẫn sử dụng LegalQA hiệu quả" (→ `/#cach-hoat-dong`), "{in_force_document_count} văn bản LegalQA hỗ trợ" (→ `/documents`).
+- Lưới 2 cột (1 cột < 640 px) gồm 4 thẻ câu hỏi mẫu (mockup chưa vẽ — dùng kiểu thẻ căn cứ 8.2: `--surface`, viền `--border`, viền trên 3 px `--gold`, nhãn chữ hoa `--gold-strong`, câu hỏi 18 px); bấm thẻ ⇒ **gửi ngay** câu đó:
 
 | Nhãn | Câu hỏi |
 |---|---|
@@ -391,12 +422,12 @@ Thẻ giữa trang rộng tối đa 440 px, header có logo (trái) và `ThemeTo
 
 - `Composer` ở đáy (9.6).
 
-### 9.5 Hội thoại (`/c/:conversationId`)
+### 9.5 Hội thoại (`/chat/:conversationId`)
 **Danh sách tin nhắn**: `useInfiniteQuery` trên `GET …/messages?limit=20`; trang đầu là tin mới nhất; cuộn tới đỉnh ⇒ tải `next_cursor` (giữ nguyên vị trí cuộn). Mở hội thoại ⇒ cuộn xuống cuối. Tin mới đến khi người dùng đang ở gần cuối (≤ 120 px) ⇒ tự cuộn; không thì hiện nút "Tin nhắn mới ↓".
 
-**`UserBubble`**: căn phải, rộng tối đa 560 px, nền `--accent-solid`, chữ `--accent-solid-fg`, giữ xuống dòng (`white-space: pre-wrap`).
+**`UserBubble`**: căn phải, rộng tối đa 600 px, nền `--surface-3`, viền 1 px `--border`, góc vuông, chữ `--fg` 19 px, giữ xuống dòng (`white-space: pre-wrap`).
 
-**`AssistantMessage`** — hàng đầu: logo 32 px, "LegalQA", `StatusBadge`, dòng phụ "{model} · {timings_ms.total/1000} giây" (vd "Qwen3.5-4B · 10,7 giây"; `cache_hit` ⇒ thêm icon ⚡ với tooltip "Trả lời từ bộ nhớ đệm").
+**`AssistantMessage`** — hàng đầu: logo 38 px, "LegalQA" (Cormorant 24/700), `StatusBadge` (nhãn góc vuông, viền + nền `--*-soft`), dòng phụ "{model} · {timings_ms.total/1000} giây" (vd "Qwen3.5-4B · 10,7 giây"; `cache_hit` ⇒ thêm icon ⚡ với tooltip "Trả lời từ bộ nhớ đệm").
 
 | `state` / `status` | Hiển thị |
 |---|---|
@@ -407,10 +438,10 @@ Thẻ giữa trang rộng tối đa 440 px, header có logo (trái) và `ThemeTo
 | `completed` / `refused` | badge trung tính "Không tìm thấy căn cứ"; không có khối căn cứ |
 | `partial_refusal = true` | thêm badge warn "Trả lời một phần" |
 
-Thứ tự trong một câu trả lời: banner `system_warnings` → khung `effective_note` (nếu khác rỗng, nền `--warn-soft`) → `AnswerContent` → khối "CĂN CỨ PHÁP LÝ ({n})" → `FeedbackBar`.
+Thứ tự trong một câu trả lời: banner `system_warnings` → khung `effective_note` (nếu khác rỗng, nền `--warn-soft`) → `AnswerContent` → khối "Căn cứ pháp lý ({n})" (Cormorant 24/600, kéo một đường kẻ `--gold` tới hết dòng) → `FeedbackBar`.
 
 #### 9.5.1 `StageProgress`
-Khung rộng tối đa 520 px: spinner + nhãn stage hiện tại (đậm) + đồng hồ "{n} giây" tính từ lúc gửi; danh sách 5 bước cố định "Phân tích câu hỏi", "Tìm điều luật liên quan", "Mở rộng theo đồ thị tri thức", "Soạn câu trả lời", "Kiểm tra trích dẫn" — bước xong có dấu ✓ (`--success`), bước hiện tại chấm đặc `--accent`, bước sau vòng tròn rỗng; chân khung "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây." Có `aria-live="polite"` và chỉ đọc thay đổi nhãn.
+Khung rộng tối đa 540 px, nền `--surface`, **khung viền kép trong** (offset −7 px): spinner (vòng `--accent-soft`, cung `--accent`) + nhãn stage hiện tại (Cormorant 24/600) + đồng hồ "{n} giây" tính từ lúc gửi; danh sách 5 bước cố định "Phân tích câu hỏi", "Tìm điều luật liên quan", "Mở rộng theo đồ thị tri thức", "Soạn câu trả lời", "Kiểm tra trích dẫn" — bước xong có dấu ✓ (`--success`), bước hiện tại **hình thoi** đặc `--accent`, bước sau hình thoi rỗng viền `--disabled-fg`; chân khung "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây." Có `aria-live="polite"` và chỉ đọc thay đổi nhãn.
 - `queued`: thay danh sách bằng "Đang xếp hàng — vị trí {queue_position}" + đếm ngược "còn khoảng {eta_seconds} giây" (về 0 thì hiện "sắp tới lượt…", **không** coi là lỗi).
 - `regenerating`: thêm dòng warn "Trích dẫn chưa đạt, đang soạn lại…", quay lại bước "Soạn câu trả lời".
 - `fallback`: dòng "Chuyển sang trích nguyên văn điều luật…".
@@ -418,9 +449,9 @@ Khung rộng tối đa 520 px: spinner + nhãn stage hiện tại (đậm) + đ�
 
 #### 9.5.2 `AnswerContent` và căn cứ
 - Nội dung chia đoạn theo `\n\n`; trong đoạn giữ `\n` thành xuống dòng.
-- Mã trích dẫn ⇒ `CitationChip` (thuật toán 10.5). Chip là `<button>` chữ mono 12,5 px: "{số thứ tự} · {nhãn ngắn}" — nhãn ngắn là `location` bỏ phần tên văn bản (vd "khoản 5 Điều 9"). Màu `--accent` / `--accent-soft`; nếu căn cứ có `source = graph` thì `--graph` / `--graph-soft`. Bấm ⇒ cuộn tới thẻ căn cứ và nháy viền 1 lần.
+- Mã trích dẫn ⇒ `CitationChip` (thuật toán 10.5). Chip là `<button>` chữ EB Garamond 15 px, viền 1 px cùng màu chữ, góc vuông, không xuống dòng: "**{số thứ tự}** · {nhãn ngắn}" — nhãn ngắn là `location` bỏ phần tên văn bản (vd "khoản 5 Điều 9"). Màu `--accent` / `--accent-soft`; nếu căn cứ có `source = graph` thì `--graph` / `--graph-soft`. Bấm ⇒ cuộn tới thẻ căn cứ và nháy viền 1 lần.
 - Câu miễn trừ cuối `content` (= `/meta.texts.disclaimer`) tách ra thành dòng riêng 13 px `--fg-muted`. **Không** thêm câu miễn trừ lần nữa.
-- **`CitationCard`** (thứ tự theo `citations[]`): ô số thứ tự · `location` (14/600) · nhãn nguồn ("Tìm trực tiếp" nền `--neutral-chip`, hoặc icon đồ thị + "Từ đồ thị tri thức" nền `--graph-soft`) · hiệu lực ("Còn hiệu lực · từ dd/MM/yyyy" màu success, hoặc "Hết hiệu lực" màu danger). Thẻ đồ thị: viền `--graph-border` và dòng lý do màu `--graph` (`lib/reason.ts`, contract 5.3; `{seed}` hiển thị bằng `location` lấy từ `GET /units/{seed}`, có cache; chưa tải xong thì hiện mã). Đoạn `text` cắt 3 dòng; nút "Xem thêm" mở rộng tại chỗ; link "Xem toàn văn {Điều n} →" tới `/documents/{document_id}/{articleId}?hl={citation.id}` (articleId: 10.7).
+- **`CitationCard`** (thứ tự theo `citations[]`; kiểu thẻ 8.2 — viền trên 3 px `--accent`, hoặc `--graph` + viền `--graph-border` với thẻ đồ thị): ô số thứ tự vuông · `location` (Cormorant 21/700) · nhãn nguồn ("Tìm trực tiếp" chữ nghiêng `--fg-muted`, viền `--border`, hoặc icon đồ thị + "Từ đồ thị tri thức" nền `--graph-soft`) · hiệu lực ("Còn hiệu lực · từ dd/MM/yyyy" màu success, hoặc "Hết hiệu lực" màu danger). Thẻ đồ thị: viền `--graph-border` và dòng lý do màu `--graph` (`lib/reason.ts`, contract 5.3; `{seed}` hiển thị bằng `location` lấy từ `GET /units/{seed}`, có cache; chưa tải xong thì hiện mã). Đoạn `text` in nghiêng 17 px `--fg-2`, cắt 3 dòng; nút "Xem thêm" mở rộng tại chỗ; link "Xem toàn văn {Điều n} →" tới `/documents/{document_id}/{articleId}?hl={citation.id}` (articleId: 10.7).
 
 #### 9.5.3 Banner và hộp phụ
 - `system_warnings` không rỗng ⇒ banner `--warn-soft` / `--warn-fg`, mỗi cảnh báo một dòng `message`.
@@ -433,7 +464,7 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
 - Chỉ hiện khi `state = completed` (contract trả 409 `INVALID_STATE` nếu chưa xong).
 
 ### 9.6 `Composer`
-- Khung bo 20 px, nền `--surface`, viền `--border-strong`, bóng `--shadow-composer`.
+- Khung góc vuông, nền `--surface`, **khung ngoài** viền `--gold` (8.2), bóng `--shadow`. Nút "Tuỳ chọn" và nút gửi vuông 44 px; nút gửi nền `--accent-solid` khi gửi được, `--disabled` khi khoá. Chữ nhập 19 px.
 - `textarea` tự cao 2–8 dòng, `aria-label="Câu hỏi"`; placeholder "Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…" (trang mới) / "Hỏi tiếp về Luật BVDLCN hoặc Luật An ninh mạng…" (đang trong hội thoại).
 - Enter = gửi; Shift+Enter = xuống dòng; không gửi khi đang gõ IME (`isComposing`).
 - Hàng công cụ: `GeneratorToggle` ("Mô hình ngôn ngữ" / "Trích nguyên văn", lưu `prefs.generator`) · checkbox "Chế độ kỹ thuật" (`prefs.debugMode`: gửi `debug: true` và tự mở panel cho câu trả lời mới) · bộ đếm "{n} / {max_question_chars} ký tự" (từ `/meta.limits`, đếm sau `trim()`, đổi màu danger khi vượt) · nút gửi (icon mũi tên, `aria-label="Gửi câu hỏi"`).
@@ -441,14 +472,15 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
 - Dòng dưới composer: `/meta.texts.disclaimer`.
 
 ### 9.7 Lịch sử hội thoại (`HistorySidebar`)
-- Nút "＋ Cuộc trò chuyện mới" (→ `/`).
+- Cột nền `--surface-2`, viền trái `--border`. Nút "＋ Cuộc trò chuyện mới" (→ `/chat`) rộng hết cột, nền `--accent-solid`, khung ngoài; tiêu đề "Gần đây" Cormorant 28.
 - `useInfiniteQuery` `GET /conversations?limit=20`; nút "Tải thêm" khi còn `next_cursor`.
-- Nhóm theo `updated_at` (giờ VN): "HÔM NAY", "HÔM QUA", "7 NGÀY TRƯỚC", "CŨ HƠN".
-- Mục: tiêu đề (cắt `…`; `null` ⇒ "Cuộc trò chuyện mới"); mục đang mở nền `--surface-2` + `aria-current="page"`, kèm 2 nút icon "Đổi tên" và "Xoá". Mục khác hiện 2 nút này khi hover/focus.
-- Đổi tên: `Dialog` ô nhập 1–120 ký tự ⇒ `PATCH`. Xoá: `Dialog` xác nhận "Xoá cuộc trò chuyện này? Không thể hoàn tác." ⇒ `DELETE`; nếu đang mở thì chuyển `/`.
+- Nhóm theo `updated_at` (giờ VN), nhãn nghiêng `--fg-muted`: "Hôm nay", "Hôm qua", "7 ngày trước", "Cũ hơn".
+- Mục: tiêu đề (cắt `…`; `null` ⇒ "Cuộc trò chuyện mới"); mục đang mở nền `--surface` + viền `--border` + `aria-current="page"`, kèm 2 nút icon "Đổi tên" và "Xoá". Mục khác hiện 2 nút này khi hover/focus.
+- Đổi tên: `Dialog` ô nhập 1–120 ký tự ⇒ `PATCH`. Xoá: `Dialog` xác nhận "Xoá cuộc trò chuyện này? Không thể hoàn tác." ⇒ `DELETE`; nếu đang mở thì chuyển `/chat`.
 - Trạng thái trống: "Chưa có cuộc trò chuyện nào."; đang tải: 5 dòng `Skeleton`.
 
 ### 9.8 Panel chi tiết kỹ thuật (`DebugPanel`)
+- Kiểu: nền `--surface-2`; tiêu đề "Chi tiết kỹ thuật" Cormorant 30 với kẻ đôi `--gold` bên dưới; ô thống kê nền `--surface` viền `--border` (nhãn nghiêng, số Cormorant 24/700); tiêu đề nhóm Cormorant 22/700; badge Đạt/Không đạt góc vuông.
 - Mở khi URL có `?debug={messageId}`; chiếm vị trí `RightPanel` (440 px) ở ≥ 1280 px, `Sheet` ở màn nhỏ hơn. Nút đóng (`aria-label="Đóng chi tiết kỹ thuật"`) xoá query param.
 - Dữ liệu: `GET /conversations/{id}/messages/{mid}?include_debug=true` (luôn gọi, kể cả khi câu hỏi được gửi không bật debug).
 - Nội dung theo thứ tự:
@@ -461,7 +493,8 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
 - Đang tải ⇒ skeleton; `debug = null` (câu `failed` hoặc `pending`) ⇒ "Chưa có dữ liệu kỹ thuật cho câu trả lời này."
 
 ### 9.9 Tra cứu văn bản
-- **Cột danh sách** (320 px; < 1024 px là màn riêng): H1 "Văn bản pháp luật"; ô tìm (lọc phía client theo `short_title`, `number`, `title`, không phân biệt dấu); 3 nhóm theo `layer`: "VĂN BẢN CHÍNH" (`core`), "VĂN BẢN HƯỚNG DẪN" (`supplementary`), "HẾT HIỆU LỰC · CHỈ THÔNG TIN" (`historical`). Mục: `short_title` (600) + dòng phụ (`number` · "hiệu lực dd/MM/yyyy"). Văn bản `has_full_text = false`: không phải link, nhãn "Hết hiệu lực" màu danger.
+- Kiểu: cột danh sách nền `--surface-2`; vùng đọc nền `--bg-2`; Điều luật đặt trên "trang giấy" `--surface` rộng 820 px, **khung viền kép trong** (offset −10 px), bóng `--shadow`, tiêu đề Điều căn giữa (Cormorant 34/700) + `Ornament`, nội dung 18/1,8 căn đều. Khoản được trích: khối nền `--accent-soft` viền `--accent-border` (trực tiếp) hoặc `--graph-soft` viền `--graph-border` (đồ thị), nhãn nhỏ đậm ở đầu khối. Nút "‹ Điều trước" / "Điều sau ›" viền `--fg`, "Quay lại câu trả lời" nền `--accent-solid`.
+- **Cột danh sách** (320 px; < 1024 px là màn riêng): H1 "Tra cứu văn bản" (Cormorant 32); nhãn nhóm chữ hoa `--gold-strong`; mục đang chọn nền `--surface` viền `--gold`; ô tìm (lọc phía client theo `short_title`, `number`, `title`, không phân biệt dấu); 3 nhóm theo `layer`: "VĂN BẢN CHÍNH" (`core`), "VĂN BẢN HƯỚNG DẪN" (`supplementary`), "HẾT HIỆU LỰC · CHỈ THÔNG TIN" (`historical`). Mục: `short_title` (600) + dòng phụ (`number` · "hiệu lực dd/MM/yyyy"). Văn bản `has_full_text = false`: không phải link, nhãn "Hết hiệu lực" màu danger.
 - **`/documents/:docId`**: thẻ thông tin (`title`, `number`, `issuer`, "Ban hành …", "Hiệu lực từ …", badge hiệu lực, link `source_url` nếu có, mở tab mới) + **mục lục** từ `GET /documents/{doc_id}/outline` (phụ lục A): cây Chương → Mục → Điều, mặc định mở hết, mỗi Điều là link.
 - **`/documents/:docId/:unitId`**: breadcrumb (`Unit.path` + số Điều) · thẻ thông tin văn bản rút gọn · H2 "Điều {number}. {heading}" · nội dung: mỗi Khoản một khối "**{n}.** {lead/text}", các Điểm thụt 24 px "{a})". Lấy Khoản/Điểm qua `children_ids` (gọi song song `GET /units/{id}`, cache vô hạn vì corpus cố định). Khoản có id trong `?hl=` được tô: nền `--accent-soft` + nhãn "Được trích dẫn · tìm trực tiếp", hoặc nền `--graph-soft` + viền `--graph-border` + nhãn "Được trích dẫn · từ đồ thị tri thức" (nguồn lấy từ state điều hướng; không có thì dùng màu accent). Tự cuộn tới khoản tô đầu tiên.
 - Chân trang: "← Điều trước" / "Điều sau →" (tính từ `children_ids` của cha trong mục lục) và nút chính "Quay lại câu trả lời" khi đến từ một câu trả lời (`location.state.from`).
@@ -471,9 +504,27 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
 |---|---|
 | Đang tải trang | Skeleton đúng hình bố cục, không spinner toàn trang |
 | Lỗi tải dữ liệu | Khối "Không tải được dữ liệu." + nút "Thử lại" (`refetch`) |
-| Hội thoại không tồn tại (`NOT_FOUND`) | toast "Cuộc trò chuyện không còn tồn tại." ⇒ chuyển `/` |
+| Hội thoại không tồn tại (`NOT_FOUND`) | toast "Cuộc trò chuyện không còn tồn tại." ⇒ chuyển `/chat` |
 | Mất mạng (`navigator.onLine = false`) | banner trên cùng "Mất kết nối mạng." |
 | 404 route | "Không tìm thấy trang." + link về `/` |
+
+### 9.11 Trang chủ (`/`, công khai)
+Một trang cuộn dọc, không dùng `AppShell`. Bản tham chiếu: `docs/design/LegalQA-ThuVienLuat/{sang,toi}/01-trang-chu.html` (sáng và tối).
+
+**Dữ liệu**: `GET /meta` (công khai theo phụ lục A.1) cho `in_force_document_count`, `cutoff_date`. Danh sách 12 văn bản lấy từ **hằng số** `src/features/home/content.ts` (vì `/documents` cần đăng nhập; corpus cố định). Dev mode: `console.warn` nếu số phần tử hằng số ≠ `in_force_document_count`.
+
+| Khối | Nội dung |
+|---|---|
+| Header (dính đầu trang, nền `--bg-2`, kẻ đôi `--gold` dưới) | Logo 44 + "LegalQA" + tagline nghiêng · nav: "Trang chủ", "Cách hoạt động" (`#cach-hoat-dong`), "Tra cứu văn bản" (`/documents`; chưa đăng nhập ⇒ `/login?next=/documents`), "Phạm vi" (`#pham-vi`) · `ThemeToggle` · "Đăng ký" (viền) · "Đăng nhập" (nền `--accent-solid`). Đã đăng nhập: thay 2 nút cuối bằng "Vào hỏi đáp" (→ `/chat`) + avatar |
+| Hero (nền `--leather`, khung viền kép `--leather-border` cách mép 28 px) | Trái: "LegalQA" nghiêng `--leather-gold`; H1 Cormorant 64/600 "Trợ lý pháp luật về dữ liệu cá nhân và an ninh mạng"; mô tả 21 px; ghi chú "(*) Phiên bản hiện tại hỗ trợ {n} văn bản còn hiệu lực đến ngày {cutoff_date}: {liệt kê}"; nút "Đăng ký sử dụng" (nền `--leather-gold`, chữ `--leather`) + "Đăng nhập" (viền `--leather-gold`). Phải: **`BookShelf`** — 12 gáy sách đứng trên một kệ: 2 gáy luật rộng 58 px cao ~340 px có băng vàng trên/dưới, 10 gáy văn bản hướng dẫn rộng 26–34 px cao 226–296 px, chữ dọc (`writing-mode: vertical-rl; transform: rotate(180deg)`), màu lấy lần lượt `--spine-1…6`; chú thích nghiêng "12 văn bản trên kệ, nối với nhau bằng đồ thị dẫn chiếu". Cả khối là `role="img"` với `aria-label` liệt kê văn bản |
+| "LegalQA có thể làm gì cho bạn?" | H2 Cormorant 50 căn giữa + `Ornament`; lưới 3 thẻ (`repeat(auto-fit, minmax(min(300px,100%),1fr))`), mỗi thẻ: khung viền kép trong, icon trong vòng tròn 78 px (`--accent-solid`; thẻ thứ 2 dùng `--graph`), H3 Cormorant 28, mô tả 18. Nội dung 3 thẻ: "Trả lời có căn cứ đến từng khoản", "Lần theo dẫn chiếu giữa các văn bản", "Kiểm tra trích dẫn trước khi trả lời" (chữ như mockup) |
+| `#cach-hoat-dong` "Mỗi câu trả lời đi qua 5 bước" | Nền `--surface-2`, kẻ trên/dưới `--border`; 5 cột "Chương I…V" (số La Mã Cormorant 52 `--accent`; Chương III màu `--graph`): Phân tích câu hỏi · Tìm điều luật · Mở rộng theo đồ thị · Soạn câu trả lời · Kiểm tra trích dẫn, mô tả như mockup |
+| `#pham-vi` "Văn bản LegalQA hỗ trợ" | 2 "phiếu thư viện" cho 2 luật (nền kẻ dòng, viền trên 4 px `--accent-solid`, lỗ đục tròn ở đáy, `aria-hidden` cho phần trang trí): số hiệu nghiêng, tên Cormorant 28, "Hiệu lực từ …"; lưới 10 phiếu nhỏ cho văn bản hướng dẫn (NĐ 330/2026 kèm "· xử phạt"); câu nghiêng "Câu hỏi ngoài phạm vi nhận câu trả lời “Không tìm thấy căn cứ” thay vì một câu trả lời phỏng đoán."; nút "Đăng ký sử dụng" |
+| Footer (nền `--leather`, kẻ đôi trên) | "LegalQA" + "Đồ án tốt nghiệp GraphRAG-PhoBERT-LegalQA. Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý." · link "Hỏi đáp", "Tra cứu văn bản", "Dữ liệu đến {cutoff_date}" |
+
+- Hero, header và footer giống nhau ở 2 theme (vùng da bọc sách); các khối còn lại đổi theo token.
+- < 768 px: hero xếp dọc (kệ sách thu nhỏ theo chiều rộng, giữ tỉ lệ); nav header vào menu ngăn kéo.
+- Không gọi API nào ngoài `/meta` và (nếu có token) `/auth/me`.
 
 ---
 
@@ -667,7 +718,8 @@ Một bộ spec chạy được cả hai đích. Helper `useScenario(page, name)
 | # | Kịch bản | Kiểm |
 |---|---|---|
 | E1 | Đăng ký → đăng xuất → đăng nhập (có/không Ghi nhớ) | token ở đúng storage; reload giữ/mất phiên đúng |
-| E2 | Truy cập `/` khi chưa đăng nhập | về `/login?next=/`; đăng nhập xong quay lại `/` |
+| E0 | Trang chủ `/` khi chưa đăng nhập | hiện đủ 5 khối 9.11; "Đăng ký sử dụng" → `/register`; "Tra cứu văn bản" → `/login?next=/documents`; không có request nào ngoài `/meta` |
+| E2 | Truy cập `/chat` khi chưa đăng nhập | về `/login?next=/chat`; đăng nhập xong quay lại `/chat` |
 | E3 | `answered` | thấy đủ stage; badge "Đã kiểm tra trích dẫn"; chip bấm được; thẻ đồ thị có lý do |
 | E4 | `fallback` | badge "Trích nguyên văn" + hộp giải thích |
 | E5 | `refused` | badge "Không tìm thấy căn cứ", không khối căn cứ |
@@ -719,7 +771,7 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | 1.3 | Tailwind + shadcn init; `tokens.css` (8.1) + `index.css` (`@custom-variant dark`, `@theme inline`); font `@fontsource` |
 | 1.4 | Script theme chặn trong `index.html`, store `theme`, `ThemeProvider`, `ThemeToggle` (8.3) |
 | 1.5 | `gen:api`, `src/api/schema.d.ts`, `types.ts` |
-| 1.6 | Trang `/_styleguide` (chỉ khi `import.meta.env.DEV`): mọi token, nút, chip, badge ở cả 2 theme |
+| 1.6 | Trang `/_styleguide` (chỉ khi `import.meta.env.DEV`): mọi token, nút, chip, badge, khung viền kép, `Ornament`, vùng da bọc sách ở cả 2 theme |
 | 1.7 | **MSW**: `npx msw init public/`, `.env.mock`, `dev:mock`, bật/tắt theo 10.9.1, `db.ts`, `scenarios.ts`, `sse.ts`, `fixtures.ts`, handler cho **đủ 22 endpoint** (10.9.2–10.9.4); `ScenarioPanel` |
 | 1.8 | `gen:mock-corpus` (10.9.5) |
 | 1.9 | Unit test cho mock: mọi handler trả object qua được type contract; `sse.ts` phát đúng thứ tự khung của `sse_answered.txt`, `sse_fallback.txt`, `sse_error.txt`; phân trang cursor |
@@ -745,9 +797,10 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | 3.2 | `HealthPill`, `useMeta` |
 | 3.3 | `HistorySidebar` đủ chức năng (9.7) |
 | 3.4 | `NewChatPage` (9.4) + `Composer` giao diện (9.6, chưa gửi thật) |
-| 3.5 | E2E E12 (phần không cần gửi câu hỏi), E17 |
+| 3.5 | Trang chủ công khai `HomePage` + `BookShelf` (9.11) |
+| 3.6 | E2E E0, E12 (phần không cần gửi câu hỏi), E17 |
 
-**DoD**: bố cục đúng ở 3 viewport cả 2 theme; CRUD hội thoại chạy với MSW, reload vẫn giữ; axe 0 lỗi serious.
+**DoD**: bố cục đúng ở 3 viewport cả 2 theme, khớp ảnh trong `docs/design/LegalQA-ThuVienLuat/*/anh-chup/`; CRUD hội thoại chạy với MSW, reload vẫn giữ; trang chủ mở được khi chưa đăng nhập; axe 0 lỗi serious.
 
 ### FS4 — Luồng hỏi đáp SSE
 | # | Việc |
@@ -770,7 +823,7 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | 5.4 | `FeedbackBar` + popover ghi chú + sao chép (9.5.4) |
 | 5.5 | Component test với mọi `assistant_message_*.json`; E2E E3–E7, E13 |
 
-**DoD**: mọi file ví dụ render không lỗi ở cả 2 theme; thẻ đồ thị có màu cam + nhãn chữ + lý do.
+**DoD**: mọi file ví dụ render không lỗi ở cả 2 theme; thẻ đồ thị có màu teal + nhãn chữ + lý do.
 
 ### FS6 — Panel kỹ thuật + Tra cứu văn bản
 | # | Việc |
@@ -816,7 +869,8 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | Rớt mạng làm thư viện gửi lại POST | Hỏi trùng, tốn GPU | `onerror` luôn `throw`; E11 |
 | Token trong storage bị XSS đọc | Lộ tài khoản | FD6, CSP, rule ESLint |
 | Mã trích dẫn LLM viết sai định dạng | Chip không hiện | Token không khớp giữ nguyên chữ; test với dữ liệu thật |
-| Màu tối không đạt tương phản | Fail a11y | Token đã kiểm; axe ở cả 2 theme |
+| Màu tối không đạt tương phản | Fail a11y | Token đã tính tỉ lệ (8.1); axe ở cả 2 theme |
+| Font serif tiếng Việt hiển thị dấu xấu ở cỡ nhỏ | Khó đọc | Không dùng chữ nội dung < 14 px (8.2); kiểm trên Windows + Chrome ở FS1 |
 | Thời gian ít (backend + frontend + báo cáo) | Trễ | Thứ tự cắt mục 13 |
 
 ---
@@ -978,5 +1032,6 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.2 | 2026-11-07 | **Chốt giao diện "Thư viện luật" tông đỏ đô** (FD19): thay toàn bộ token 8.1 (thêm nhóm "da bọc sách", teal cho GraphRAG thay cam), kiểu chữ 8.2 (Cormorant Garamond + EB Garamond + IBM Plex Mono, khung viền kép, `Ornament`, góc vuông), logo 8.5; **trang chủ công khai `/`** (FD20, 9.11, E0, FS 3.5) và chuyển chat sang `/chat`, `/chat/:id`; `LeftNav` nền da, `ThemeToggle` lên `TopBar`; bỏ mục "Cài đặt" của mockup; nguồn thiết kế = trang canvas "Thư viện luật" + `LegalQA-ThuVienLuat.zip` |
 | 1.1 | 2026-11-06 | **Làm giao diện trước**: FS1–FS6 không cần backend, mock bằng MSW (FD17, FD18, mục 10.9); bỏ Prism; thêm scripts `dev:mock`, `gen:mock-corpus`, `test:e2e:backend`, `check:no-msw`; kịch bản mock `drop`, `rate_limited`, `not_ready`; một bộ E2E chạy 2 đích (MSW / backend); FS7 thành phiên ghép nối; mốc cứng sau FS6; PRD backend v2.1 (phụ lục C) hoãn tới sau FS6. Contract v2.0.0 (FS0) vẫn làm đầu tiên |
 | 1.0 | 2026-11-06 | Bản đầu |

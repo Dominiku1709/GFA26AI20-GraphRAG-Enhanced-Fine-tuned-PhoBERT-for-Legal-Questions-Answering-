@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LegalQA — Đăng nhập (tối)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#E8A6AE}a:hover{color:#F4C3C9}
+button,input,textarea{font-family:inherit}
+textarea::placeholder,input::placeholder{color:#9C887A}
+</style>
+</head>
+<body>
+<div style="min-height: 900px; background: #140A0C; font-family: 'EB Garamond', Georgia, serif; color: #EFE4D3; display: flex; flex-direction: column">
+  <header style="padding: 18px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; border-bottom: 4px double #7D6332">
+    <a href="01-trang-chu.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #EFE4D3">
+      <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0"><rect width="32" height="32" rx="3" fill="#7A1F2B"></rect><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="#D9B86A" stroke-width="0.8"></rect><path d="M10 21 L16 10 L22 21 Z" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linejoin="round"></path><circle cx="16" cy="10" r="3" fill="#FFFFFF"></circle><circle cx="10" cy="21" r="3" fill="#FFFFFF"></circle><circle cx="22" cy="21" r="3" fill="#D9B86A"></circle></svg>
+      <span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700">LegalQA</span>
+    </a>
+    <a href="01-trang-chu.html" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid #EFE4D3; font-size: 17px; text-decoration: none; color: #EFE4D3">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+      Quay về trang chủ
+    </a>
+    <span style="flex-grow: 1"></span>
+    <button type="button" aria-label="Chế độ hiển thị: Tối" style="width: 44px; height: 44px; border: 1px solid #C2A15A; border-radius: 50%; background: transparent; color: #EFE4D3; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg></button>
+  </header>
+  <main style="flex-grow: 1; display: flex; justify-content: center; padding: 48px 16px 72px">
+    <form style="width: 100%; max-width: 560px; box-sizing: border-box; align-self: flex-start; background: #1C1114; border: 1px solid #7D6332; outline: 1px solid #7D6332; outline-offset: -10px; padding: 44px 48px 44px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35)">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <svg width="48" height="48" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0"><rect width="32" height="32" rx="3" fill="#7A1F2B"></rect><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="#D9B86A" stroke-width="0.8"></rect><path d="M10 21 L16 10 L22 21 Z" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linejoin="round"></path><circle cx="16" cy="10" r="3" fill="#FFFFFF"></circle><circle cx="10" cy="21" r="3" fill="#FFFFFF"></circle><circle cx="22" cy="21" r="3" fill="#D9B86A"></circle></svg>
+        <h1 style="margin: 0; text-align: center; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 38px; line-height: 1.1; font-weight: 600">Đăng nhập để tiếp tục</h1>
+        <svg width="200" height="16" viewBox="0 0 200 16" aria-hidden="true"><path d="M0 8h84M116 8h84" stroke="#7D6332" stroke-width="1"></path><path d="M100 1l7 7-7 7-7-7z" fill="none" stroke="#7D6332" stroke-width="1.2"></path><circle cx="100" cy="8" r="2" fill="#7A1F2B"></circle></svg>
+      </div>
+      <p style="margin: 0; text-align: center; font-size: 18px">Bạn chưa có tài khoản LegalQA? <a href="03-dang-ky.html">Đăng ký tại đây</a></p>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="ll-user" style="font-size: 17px; font-weight: 600"><span aria-hidden="true" style="color: #E8A6AE">* </span>Tên đăng nhập</label>
+        <input id="ll-user" type="text" required autocomplete="username" style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border: 1px solid #5C4838; border-radius: 2px; font-size: 18px; color: #EFE4D3; background: #251719">
+        
+      </div><div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="ll-pass" style="font-size: 17px; font-weight: 600"><span aria-hidden="true" style="color: #E8A6AE">* </span>Mật khẩu</label>
+        <div style="display: flex; align-items: center; border: 1px solid #5C4838; border-radius: 2px; background: #251719; padding-right: 2px"><input id="ll-pass" type="password" required autocomplete="current-password" style="flex-grow: 1; min-width: 0; min-height: 46px; box-sizing: border-box; padding: 0 14px; border: 0; outline: none; font-size: 18px; color: #EFE4D3; background: transparent"><button type="button" aria-label="Hiện mật khẩu" style="width: 44px; height: 44px; border: 0; background: transparent; color: #BCA898; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+        
+      </div><label style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 17px; cursor: pointer"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #7A1F2B">Ghi nhớ</label>
+      <a href="04-chat-moi.html" style="min-height: 52px; display: flex; align-items: center; justify-content: center; background: #7A1F2B; outline: 1px solid #7A1F2B; outline-offset: 3px; color: #FBF7EE; font-size: 19px; font-weight: 600; text-decoration: none; margin-top: 6px">Đăng nhập</a>
+      <p style="margin: 6px 0 0; text-align: center; font-size: 15px; font-style: italic; color: #BCA898">Đồ án tốt nghiệp GraphRAG-PhoBERT-LegalQA</p>
+    </form>
+  </main>
+</div>
+</body>
+</html>

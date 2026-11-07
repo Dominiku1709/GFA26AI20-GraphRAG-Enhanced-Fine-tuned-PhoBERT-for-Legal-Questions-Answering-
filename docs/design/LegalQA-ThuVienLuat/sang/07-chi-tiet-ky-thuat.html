@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LegalQA — Chi tiết kỹ thuật</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7A1F2B}a:hover{color:#5C1520}
+button,input,textarea{font-family:inherit}
+textarea::placeholder,input::placeholder{color:#7A665A}
+</style>
+</head>
+<body>
+<div style="min-height: 1700px; background: #FBF7EE; font-family: 'EB Garamond', Georgia, serif; color: #2A1A14; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="Điều hướng chính" style="flex: 1 1 270px; max-width: 100%; box-sizing: border-box; background: #2B1216; color: #E6D5C3; padding: 24px 14px 22px; display: flex; flex-direction: column; gap: 6px; border-right: 4px double #8C6B2E">
+  <a href="01-trang-chu.html" style="display: flex; align-items: center; gap: 12px; padding: 0 8px 18px; text-decoration: none; color: #F6EBD9">
+    <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0"><rect width="32" height="32" rx="3" fill="#7A1F2B"></rect><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="#D9B86A" stroke-width="0.8"></rect><path d="M10 21 L16 10 L22 21 Z" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linejoin="round"></path><circle cx="16" cy="10" r="3" fill="#FFFFFF"></circle><circle cx="10" cy="21" r="3" fill="#FFFFFF"></circle><circle cx="22" cy="21" r="3" fill="#D9B86A"></circle></svg>
+    <span style="display: flex; flex-direction: column; line-height: 1.05">
+      <span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; font-weight: 700">LegalQA</span>
+      <span style="font-size: 13px; font-style: italic; color: #D2BFAE">Trợ lý pháp luật dữ liệu &amp; an ninh mạng</span>
+    </span>
+  </a>
+  <span style="padding: 4px 12px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #D9B86A">LegalQA</span>
+  <a href="01-trang-chu.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Trang chủ LegalQA</a>
+  <span style="padding: 18px 12px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #D9B86A">Tiện ích</span>
+  <a href="04-chat-moi.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; background: rgba(217, 184, 106, 0.16); color: #FFF6E6; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(217, 184, 106, 0.55);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>Hỏi đáp</a>
+  <a href="08-tra-cuu-van-ban.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"></path><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"></path></svg>Tra cứu văn bản</a>
+  
+  <div style="flex-grow: 1; min-height: 40px"></div>
+  
+  <a href="02-dang-nhap.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 17l-5-5 5-5"></path><path d="M5 12h11"></path></svg>Thoát</a>
+  
+</nav>
+<main style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 28px; background: #FBF7EE; border-bottom: 1px solid #D9C9A8">
+    <span style="font-size: 16px; font-style: italic; color: #5E4A3E; flex-grow: 1">Thứ Bảy, 07 tháng 11, 2026</span>
+    
+    <button type="button" aria-label="Chế độ hiển thị: Sáng" style="min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border: 1px solid #B08A3E; border-radius: 999px; background: transparent; color: #2A1A14; font-size: 15px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>Sáng</button>
+    <button type="button" aria-label="Tài khoản phuc" style="width: 42px; height: 42px; border: 0; border-radius: 50%; background: #7A1F2B; box-shadow: 0 0 0 2px #FBF7EE, 0 0 0 3px #B08A3E; color: #FBF7EE; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700; cursor: pointer">P</button>
+  </header>
+  <div style="flex-grow: 1; padding: 36px 32px; display: flex; justify-content: center">
+    <div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 26px">
+      <div style="display: flex; justify-content: flex-end">
+        <p style="margin: 0; max-width: 520px; padding: 14px 20px; background: #EFE5D3; border: 1px solid #D9C9A8; font-size: 19px; line-height: 1.55">Dùng trí tuệ nhân tạo để giả mạo, xuyên tạc hay lừa đảo người khác trên mạng có được không?</p>
+      </div>
+      <article style="display: flex; gap: 14px; align-items: flex-start">
+        <svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0"><rect width="32" height="32" rx="3" fill="#7A1F2B"></rect><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="#D9B86A" stroke-width="0.8"></rect><path d="M10 21 L16 10 L22 21 Z" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linejoin="round"></path><circle cx="16" cy="10" r="3" fill="#FFFFFF"></circle><circle cx="10" cy="21" r="3" fill="#FFFFFF"></circle><circle cx="22" cy="21" r="3" fill="#D9B86A"></circle></svg>
+        <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 4px">
+            <span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">LegalQA</span>
+            <span style="font-size: 14px; font-weight: 600; color: #3E2C24; border: 1px solid #D9C9A8; background: #EFE5D3; padding: 2px 10px">Trích nguyên văn</span>
+            <span style="font-size: 15px; font-style: italic; color: #5E4A3E">31,1 giây</span>
+          </div>
+          <p style="margin: 0; font-size: 16px; font-style: italic; line-height: 1.55; color: #3E2C24; background: #EFE5D3; border: 1px dashed #B08A3E; padding: 12px 16px">Bản soạn bằng mô hình chưa vượt qua kiểm tra trích dẫn sau 2 lần, nên hệ thống trả về nguyên văn các điều khoản liên quan.</p>
+          <p style="margin: 0; font-size: 20px; line-height: 1.75">Theo các quy định liên quan: Sử dụng trí tuệ nhân tạo hoặc công nghệ mới để giả mạo video, hình ảnh, giọng nói của người khác trái quy định của pháp luật; tạo lập, đăng tải, phát tán thông tin quy định tại khoản 1 Điều này <a href="#" style="display: inline-block; font-size: 15px; line-height: 1.35; padding: 1px 8px; border: 1px solid #7A1F2B; background: #F3E4E2; color: #7A1F2B; text-decoration: none; white-space: nowrap"><span style="font-weight: 600">1</span> · điểm g khoản 2 Điều 7</a>. Không được sử dụng công nghệ thông tin, phương tiện điện tử, trí tuệ nhân tạo, phần mềm, công cụ kỹ thuật để giả mạo, xuyên tạc, lừa đảo, kích động, dụ dỗ, xúi giục, hướng dẫn hoặc tiếp tay cho hành vi vi phạm pháp luật <a href="#" style="display: inline-block; font-size: 15px; line-height: 1.35; padding: 1px 8px; border: 1px solid #7A1F2B; background: #F3E4E2; color: #7A1F2B; text-decoration: none; white-space: nowrap"><span style="font-weight: 600">2</span> · khoản 3 Điều 10</a>.</p>
+          <p style="margin: 0; font-size: 15px; font-style: italic; color: #5E4A3E">Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <span style="background: #FFFDF8; border: 1px solid #D9C9A8; border-top: 3px solid #7A1F2B; padding: 10px 14px; font-size: 16px"><strong>1</strong> điểm g khoản 2 Điều 7 Luật ANM 2025</span>
+            <span style="background: #FFFDF8; border: 1px solid #D9C9A8; border-top: 3px solid #7A1F2B; padding: 10px 14px; font-size: 16px"><strong>2</strong> khoản 3 Điều 10 NĐ 327/2026</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</main>
+<aside aria-label="Chi tiết kỹ thuật" style="flex: 1 1 440px; max-width: 100%; box-sizing: border-box; background: #F1E8D8; border-left: 1px solid #D9C9A8; padding: 22px 22px 30px; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 4px double #B08A3E">
+    <h2 style="margin: 0; flex-grow: 1; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; font-weight: 600">Chi tiết kỹ thuật</h2>
+    <a href="06-chat-cau-tra-loi.html" aria-label="Đóng chi tiết kỹ thuật" style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D9C9A8; color: #2A1A14"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Số lần sinh</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">2</span></div><div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Tổng thời gian</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">31,1 s</span></div><div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Truy hồi</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">20,8 ms</span></div><div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Token vào</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">2.459</span></div><div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Token ra</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">558</span></div><div style="background: #FFFDF8; border: 1px solid #D9C9A8; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Dự phòng</span><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">Có</span></div>
+  </div>
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px"><h3 style="margin: 0; flex-grow: 1; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700">Phân tích câu hỏi</h3></div>
+    <dl style="margin: 0; display: grid; grid-template-columns: 140px minmax(0, 1fr); row-gap: 8px; column-gap: 12px; font-size: 16px"><dt style="font-style: italic; color: #5E4A3E">Loại câu hỏi</dt><dd style="margin: 0; font-weight: 600">Hành vi bị cấm</dd><dt style="font-style: italic; color: #5E4A3E">Ngày áp dụng</dt><dd style="margin: 0;">01/10/2026</dd><dt style="font-style: italic; color: #5E4A3E">Gõ không dấu</dt><dd style="margin: 0;">Không</dd></dl>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px"><h3 style="margin: 0; flex-grow: 1; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700">Ngữ cảnh đưa vào mô hình (6)</h3></div>
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #FFFDF8; border: 1px solid #D9C9A8"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5E4A3E">1</span><span style="flex-grow: 1">điểm g khoản 2 Điều 7 Luật ANM 2025</span><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Trực tiếp</span></li>
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #FFFDF8; border: 1px solid #D9C9A8"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5E4A3E">2</span><span style="flex-grow: 1">khoản 3 Điều 10 NĐ 327/2026</span><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Trực tiếp</span></li>
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #FFFDF8; border: 1px solid #D9C9A8"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5E4A3E">3</span><span style="flex-grow: 1">điểm h khoản 3 Điều 13 Luật ANM 2025</span><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Trực tiếp</span></li>
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #FFFDF8; border: 1px solid #D9C9A8"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5E4A3E">4</span><span style="flex-grow: 1">điểm c khoản 3 Điều 67 NĐ 330/2026</span><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Trực tiếp</span></li>
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #FFFDF8; border: 1px solid #D9C9A8"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5E4A3E">5</span><span style="flex-grow: 1">điểm d khoản 2 Điều 9 NĐ 330/2026</span><span style="font-size: 14px; font-style: italic; color: #5E4A3E">Trực tiếp</span></li>
+      <li style="display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 8px 12px; background: #E3F1EC; border: 1px solid #9CCFC4"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #0F766E">6</span><span style="flex-grow: 1">khoản 1 Điều 7 Luật ANM 2025</span><span style="font-size: 14px; font-weight: 600; color: #0F766E">Đồ thị</span></li>
+    </ol>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px"><h3 style="margin: 0; flex-grow: 1; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700">Bản nháp đầu</h3><span style="font-size: 14px; font-weight: 600; color: #9B2C1F; background: #F8E3DE; border: 1px solid #E0B0A6; padding: 1px 10px">Không đạt</span></div>
+    <p style="margin: 0; font-size: 16px; font-style: italic; line-height: 1.6; color: #3E2C24; background: #FFFDF8; border: 1px solid #D9C9A8; padding: 12px 14px">Không được thực hiện hành vi sử dụng trí tuệ nhân tạo để giả mạo, xuyên tạc hay lừa đảo người khác trên không gian mạng. Hành vi này bị nghiêm cấm theo Khoản 2 Điều 7 Luật ANM 2025 tại Điểm g [L116_2025.D7.K2.Pg]. Hành vi này cũng bị cấm theo Khoản 3 Điều 10 Nghị định 327/2026 [ND327_2026.D10.K3]…</p>
+    <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+      <li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5; padding: 10px 12px; background: #F8E3DE; border: 1px solid #E0B0A6; color: #6E1E14"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; padding-top: 3px; flex-shrink: 0">E6</span><span>Câu 3: nội dung gần như không có trong đoạn được trích (độ hỗ trợ 0,18 &lt; 0,35)</span></li>
+      <li style="display: flex; gap: 10px; font-size: 16px; line-height: 1.5; padding: 10px 12px; background: #F6EACB; border: 1px solid #DEC88A; color: #5C3F00"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; padding-top: 3px; flex-shrink: 0">W1</span><span>Câu 1: câu khẳng định không có trích dẫn</span></li>
+    </ul>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px"><h3 style="margin: 0; flex-grow: 1; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700">Kiểm tra câu trả lời cuối</h3><span style="font-size: 14px; font-weight: 600; color: #2E6B3F; background: #E6F0E1; border: 1px solid #A9C7A3; padding: 1px 10px">Đạt</span></div>
+    <dl style="margin: 0; display: grid; grid-template-columns: 140px minmax(0, 1fr); row-gap: 8px; column-gap: 12px; font-size: 16px"><dt style="font-style: italic; color: #5E4A3E">Lỗi (E)</dt><dd style="margin: 0;">0</dd><dt style="font-style: italic; color: #5E4A3E">Cảnh báo (W)</dt><dd style="margin: 0;">0</dd><dt style="font-style: italic; color: #5E4A3E">Mã được trích</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.8">L116_2025.D7.K2.Pg<br>ND327_2026.D10.K3</dd></dl>
+  </section>
+  <p style="margin: 0; border-top: 1px solid #D9C9A8; padding-top: 14px; font-size: 14px; font-style: italic; color: #5E4A3E">Mô hình qwen3.5:4b, cấu hình <span style="font-family: 'IBM Plex Mono', monospace; font-style: normal; font-size: 13px">b4c24a0975c8</span></p>
+</aside>
+</div>
+</body>
+</html>

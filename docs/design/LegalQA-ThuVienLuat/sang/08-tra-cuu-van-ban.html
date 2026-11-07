@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LegalQA — Tra cứu văn bản</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7A1F2B}a:hover{color:#5C1520}
+button,input,textarea{font-family:inherit}
+textarea::placeholder,input::placeholder{color:#7A665A}
+</style>
+</head>
+<body>
+<div style="min-height: 2200px; background: #FBF7EE; font-family: 'EB Garamond', Georgia, serif; color: #2A1A14; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="Điều hướng chính" style="flex: 1 1 270px; max-width: 100%; box-sizing: border-box; background: #2B1216; color: #E6D5C3; padding: 24px 14px 22px; display: flex; flex-direction: column; gap: 6px; border-right: 4px double #8C6B2E">
+  <a href="01-trang-chu.html" style="display: flex; align-items: center; gap: 12px; padding: 0 8px 18px; text-decoration: none; color: #F6EBD9">
+    <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0"><rect width="32" height="32" rx="3" fill="#7A1F2B"></rect><rect x="1.5" y="1.5" width="29" height="29" rx="2" fill="none" stroke="#D9B86A" stroke-width="0.8"></rect><path d="M10 21 L16 10 L22 21 Z" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linejoin="round"></path><circle cx="16" cy="10" r="3" fill="#FFFFFF"></circle><circle cx="10" cy="21" r="3" fill="#FFFFFF"></circle><circle cx="22" cy="21" r="3" fill="#D9B86A"></circle></svg>
+    <span style="display: flex; flex-direction: column; line-height: 1.05">
+      <span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; font-weight: 700">LegalQA</span>
+      <span style="font-size: 13px; font-style: italic; color: #D2BFAE">Trợ lý pháp luật dữ liệu &amp; an ninh mạng</span>
+    </span>
+  </a>
+  <span style="padding: 4px 12px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #D9B86A">LegalQA</span>
+  <a href="01-trang-chu.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Trang chủ LegalQA</a>
+  <span style="padding: 18px 12px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #D9B86A">Tiện ích</span>
+  <a href="04-chat-moi.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>Hỏi đáp</a>
+  <a href="08-tra-cuu-van-ban.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; background: rgba(217, 184, 106, 0.16); color: #FFF6E6; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(217, 184, 106, 0.55);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"></path><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"></path></svg>Tra cứu văn bản</a>
+  
+  <div style="flex-grow: 1; min-height: 40px"></div>
+  
+  <a href="02-dang-nhap.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 3px; font-size: 17px; text-decoration: none; color: #E6D5C3;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 17l-5-5 5-5"></path><path d="M5 12h11"></path></svg>Thoát</a>
+  
+</nav>
+<div style="flex: 999 1 760px; min-width: 0; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 28px; background: #FBF7EE; border-bottom: 1px solid #D9C9A8">
+    <span style="font-size: 16px; font-style: italic; color: #5E4A3E; flex-grow: 1">Thứ Bảy, 07 tháng 11, 2026</span>
+    
+    <button type="button" aria-label="Chế độ hiển thị: Sáng" style="min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border: 1px solid #B08A3E; border-radius: 999px; background: transparent; color: #2A1A14; font-size: 15px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>Sáng</button>
+    <button type="button" aria-label="Tài khoản phuc" style="width: 42px; height: 42px; border: 0; border-radius: 50%; background: #7A1F2B; box-shadow: 0 0 0 2px #FBF7EE, 0 0 0 3px #B08A3E; color: #FBF7EE; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700; cursor: pointer">P</button>
+  </header>
+  <div style="flex-grow: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+    <section aria-label="Danh sách văn bản" style="flex: 1 1 300px; max-width: 100%; box-sizing: border-box; background: #F1E8D8; border-right: 1px solid #D9C9A8; padding: 26px 16px; display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; padding: 0 8px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 32px; font-weight: 600">Tra cứu văn bản</h1>
+      <label style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; background: #FFFDF8; border: 1px solid #B9A684; color: #5E4A3E">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg>
+        <input type="search" aria-label="Tìm văn bản" placeholder="Tìm theo số hiệu hoặc tên" style="border: 0; outline: none; flex-grow: 1; min-width: 0; font-size: 17px; color: #2A1A14; background: transparent">
+      </label>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="padding: 4px 10px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #74561F">Luật</span>
+        <a href="08-tra-cuu-van-ban.html" style="padding: 10px 10px; text-decoration: none; color: #2A1A14; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700">Luật BVDLCN 2025</span><span style="font-size: 15px; font-style: italic; color: #5E4A3E">91/2025/QH15</span></a>
+        <a href="08-tra-cuu-van-ban.html" style="padding: 10px 10px; text-decoration: none; color: #2A1A14; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700">Luật ANM 2025</span><span style="font-size: 15px; font-style: italic; color: #5E4A3E">116/2025/QH15</span></a>
+        <span style="padding: 16px 10px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #74561F">Văn bản hướng dẫn</span>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 356/2025</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 330/2026<span style="margin-left: 6px; font-style: italic; color: #5E4A3E">xử phạt</span></a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 333/2026</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 331/2026</a>
+        <a href="08-tra-cuu-van-ban.html" aria-current="page" style="min-height: 40px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 8px 10px; background: #FFFDF8; border: 1px solid #B08A3E; color: #7A1F2B; text-decoration: none"><span style="font-size: 17px; font-weight: 700">NĐ 332/2026</span><span style="font-size: 15px; font-style: italic; color: #3E2C24">kinh doanh SP, DV an ninh mạng</span></a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 329/2026</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 341/2026</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 343/2026</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">NĐ 327/2026</a>
+        <a href="08-tra-cuu-van-ban.html" style="min-height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 6px 10px; font-size: 17px; color: #2A1A14; text-decoration: none">TT 47/2026/TT-BCA</a>
+        <span style="padding: 16px 10px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #74561F">Hết hiệu lực, chỉ thông tin</span>
+        <span style="padding: 7px 10px; font-size: 16px; font-style: italic; color: #5E4A3E">Luật ANM 2018</span>
+        <span style="padding: 7px 10px; font-size: 16px; font-style: italic; color: #5E4A3E">Luật ATTTM 2015</span>
+        <span style="padding: 7px 10px; font-size: 16px; font-style: italic; color: #5E4A3E">NĐ 13/2023</span>
+        <span style="padding: 7px 10px; font-size: 16px; font-style: italic; color: #5E4A3E">NĐ 142/2016</span>
+      </div>
+    </section>
+
+    <main style="flex: 999 1 460px; min-width: 0; padding: 32px 36px 44px; box-sizing: border-box; background: #F4EDE0">
+      <article style="max-width: 820px; margin: 0 auto; background: #FFFDF8; border: 1px solid #B08A3E; outline: 1px solid #B08A3E; outline-offset: -10px; padding: 40px 48px 36px; display: flex; flex-direction: column; gap: 22px; box-shadow: 0 14px 34px rgba(43, 18, 22, 0.10)">
+        <nav aria-label="Vị trí" style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 15px; font-style: italic; color: #5E4A3E">
+          <a href="08-tra-cuu-van-ban.html" style="text-decoration: none">NĐ 332/2026</a><span aria-hidden="true">›</span><span>Chương II. Điều kiện kinh doanh sản phẩm, dịch vụ an ninh mạng</span><span aria-hidden="true">›</span><span style="color: #2A1A14">Điều 9</span>
+        </nav>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 0; border-top: 1px solid #D9C9A8; border-bottom: 1px solid #D9C9A8; font-size: 16px; color: #3E2C24">
+          <strong style="color: #2A1A14">Nghị định số 332/2026/NĐ-CP</strong><span>Chính phủ</span><span>Ban hành 19/08/2026</span><span>Hiệu lực từ 19/08/2026</span>
+          <span style="font-weight: 600; color: #2E6B3F; background: #E6F0E1; border: 1px solid #A9C7A3; padding: 1px 10px">Còn hiệu lực</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+          <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 34px; line-height: 1.2; font-weight: 700">Điều 9. Cấp giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng</h2>
+          <svg width="200" height="16" viewBox="0 0 200 16" aria-hidden="true"><path d="M0 8h84M116 8h84" stroke="#B08A3E" stroke-width="1"></path><path d="M100 1l7 7-7 7-7-7z" fill="none" stroke="#B08A3E" stroke-width="1.2"></path><circle cx="100" cy="8" r="2" fill="#7A1F2B"></circle></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px; font-size: 18px; line-height: 1.8; text-align: justify; hyphens: auto">
+          <p style="margin: 0;"><strong>1.</strong> Tổ chức, doanh nghiệp được cấp giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng khi đáp ứng các điều kiện được quy định tại Điều 6, Điều 7, Điều 8 Nghị định này.</p>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <p style="margin: 0;"><strong>2.</strong> Hồ sơ đề nghị cấp giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng gồm:</p>
+            <p style="margin: 0; padding-left: 28px;">a) Văn bản đề nghị theo Mẫu số 03 tại Phụ lục I ban hành kèm theo Nghị định này;</p>
+            <p style="margin: 0; padding-left: 28px;">b) Bản khai lý lịch kèm theo các giấy tờ cá nhân của người đại diện theo pháp luật, người quản lý tổ chức, doanh nghiệp trong trường hợp không tra cứu được thông tin trong hệ thống thông tin gồm: Bản sao căn cước, căn cước công dân hoặc hộ chiếu, thẻ thường trú hoặc thẻ tạm trú hoặc thị thực còn thời hạn lưu trú tại Việt Nam; bản khai nhân sự của tổ chức, doanh nghiệp theo Mẫu số 05, Mẫu số 06 tại Phụ lục I ban hành kèm theo Nghị định này;</p>
+            <p style="margin: 0; padding-left: 28px;">c) Văn bằng, chứng chỉ hoặc tài liệu có giá trị tương đương theo quy định pháp luật về giáo dục, đào tạo chứng minh đáp ứng điều kiện về nhân sự;</p>
+            <p style="margin: 0; padding-left: 28px;">d) Tài liệu thuyết minh hệ thống trang thiết bị, cơ sở vật chất và công nghệ phù hợp với hoạt động và sản phẩm, dịch vụ đăng ký kinh doanh;</p>
+            <p style="margin: 0; padding-left: 28px;">đ) Phương án kỹ thuật, phương án kinh doanh theo Mẫu số 07, Mẫu số 08 tại Phụ lục I ban hành kèm theo Nghị định này;</p>
+            <p style="margin: 0; padding-left: 28px;">e) Đối với tổ chức, doanh nghiệp sản xuất sản phẩm an ninh mạng quy định tại điểm a, b, c và d khoản 4 Điều 3 Nghị định này để phục vụ nhiệm vụ bảo đảm an ninh quốc gia, phải có văn bản giao nhiệm vụ, đặt hàng hoặc tổ chức, doanh nghiệp có hợp đồng với cơ quan có thẩm quyền của Bộ Công an, Bộ Quốc phòng.</p>
+          </div>
+          <p style="margin: 0;"><strong>3.</strong> Hồ sơ đề nghị cấp giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng lập thành 01 bộ, nộp trực tiếp hoặc qua hệ thống bưu chính hoặc dịch vụ công trực tuyến đến Bộ Công an. Hồ sơ phải làm bằng tiếng Việt, gồm 01 bộ hồ sơ gốc. Trường hợp nộp trực tiếp hoặc qua dịch vụ bưu chính, bộ hồ sơ gốc phải có đủ chữ ký, dấu xác nhận của tổ chức, doanh nghiệp, các tài liệu do tổ chức, doanh nghiệp, cá nhân lập nếu có từ 02 tờ văn bản trở lên phải có dấu giáp lai. Đơn vị nộp hồ sơ và người nộp hồ sơ chịu trách nhiệm về tính hợp pháp của tài liệu hồ sơ. Trường hợp nộp qua dịch vụ công trực tuyến, tổ chức, doanh nghiệp phải ký số theo quy định của pháp luật về ký số.</p>
+          <div style="display: flex; flex-direction: column; gap: 6px; background: #E3F1EC; border: 1px solid #9CCFC4; padding: 16px 20px">
+            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: #0F766E; text-align: left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><circle cx="10" cy="18" r="2.5"></circle><path d="M8.3 7l7.4.6M7 8.3l2.2 7.4M16.4 10l-4.6 6"></path></svg>Được trích dẫn, từ đồ thị tri thức</span>
+            <p style="margin: 0;"><strong>4.</strong> Thời điểm nhận hồ sơ là thời điểm cán bộ tiếp nhận hồ sơ từ tổ chức, doanh nghiệp nộp hồ sơ (trường hợp nộp hồ sơ trực tiếp) hoặc nhận được hồ sơ từ nhân viên bưu chính chuyển đến (trường hợp nộp qua dịch vụ bưu chính) hoặc ngày cán bộ tiếp nhận hồ sơ ghi nhận hồ sơ trên hệ thống cổng dịch vụ công và xác nhận tiếp nhận hồ sơ với tổ chức, doanh nghiệp gửi hồ sơ (trường hợp nộp thông qua cổng dịch vụ công). Trong vòng 03 ngày làm việc kể từ thời điểm nhận được hồ sơ, cơ quan tiếp nhận hồ sơ kiểm tra, thông báo cho tổ chức, doanh nghiệp tính hợp lệ của hồ sơ:</p>
+            <p style="margin: 0; padding-left: 28px;">a) Trường hợp hồ sơ hợp lệ: Tiếp nhận, giải quyết hồ sơ và xác nhận bằng văn bản hoặc qua tài khoản của tổ chức, doanh nghiệp trên cổng dịch vụ công hoặc địa chỉ thư điện tử (nếu có) về việc tiếp nhận, giải quyết hồ sơ của tổ chức, doanh nghiệp theo Mẫu số 10 tại Phụ lục I ban hành kèm theo Nghị định này;</p>
+            <p style="margin: 0; padding-left: 28px;">b) Trường hợp hồ sơ cần bổ sung: Hướng dẫn tổ chức, doanh nghiệp bổ sung hồ sơ và thông báo bằng văn bản hoặc qua tài khoản của tổ chức, doanh nghiệp trên cổng dịch vụ công hoặc địa chỉ thư điện tử (nếu có) theo Mẫu số 11 tại Phụ lục I ban hành kèm theo Nghị định này; trong thời hạn 10 ngày làm việc kể từ ngày nhận được thông báo bổ sung hồ sơ, doanh nghiệp phải hoàn thiện và nộp đầy đủ hồ sơ cho cơ quan tiếp nhận hồ sơ theo thông báo. Quá thời hạn trên, doanh nghiệp không nộp đầy đủ hồ sơ thì được coi là hồ sơ không hợp lệ;</p>
+            <p style="margin: 0; padding-left: 28px;">c) Trường hợp hồ sơ không hợp lệ: Từ chối tiếp nhận, giải quyết hồ sơ và thông báo về việc từ chối tiếp nhận hồ sơ bằng văn bản hoặc qua tài khoản của tổ chức, doanh nghiệp trên cổng dịch vụ công hoặc địa chỉ thư điện tử (nếu có) theo Mẫu số 11 tại Phụ lục I ban hành kèm theo Nghị định này trong đó nêu rõ lý do từ chối tiếp nhận.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; background: #F3E4E2; border: 1px solid #D9B3B3; padding: 16px 20px">
+            <span style="font-size: 15px; font-weight: 600; color: #7A1F2B; text-align: left">Được trích dẫn, tìm trực tiếp</span>
+            <p style="margin: 0;"><strong>5.</strong> Trong thời hạn 28 ngày làm việc kể từ ngày nhận đủ hồ sơ hợp lệ, Bộ Công an thẩm định hồ sơ đề nghị cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng và xem xét cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng theo Mẫu số 01 tại Phụ lục I ban hành kèm theo Nghị định này nếu hồ sơ đề nghị cung cấp đầy đủ thông tin xác định đủ điều kiện theo quy định tại Nghị định. Trường hợp không đủ điều kiện thì Bộ Công an có văn bản từ chối cấp Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng cho tổ chức, doanh nghiệp theo Mẫu số 12 tại Phụ lục I ban hành kèm theo Nghị định này, trong đó nêu rõ lý do.</p>
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid #D9C9A8; padding-top: 20px">
+          <a href="08-tra-cuu-van-ban.html" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid #2A1A14; font-size: 17px; font-weight: 600; color: #2A1A14; text-decoration: none">‹ Điều 8</a>
+          <a href="06-chat-cau-tra-loi.html" style="min-height: 44px; display: inline-flex; align-items: center; padding: 0 20px; background: #7A1F2B; outline: 1px solid #7A1F2B; outline-offset: 3px; color: #FBF7EE; font-size: 17px; font-weight: 600; text-decoration: none">Quay lại câu trả lời</a>
+          <a href="08-tra-cuu-van-ban.html" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid #2A1A14; font-size: 17px; font-weight: 600; color: #2A1A14; text-decoration: none">Điều 10 ›</a>
+        </div>
+      </article>
+    </main>
+  </div>
+</div>
+</div>
+</body>
+</html>
