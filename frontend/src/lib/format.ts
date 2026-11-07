@@ -41,3 +41,17 @@ export function formatScore(n: number): string {
 export function vnDay(value: string | Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(typeof value === "string" ? new Date(value) : value);
 }
+
+const longDateFmt = new Intl.DateTimeFormat("vi-VN", {
+  weekday: "long",
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+  timeZone: TZ,
+});
+
+/** "Thứ Bảy, 07 tháng 11, 2026" (TopBar of pages without a conversation title). */
+export function formatLongDate(value: Date): string {
+  const s = longDateFmt.format(value);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

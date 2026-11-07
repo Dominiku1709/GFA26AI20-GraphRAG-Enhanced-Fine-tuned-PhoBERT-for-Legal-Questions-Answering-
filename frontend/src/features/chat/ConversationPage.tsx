@@ -6,7 +6,6 @@ import { TopBar } from "@/components/layout/TopBar";
 import { getConversation, getMessages, meta } from "@/dummy/data";
 import { useDummyStage } from "@/dummy/useDummyStage";
 import { formatDate, vnDay } from "@/lib/format";
-import { HealthPill } from "@/features/system/HealthPill";
 
 import { AssistantMessage, UserBubble } from "./AssistantMessage";
 import { Composer } from "./Composer";
@@ -25,7 +24,7 @@ export default function ConversationPage() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [conversationId]);
 
-  if (!conversation) return <Navigate to="/" replace />;
+  if (!conversation) return <Navigate to="/chat" replace />;
 
   const latest = [...messages]
     .reverse()
@@ -38,10 +37,9 @@ export default function ConversationPage() {
       <TopBar
         title={conversation.title ?? "Cuộc trò chuyện mới"}
         subtitle={`Áp dụng pháp luật tại ngày ${formatDate(asOf)} · Dữ liệu đến ${formatDate(meta.corpus.cutoff_date)}`}
-        right={<HealthPill />}
       />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
-        <ol className="mx-auto flex max-w-[820px] flex-col gap-6" aria-label="Tin nhắn">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pt-9 pb-7 lg:px-8">
+        <ol className="mx-auto flex max-w-[860px] flex-col gap-7" aria-label="Tin nhắn">
           {messages.map((m) => (
             <li key={m.id}>
               {m.role === "user" ? (

@@ -1,4 +1,4 @@
-import { ArrowRight, Waypoints } from "lucide-react";
+import { Waypoints } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 
@@ -11,7 +11,10 @@ import { cn } from "@/lib/utils";
 
 import { cardDomId } from "./citation-utils";
 
-/** PRD_FRONTEND 9.5.2. Graph cards: orange border + text label + icon + reason (colour is never the only cue). */
+/**
+ * PRD_FRONTEND 9.5.2 + 8.2 card style: 3 px top border (burgundy, or teal for graph cards).
+ * Graph cards: teal border + text label + icon + reason (colour is never the only cue).
+ */
 export function CitationCard({ messageId, citation, index }: { messageId: string; citation: Citation; index: number }) {
   const [expanded, setExpanded] = useState(false);
   const textId = useId();
@@ -23,57 +26,55 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
     <li
       id={cardDomId(messageId, index)}
       className={cn(
-        "rounded-card border bg-surface p-3.5 outline-2 outline-offset-2 outline-transparent",
-        graph ? "border-graph-border" : "border-border",
+        "flex flex-col gap-2 border border-t-[3px] bg-surface px-5 pt-4 pb-3.5 outline-2 outline-offset-2 outline-transparent",
+        graph ? "border-graph-border border-t-graph" : "border-border border-t-accent",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <span
           aria-hidden="true"
           className={cn(
-            "flex size-6 items-center justify-center rounded-[7px] font-mono text-xs font-medium",
-            graph ? "bg-graph-soft text-graph" : "bg-accent-soft text-accent",
+            "flex size-[26px] items-center justify-center border text-[15px] font-bold",
+            graph ? "border-graph bg-graph-soft text-graph" : "border-accent bg-accent-soft text-accent",
           )}
         >
           {index}
         </span>
-        <span className="text-sm font-semibold">{citation.location}</span>
+        <span className="font-display text-[21px] font-bold">{citation.location}</span>
         {graph ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-graph-soft px-2 py-0.5 text-xs font-semibold text-graph">
+          <span className="inline-flex items-center gap-1.5 border border-graph-border bg-graph-soft px-2.5 py-px text-sm font-semibold text-graph">
             <Waypoints aria-hidden="true" className="size-3.5" />
             {SOURCE_LABELS.card.graph}
           </span>
         ) : (
-          <span className="rounded-full bg-neutral-chip px-2 py-0.5 text-xs font-semibold text-fg-2">
-            {SOURCE_LABELS.card.first_stage}
-          </span>
+          <span className="border px-2.5 py-px text-sm text-fg-muted italic">{SOURCE_LABELS.card.first_stage}</span>
         )}
         {citation.status === "in_force" ? (
-          <span className="text-xs font-medium text-success">
+          <span className="text-sm text-success">
             Còn hiệu lực{citation.effective_from ? ` · từ ${formatDate(citation.effective_from)}` : ""}
           </span>
         ) : (
-          <span className="text-xs font-medium text-danger">Hết hiệu lực</span>
+          <span className="text-sm text-danger">Hết hiệu lực</span>
         )}
       </div>
 
       {graph && citation.reason && (
-        <p className="mt-2 text-[13px] font-medium text-graph">{reasonSentence(citation.reason, locate)}</p>
+        <p className="text-[15px] text-graph italic">{reasonSentence(citation.reason, locate)}</p>
       )}
 
       <p
         id={textId}
-        className={cn("mt-2 text-sm leading-relaxed whitespace-pre-line text-fg-2", !expanded && "line-clamp-3")}
+        className={cn("text-[17px] leading-[1.6] whitespace-pre-line text-fg-2 italic", !expanded && "line-clamp-3")}
       >
         {citation.text}
       </p>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-5">
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={textId}
           onClick={() => setExpanded((v) => !v)}
-          className="min-h-11 text-[13px] font-medium text-fg-muted hover:text-fg"
+          className="min-h-11 text-base text-fg-muted italic hover:text-fg"
         >
           {expanded ? "Thu gọn" : "Xem thêm"}
         </button>
@@ -81,10 +82,9 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
           <Link
             to={`/documents/${citation.document_id}/${article.id}?hl=${encodeURIComponent(citation.id)}`}
             state={{ from: `${location.pathname}${location.search}`, source: citation.source }}
-            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-accent hover:underline"
+            className="inline-flex min-h-11 items-center text-base font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
           >
-            Xem toàn văn Điều {article.number}
-            <ArrowRight aria-hidden="true" className="size-3.5" />
+            Xem toàn văn Điều {article.number} →
           </Link>
         )}
       </div>

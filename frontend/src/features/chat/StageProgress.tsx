@@ -1,4 +1,4 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { Stage } from "@/api/types";
@@ -31,6 +31,10 @@ function stepIndex(stage: Stage): number {
   return PROGRESS_STEPS.findIndex((s) => s.stage === stage);
 }
 
+function Diamond({ filled }: { filled: boolean }) {
+  return <span className={cn("size-[9px] rotate-45", filled ? "bg-accent" : "border-[1.5px] border-disabled-fg")} />;
+}
+
 /** PRD_FRONTEND 9.5.1. */
 export function StageProgress({ state }: { state: StageState }) {
   const elapsed = useSecondsSince(state.startedAt);
@@ -39,39 +43,41 @@ export function StageProgress({ state }: { state: StageState }) {
   const eta = queued && state.etaSeconds !== null ? Math.max(0, state.etaSeconds - elapsed) : null;
 
   return (
-    <div className="max-w-[520px] rounded-card border bg-surface p-4">
-      <div className="flex items-center gap-2">
-        <Loader2 aria-hidden="true" className="size-4 animate-spin text-accent" />
-        <span className="font-semibold" aria-live="polite">
+    <div className="flex max-w-[540px] flex-col gap-4 border border-gold bg-surface px-6 pt-[22px] pb-5 outline outline-1 -outline-offset-[7px] outline-gold">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="size-[18px] shrink-0 animate-spin rounded-full border-[2.5px] border-accent-soft border-t-accent"
+        />
+        <span className="font-display text-2xl font-semibold" aria-live="polite">
           {STAGE_LABELS[state.stage]}
         </span>
-        <span className="ml-auto text-xs text-fg-muted tabular-nums">{elapsed} giây</span>
+        <span className="ml-auto text-base text-fg-muted italic tabular-nums">{elapsed} giây</span>
       </div>
 
       {queued ? (
-        <p className="mt-3 text-sm text-fg-2">
+        <p className="text-[17px] text-fg-2">
           Đang xếp hàng — vị trí {state.queuePosition}
           <br />
-          <span className="text-fg-muted">{eta ? `còn khoảng ${eta} giây` : "sắp tới lượt…"}</span>
+          <span className="text-fg-muted italic">{eta ? `còn khoảng ${eta} giây` : "sắp tới lượt…"}</span>
         </p>
       ) : (
-        <ol className="mt-3 space-y-2 text-sm">
+        <ol className="flex flex-col gap-2.5 text-[17px]">
           {PROGRESS_STEPS.map((step, i) => {
             const done = i < current;
             const now = i === current;
             return (
               <li
                 key={step.stage}
-                className={cn("flex items-center gap-2.5", now ? "font-medium text-fg" : "text-fg-muted")}
+                className={cn(
+                  "flex items-center gap-3",
+                  done && "text-fg-2",
+                  now && "font-semibold text-accent",
+                  !done && !now && "text-fg-muted",
+                )}
               >
-                <span aria-hidden="true" className="flex size-4 items-center justify-center">
-                  {done ? (
-                    <Check className="size-4 text-success" />
-                  ) : now ? (
-                    <span className="size-2.5 rounded-full bg-accent" />
-                  ) : (
-                    <span className="size-2.5 rounded-full border border-fg-muted" />
-                  )}
+                <span aria-hidden="true" className="inline-flex w-[17px] justify-center">
+                  {done ? <Check className="size-[17px] text-success" /> : <Diamond filled={now} />}
                 </span>
                 {step.label}
                 <span className="sr-only">{done ? "(xong)" : now ? "(đang làm)" : ""}</span>
@@ -82,16 +88,14 @@ export function StageProgress({ state }: { state: StageState }) {
       )}
 
       {(state.stage === "regenerating" || state.regenerated) && (
-        <p className="mt-3 rounded-control bg-warn-soft px-3 py-2 text-[13px] text-warn-fg">
+        <p className="border border-warn-border bg-warn-soft px-3 py-2 text-[15px] text-warn-fg">
           Trích dẫn chưa đạt, đang soạn lại…
         </p>
       )}
       {state.stage === "fallback" && (
-        <p className="mt-3 rounded-control bg-surface-2 px-3 py-2 text-[13px] text-fg-2">
-          Chuyển sang trích nguyên văn điều luật…
-        </p>
+        <p className="border bg-surface-3 px-3 py-2 text-[15px] text-fg-2">Chuyển sang trích nguyên văn điều luật…</p>
       )}
-      <p className="mt-3 border-t pt-3 text-xs text-fg-muted">
+      <p className="border-t pt-3 text-base leading-normal text-fg-muted italic">
         Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây.
       </p>
     </div>

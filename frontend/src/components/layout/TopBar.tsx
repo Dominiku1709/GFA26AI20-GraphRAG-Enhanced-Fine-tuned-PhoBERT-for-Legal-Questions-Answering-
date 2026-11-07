@@ -1,39 +1,74 @@
-import { History, Menu } from "lucide-react";
+import { History, LogOut, Menu } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { currentUser } from "@/dummy/data";
+import { HealthPill } from "@/features/system/HealthPill";
 
 import { useShell } from "./shell-context";
 
-/**
- * Page header. Below 1024 px it also carries the logo and the menu button (MobileNav);
- * below 1280 px the history button (history is a Sheet there).
- */
-export function TopBar({ title, subtitle, right }: { title?: ReactNode; subtitle?: ReactNode; right?: ReactNode }) {
-  const { openNav, openHistory } = useShell();
+function AccountMenu() {
+  const navigate = useNavigate();
   return (
-    <header className="flex min-h-16 shrink-0 items-center gap-2 border-b bg-surface px-2 sm:px-4 lg:px-8">
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Tài khoản ${currentUser.username}`}
+        className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-accent-solid font-display text-xl font-bold text-accent-solid-fg uppercase shadow-[0_0_0_2px_var(--bg),0_0_0_3px_var(--gold)]"
+      >
+        {currentUser.username.charAt(0)}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuLabel className="text-base font-semibold">{currentUser.username}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate("/login")} className="min-h-10">
+          <LogOut aria-hidden="true" />
+          Đăng xuất
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * App header (PRD_FRONTEND 9.2): title + subtitle · HealthPill · ThemeToggle pill · avatar.
+ * Below 1024 px it also carries the menu button and logo; below 1280 px the history button.
+ */
+export function TopBar({ title, subtitle }: { title?: ReactNode; subtitle?: ReactNode }) {
+  const { openNav, openHistory, historyInline } = useShell();
+  return (
+    <header className="flex min-h-[67px] shrink-0 items-center gap-2 border-b bg-bg px-2 py-2 sm:gap-3.5 sm:px-4 lg:px-7">
       <Button variant="icon" className="lg:hidden" aria-label="Mở menu" onClick={openNav}>
         <Menu aria-hidden="true" className="size-5" />
       </Button>
-      <Link
-        to="/"
-        className="flex items-center gap-2 rounded-control lg:hidden"
-        aria-label={`${BRAND_NAME} — trang chủ`}
-      >
-        <Logo size={28} />
+      <Link to="/" className="lg:hidden" aria-label={`${BRAND_NAME} — trang chủ`}>
+        <Logo size={30} />
       </Link>
-      <div className="min-w-0 flex-1 py-2 pl-1 lg:pl-0">
-        {title && <h1 className="truncate text-base font-semibold">{title}</h1>}
-        {subtitle && <p className="truncate text-[13px] text-fg-muted">{subtitle}</p>}
+      <div className="min-w-0 flex-1 pl-1 lg:pl-0">
+        {title && <h1 className="truncate font-display text-xl leading-tight font-semibold">{title}</h1>}
+        {subtitle && <p className="truncate text-[15px] text-fg-muted italic">{subtitle}</p>}
       </div>
-      {right}
-      <Button variant="icon" className="xl:hidden" aria-label="Lịch sử trò chuyện" onClick={openHistory}>
-        <History aria-hidden="true" className="size-5" />
-      </Button>
+      <HealthPill />
+      <span className="hidden sm:inline-flex">
+        <ThemeToggle variant="pill" />
+      </span>
+      {!historyInline && (
+        <Button variant="icon" aria-label="Lịch sử trò chuyện" onClick={openHistory}>
+          <History aria-hidden="true" className="size-5" />
+        </Button>
+      )}
+      <AccountMenu />
     </header>
   );
 }

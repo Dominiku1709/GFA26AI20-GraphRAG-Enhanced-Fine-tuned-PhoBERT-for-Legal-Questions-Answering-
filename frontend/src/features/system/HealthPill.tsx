@@ -18,9 +18,9 @@ export function healthView(h: Health | undefined): { label: string; tone: Tone; 
 }
 
 const TONES: Record<Tone, string> = {
-  success: "bg-success-soft text-success",
-  warn: "bg-warn-soft text-warn-fg",
-  danger: "bg-danger-soft text-danger",
+  success: "text-success",
+  warn: "rounded-[2px] border border-warn-border bg-warn-soft px-2 text-warn-fg",
+  danger: "rounded-[2px] border border-danger-border bg-danger-soft px-2 text-danger",
 };
 
 export function HealthPill() {
@@ -28,12 +28,9 @@ export function HealthPill() {
   return (
     <span
       title={view.detail}
-      className={cn(
-        "hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:inline-flex",
-        TONES[view.tone],
-      )}
+      className={cn("hidden shrink-0 items-center gap-[7px] text-[15px] md:inline-flex", TONES[view.tone])}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden="true" className="size-2 rounded-full bg-current" />
       {view.label}
     </span>
   );

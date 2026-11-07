@@ -1,10 +1,11 @@
-import { ArrowRight } from "lucide-react";
+import { BookOpen, CircleHelp } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
+import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
+import { Ornament } from "@/components/brand/Ornament";
 import { TopBar } from "@/components/layout/TopBar";
 import { conversations, meta } from "@/dummy/data";
-import { HealthPill } from "@/features/system/HealthPill";
 
 import { Composer } from "./Composer";
 
@@ -15,49 +16,49 @@ const SAMPLES = [
   { label: "HƯỚNG DẪN THI HÀNH", question: "Hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng gồm những gì?" },
 ];
 
-/** PRD_FRONTEND 9.4. */
+const PILL =
+  "inline-flex min-h-11 items-center gap-2.5 border border-gold bg-surface px-[18px] text-[17px] text-fg hover:bg-surface-2";
+
+/** PRD_FRONTEND 9.4 (`/chat`). */
 export default function NewChatPage() {
   const navigate = useNavigate();
   // Dummy: "sending" opens the example conversation with an answered question (real send in FS4).
-  const send = () => navigate(`/c/${conversations[1]?.id ?? ""}`);
+  const send = () => navigate(`/chat/${conversations[1]?.id ?? ""}`);
 
   return (
     <>
-      <TopBar title="Cuộc trò chuyện mới" right={<HealthPill />} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 lg:px-8">
-        <div className="mx-auto flex max-w-[820px] flex-col items-center text-center">
-          <Logo size={56} />
-          <h2 className="mt-5 text-2xl font-bold sm:text-[30px] sm:leading-tight">
-            Hỏi về bảo vệ dữ liệu cá nhân và an ninh mạng
+      <TopBar title="Cuộc trò chuyện mới" />
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-12 pb-8 sm:pt-20 lg:px-8">
+        <div className="mx-auto flex max-w-[860px] flex-col items-center gap-5 text-center">
+          <Logo size={60} />
+          <h2 className="font-display text-[34px] leading-[1.1] font-semibold sm:text-[44px]">
+            {BRAND_NAME} sẵn sàng trợ giúp bạn!
           </h2>
-          <p className="mt-3 max-w-xl text-fg-2">
+          <Ornament />
+          <p className="max-w-xl text-lg text-fg-2">
             Mỗi câu trả lời đều dẫn tới điều, khoản cụ thể và được kiểm tra trích dẫn trước khi hiển thị.
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2 text-[13px]">
-            <span className="rounded-full bg-surface-2 px-3 py-1.5 text-fg-2">
-              Luật BVDLCN 91/2025 · Luật ANM 116/2025
-            </span>
-            <span className="rounded-full bg-surface-2 px-3 py-1.5 text-fg-2">
-              {meta.corpus.in_force_document_count - 2} nghị định, thông tư hướng dẫn
-            </span>
-            <Link
-              to="/documents"
-              className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-1.5 font-semibold text-accent"
-            >
-              Xem danh sách văn bản <ArrowRight aria-hidden="true" className="size-3.5" />
+          <div className="mt-1 flex flex-wrap justify-center gap-3.5">
+            <Link to="/#cach-hoat-dong" className={PILL}>
+              <CircleHelp aria-hidden="true" className="size-[18px] text-accent" strokeWidth={1.6} />
+              Hướng dẫn sử dụng {BRAND_NAME} hiệu quả
+            </Link>
+            <Link to="/documents" className={PILL}>
+              <BookOpen aria-hidden="true" className="size-[18px] text-accent" strokeWidth={1.6} />
+              {meta.corpus.in_force_document_count} văn bản {BRAND_NAME} hỗ trợ
             </Link>
           </div>
 
-          <ul className="mt-8 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2">
+          <ul className="mt-6 grid w-full grid-cols-1 gap-4 text-left sm:grid-cols-2">
             {SAMPLES.map((s) => (
               <li key={s.label}>
                 <button
                   type="button"
                   onClick={send}
-                  className="h-full w-full rounded-card border bg-surface p-4 text-left hover:border-border-strong hover:bg-surface-2"
+                  className="flex h-full w-full flex-col gap-1.5 border border-t-[3px] border-border border-t-gold bg-surface px-5 pt-4 pb-5 text-left hover:bg-surface-2"
                 >
-                  <span className="block text-xs font-semibold tracking-[.06em] text-accent">{s.label}</span>
-                  <span className="mt-1.5 block text-[15px] font-medium">{s.question}</span>
+                  <span className="group-label text-gold-strong">{s.label}</span>
+                  <span className="text-lg leading-snug">{s.question}</span>
                 </button>
               </li>
             ))}

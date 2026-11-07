@@ -2,17 +2,19 @@ import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { CheckIssue, CitationCheck, ContextItem } from "@/api/types";
-import { Button } from "@/components/ui/button";
 import { getAssistantWithDebug, locate, meta } from "@/dummy/data";
 import { formatDate, formatInt, formatMs, formatScore, formatSecondsShort } from "@/lib/format";
 import { CHECK_LABELS, QUESTION_TYPE_LABELS, SOURCE_LABELS } from "@/lib/labels";
 import { reasonSentence } from "@/lib/reason";
 import { cn } from "@/lib/utils";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
   return (
-    <section className="border-t px-5 py-4">
-      <h3 className="mb-3 text-xs font-semibold tracking-[.06em] text-fg-muted">{title}</h3>
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2.5">
+        <h3 className="flex-1 font-display text-[22px] font-bold">{title}</h3>
+        {badge}
+      </div>
       {children}
     </section>
   );
@@ -20,9 +22,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-control bg-surface-2 px-3 py-2.5">
-      <div className="text-xs text-fg-muted">{label}</div>
-      <div className="mt-0.5 text-[15px] font-semibold tabular-nums">{value}</div>
+    <div className="flex flex-col gap-0.5 border bg-surface px-3 py-2.5">
+      <span className="text-sm text-fg-muted italic">{label}</span>
+      <span className="font-display text-2xl font-bold tabular-nums">{value}</span>
     </div>
   );
 }
@@ -31,8 +33,10 @@ function PassBadge({ passed }: { passed: boolean }) {
   return (
     <span
       className={cn(
-        "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-        passed ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
+        "border px-2.5 py-px text-sm font-semibold",
+        passed
+          ? "border-success-border bg-success-soft text-success"
+          : "border-danger-border bg-danger-soft text-danger",
       )}
     >
       {passed ? CHECK_LABELS.passed : CHECK_LABELS.failed}
@@ -45,18 +49,20 @@ function Issues({ check }: { check: CitationCheck }) {
     <li
       key={key}
       className={cn(
-        "rounded-control px-3 py-2 text-[13px]",
-        error ? "bg-danger-soft text-danger-fg" : "bg-warn-soft text-warn-fg",
+        "flex gap-2.5 border px-3 py-2.5 text-base leading-normal",
+        error ? "border-danger-border bg-danger-soft text-danger-fg" : "border-warn-border bg-warn-soft text-warn-fg",
       )}
     >
-      <span className="mr-2 font-mono font-medium">{issue.code}</span>
-      {issue.sentence_index === 0 ? "Toàn câu trả lời" : `Câu ${issue.sentence_index}`}: {issue.message}
-      {issue.score !== null && <span className="ml-1 font-mono">({formatScore(issue.score)})</span>}
+      <span className="shrink-0 pt-[3px] font-mono text-[13px]">{issue.code}</span>
+      <span>
+        {issue.sentence_index === 0 ? "Toàn câu trả lời" : `Câu ${issue.sentence_index}`}: {issue.message}
+        {issue.score !== null && <span className="ml-1">({formatScore(issue.score)})</span>}
+      </span>
     </li>
   );
   if (check.errors.length + check.warnings.length === 0) return null;
   return (
-    <ul className="mt-3 space-y-1.5">
+    <ul className="flex flex-col gap-1.5">
       {check.errors.map((e, i) => row(e, true, i))}
       {check.warnings.map((w, i) => row(w, false, 100 + i))}
     </ul>
@@ -67,26 +73,31 @@ function ContextRow({ item, n }: { item: ContextItem; n: number }) {
   const [open, setOpen] = useState(false);
   const graph = item.source === "graph";
   return (
-    <li className={cn("rounded-control", graph && "bg-graph-soft")}>
+    <li className={cn("border", graph ? "border-graph-border bg-graph-soft" : "bg-surface")}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-[13px]"
+        className="flex min-h-11 w-full items-start gap-2.5 px-3 py-2 text-left text-base"
       >
-        <span className="font-mono text-fg-muted">{n}</span>
+        <span className={cn("pt-[3px] font-mono text-[13px]", graph ? "text-graph" : "text-fg-muted")}>{n}</span>
         <span className="min-w-0 flex-1">
-          <span className="font-medium">{item.location}</span>
-          {graph && item.reason && <span className="block text-graph">{reasonSentence(item.reason, locate)}</span>}
+          {item.location}
+          {graph && item.reason && (
+            <span className="block text-[15px] text-graph italic">{reasonSentence(item.reason, locate)}</span>
+          )}
         </span>
-        <span className={cn("shrink-0 text-xs font-semibold", graph ? "text-graph" : "text-fg-muted")}>
+        <span className={cn("shrink-0 text-sm", graph ? "font-semibold text-graph" : "text-fg-muted italic")}>
           {SOURCE_LABELS.panel[item.source]}
         </span>
       </button>
-      {open && <p className="px-3 pb-3 text-[13px] leading-relaxed whitespace-pre-line text-fg-2">{item.text}</p>}
+      {open && <p className="px-3 pb-3 text-[15px] leading-relaxed whitespace-pre-line text-fg-2">{item.text}</p>}
     </li>
   );
 }
+
+const DL = "grid grid-cols-[140px_minmax(0,1fr)] gap-x-3 gap-y-2 text-base";
+const DT = "text-fg-muted italic";
 
 /** PRD_FRONTEND 9.8. Lazy-loaded chunk. */
 export default function DebugPanel({
@@ -103,19 +114,24 @@ export default function DebugPanel({
   const timings = msg?.timings_ms;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-16 items-center gap-2 border-b px-5">
-        <h2 className="flex-1 text-base font-semibold">Chi tiết kỹ thuật</h2>
-        <Button variant="icon" aria-label="Đóng chi tiết kỹ thuật" onClick={onClose}>
-          <X aria-hidden="true" className="size-5" />
-        </Button>
+    <div className="flex h-full min-h-0 flex-col bg-surface-2">
+      <div className="mx-[22px] mt-[22px] flex items-center gap-2.5 border-b-4 border-double border-gold pb-3">
+        <h2 className="flex-1 font-display text-[30px] font-semibold">Chi tiết kỹ thuật</h2>
+        <button
+          type="button"
+          aria-label="Đóng chi tiết kỹ thuật"
+          onClick={onClose}
+          className="flex size-11 items-center justify-center border text-fg hover:bg-surface"
+        >
+          <X aria-hidden="true" className="size-5" strokeWidth={1.6} />
+        </button>
       </div>
 
       {!msg || !debug ? (
-        <p className="p-5 text-sm text-fg-muted">Chưa có dữ liệu kỹ thuật cho câu trả lời này.</p>
+        <p className="p-[22px] text-[17px] text-fg-muted italic">Chưa có dữ liệu kỹ thuật cho câu trả lời này.</p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-          <div className="grid grid-cols-3 gap-2 px-5 py-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-[22px] pt-6 pb-8">
+          <div className="grid grid-cols-3 gap-2">
             <Tile label="Số lần sinh" value={String(debug.tries)} />
             <Tile label="Tổng thời gian" value={timings ? formatSecondsShort(timings.total) : "—"} />
             <Tile label="Truy hồi" value={timings ? formatMs(timings.retrieval) : "—"} />
@@ -127,17 +143,17 @@ export default function DebugPanel({
             )}
           </div>
 
-          <Section title="PHÂN TÍCH CÂU HỎI">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
-              <dt className="text-fg-muted">Loại câu hỏi</dt>
-              <dd>{QUESTION_TYPE_LABELS[debug.analysis.question_type]}</dd>
-              <dt className="text-fg-muted">Ngày áp dụng</dt>
+          <Section title="Phân tích câu hỏi">
+            <dl className={DL}>
+              <dt className={DT}>Loại câu hỏi</dt>
+              <dd className="font-semibold">{QUESTION_TYPE_LABELS[debug.analysis.question_type]}</dd>
+              <dt className={DT}>Ngày áp dụng</dt>
               <dd>{formatDate(debug.analysis.as_of)}</dd>
-              <dt className="text-fg-muted">Gõ không dấu</dt>
+              <dt className={DT}>Gõ không dấu</dt>
               <dd>{debug.analysis.no_diacritics ? "Có" : "Không"}</dd>
-              <dt className="text-fg-muted">Câu đã chuẩn hoá</dt>
+              <dt className={DT}>Câu đã chuẩn hoá</dt>
               <dd>{debug.analysis.normalized_question}</dd>
-              <dt className="text-fg-muted">Thực thể</dt>
+              <dt className={DT}>Thực thể</dt>
               <dd>
                 {debug.analysis.entities.length === 0
                   ? "—"
@@ -151,8 +167,8 @@ export default function DebugPanel({
             </dl>
           </Section>
 
-          <Section title={`NGỮ CẢNH ĐƯA VÀO MÔ HÌNH (${debug.context.length})`}>
-            <ol className="space-y-1">
+          <Section title={`Ngữ cảnh đưa vào mô hình (${debug.context.length})`}>
+            <ol className="flex flex-col gap-1.5">
               {debug.context.map((c, i) => (
                 <ContextRow key={c.id} item={c} n={i + 1} />
               ))}
@@ -160,28 +176,37 @@ export default function DebugPanel({
           </Section>
 
           {debug.first_draft && (
-            <Section title="BẢN NHÁP ĐẦU">
-              <PassBadge passed={debug.first_draft.check.passed} />
-              <p className="mt-3 rounded-control bg-surface-2 p-3 text-[13px] leading-relaxed whitespace-pre-wrap text-fg-2">
+            <Section title="Bản nháp đầu" badge={<PassBadge passed={debug.first_draft.check.passed} />}>
+              <p className="border bg-surface px-3.5 py-3 text-base leading-[1.6] whitespace-pre-wrap text-fg-2 italic">
                 {debug.first_draft.content}
               </p>
               <Issues check={debug.first_draft.check} />
             </Section>
           )}
 
-          <Section title="KIỂM TRA CÂU TRẢ LỜI CUỐI">
-            <div className="flex flex-wrap items-center gap-3 text-[13px]">
-              <PassBadge passed={debug.check.passed} />
-              <span>{debug.check.errors.length} lỗi E</span>
-              <span>{debug.check.warnings.length} cảnh báo W</span>
-            </div>
+          <Section title="Kiểm tra câu trả lời cuối" badge={<PassBadge passed={debug.check.passed} />}>
+            <dl className={DL}>
+              <dt className={DT}>Lỗi (E)</dt>
+              <dd>{debug.check.errors.length}</dd>
+              <dt className={DT}>Cảnh báo (W)</dt>
+              <dd>{debug.check.warnings.length}</dd>
+              <dt className={DT}>Mã được trích</dt>
+              <dd className="font-mono text-[13px] leading-[1.8] break-all">
+                {debug.check.cited_ids.length === 0
+                  ? "—"
+                  : debug.check.cited_ids.map((id) => (
+                      <span key={id} className="block">
+                        {id}
+                      </span>
+                    ))}
+              </dd>
+            </dl>
             <Issues check={debug.check} />
-            <p className="mt-3 text-[13px] text-fg-muted">Mã được trích</p>
-            <p className="mt-1 font-mono text-[12.5px] break-all">{debug.check.cited_ids.join(", ") || "—"}</p>
           </Section>
 
-          <p className="border-t px-5 pt-4 text-xs text-fg-muted">
-            Mô hình {msg.usage?.model ?? "—"} · cấu hình <span className="font-mono">{meta.config_version}</span>
+          <p className="border-t pt-3.5 text-sm text-fg-muted italic">
+            Mô hình {msg.usage?.model ?? "—"} · cấu hình{" "}
+            <span className="font-mono text-[13px] not-italic">{meta.config_version}</span>
           </p>
         </div>
       )}

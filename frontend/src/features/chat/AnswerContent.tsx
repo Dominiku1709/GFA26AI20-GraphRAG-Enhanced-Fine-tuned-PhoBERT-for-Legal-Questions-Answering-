@@ -25,11 +25,11 @@ function CitationChip({ messageId, citation, index }: { messageId: string; citat
       }}
       aria-label={`Căn cứ ${index}: ${citation.location}`}
       className={cn(
-        "mx-0.5 inline-flex items-center rounded-full px-2 py-px align-baseline font-mono text-[12.5px] font-medium",
-        graph ? "bg-graph-soft text-graph" : "bg-accent-soft text-accent",
+        "mx-0.5 inline-block border px-2 py-px align-baseline text-[15px] leading-[1.35] whitespace-nowrap",
+        graph ? "border-graph bg-graph-soft text-graph" : "border-accent bg-accent-soft text-accent",
       )}
     >
-      {index} · {shortLocation(citation)}
+      <span className="font-semibold">{index}</span> · {shortLocation(citation)}
     </button>
   );
 }
@@ -53,9 +53,9 @@ export function AnswerContent({
   const ids = citations.map((c) => c.id);
 
   return (
-    <div className="text-[15px] leading-[1.75]">
+    <div className="text-[20px] leading-[1.75]">
       {body.split(/\n{2,}/).map((para, p) => (
-        <p key={p} className="mb-3 last:mb-0">
+        <p key={p} className="mb-4 last:mb-0">
           {parseCitations(para, ids).map((seg, i) => {
             if (seg.type === "cite") {
               const c = byId.get(seg.id);
@@ -70,7 +70,8 @@ export function AnswerContent({
           })}
         </p>
       ))}
-      {hasDisclaimer && <p className="mt-3 text-[13px] text-fg-muted">{disclaimer}</p>}
+      {/* PRD 9.5.2 says 13 px, but 8.2 forbids body text < 14 px in EB Garamond; the mockup uses 15 px. */}
+      {hasDisclaimer && <p className="mt-4 text-[15px] leading-normal text-fg-muted italic">{disclaimer}</p>}
     </div>
   );
 }

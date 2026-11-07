@@ -29,7 +29,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const isXl = useMediaQuery(XL);
 
-  const conversationId = pathname.startsWith("/c/") ? pathname.slice(3) : undefined;
+  const conversationId = pathname.startsWith("/chat/") ? pathname.slice(6) : undefined;
   const debugId = conversationId ? params.get("debug") : null;
   const closeDebug = () =>
     setParams(
@@ -40,7 +40,12 @@ export function AppShell() {
       { replace: true },
     );
 
-  const actions = useMemo(() => ({ openNav: () => setNavOpen(true), openHistory: () => setHistoryOpen(true) }), []);
+  // The documents pages have their own list column; like the mockup they get no inline history column.
+  const historyInline = isXl && !pathname.startsWith("/documents");
+  const actions = useMemo(
+    () => ({ openNav: () => setNavOpen(true), openHistory: () => setHistoryOpen(true), historyInline }),
+    [historyInline],
+  );
 
   const debug = debugId && conversationId && (
     <Suspense fallback={<PanelSkeleton />}>
@@ -51,7 +56,7 @@ export function AppShell() {
   return (
     <ShellContext.Provider value={actions}>
       <div className="flex h-dvh overflow-hidden">
-        <aside className="hidden w-60 shrink-0 border-r bg-surface lg:flex">
+        <aside className="hidden w-68 shrink-0 lg:flex">
           <LeftNav />
         </aside>
 
@@ -59,9 +64,9 @@ export function AppShell() {
           <Outlet />
         </main>
 
-        {isXl && (
+        {isXl && (debug || historyInline) && (
           <aside
-            className={`flex shrink-0 flex-col border-l bg-surface ${debug ? "w-[440px]" : "w-[280px]"}`}
+            className={`flex shrink-0 flex-col border-l bg-surface-2 ${debug ? "w-[440px]" : "w-[300px]"}`}
             aria-label={debug ? "Chi tiết kỹ thuật" : "Lịch sử trò chuyện"}
           >
             {debug || <HistorySidebar />}
@@ -70,21 +75,25 @@ export function AppShell() {
       </div>
 
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
-        <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
+        <SheetContent
+          side="left"
+          closeClassName="text-leather-fg hover:bg-leather-active-bg hover:text-leather-fg-strong"
+          className="w-[300px] max-w-[88vw] border-0 bg-leather p-0"
+        >
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <LeftNav onNavigate={() => setNavOpen(false)} />
+          <LeftNav inSheet onNavigate={() => setNavOpen(false)} />
         </SheetContent>
       </Sheet>
 
-      <Sheet open={historyOpen && !isXl} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-80 max-w-[85vw] p-0">
+      <Sheet open={historyOpen && !historyInline} onOpenChange={setHistoryOpen}>
+        <SheetContent side="right" className="w-80 max-w-[88vw] bg-surface-2 p-0">
           <SheetTitle className="sr-only">Lịch sử trò chuyện</SheetTitle>
           <HistorySidebar onNavigate={() => setHistoryOpen(false)} />
         </SheetContent>
       </Sheet>
 
       <Sheet open={Boolean(debug) && !isXl} onOpenChange={(open) => !open && closeDebug()}>
-        <SheetContent side="right" showCloseButton={false} className="w-full p-0 sm:max-w-full">
+        <SheetContent side="right" showCloseButton={false} className="w-full bg-surface-2 p-0 sm:max-w-full">
           <SheetTitle className="sr-only">Chi tiết kỹ thuật</SheetTitle>
           {!isXl && debug}
         </SheetContent>

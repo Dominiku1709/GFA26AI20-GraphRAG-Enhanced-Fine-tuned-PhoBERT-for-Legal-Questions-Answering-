@@ -24,13 +24,16 @@ Cần Node ≥ 22 (đã thử với 24.11.1).
 
 ## Các trang dummy
 
+Giao diện "Thư viện luật" (PRD_FRONTEND 1.2, mục 8). Mockup tham chiếu: `docs/design/LegalQA-ThuVienLuat/`.
+
 | Đường dẫn                                                                    | Màn                                                                                    |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `/login`, `/register`                                                        | Đăng nhập, Đăng ký (bấm nút là vào app)                                                |
-| `/`                                                                          | Cuộc trò chuyện mới (bấm câu hỏi mẫu → mở hội thoại ví dụ)                             |
-| `/c/1668b312-14e6-58ec-ae77-627f28a85419`                                    | Câu trả lời đã kiểm tra, có thẻ căn cứ GraphRAG màu cam                                |
-| `/c/9636df1f-240d-58b4-9fef-f3a162dc047f`                                    | Trích nguyên văn (fallback); bấm "Chi tiết kỹ thuật" để mở panel                       |
-| `/c/00000000-0000-4000-8000-000000000001`                                    | Các trạng thái còn lại: trả lời một phần, từ chối, LLM không sẵn sàng, lỗi, đang xử lý |
+| `/`                                                                          | Trang chủ công khai (kệ sách, 3 thẻ, 5 Chương, phạm vi văn bản)                        |
+| `/login`, `/register`                                                        | Đăng nhập, Đăng ký (bấm nút là vào `/chat`)                                            |
+| `/chat`                                                                      | Cuộc trò chuyện mới (bấm câu hỏi mẫu → mở hội thoại ví dụ)                             |
+| `/chat/1668b312-14e6-58ec-ae77-627f28a85419`                                 | Câu trả lời đã kiểm tra, có thẻ căn cứ GraphRAG màu teal                               |
+| `/chat/9636df1f-240d-58b4-9fef-f3a162dc047f`                                 | Trích nguyên văn (fallback); bấm "Chi tiết kỹ thuật" để mở panel                       |
+| `/chat/00000000-0000-4000-8000-000000000001`                                 | Các trạng thái còn lại: trả lời một phần, từ chối, LLM không sẵn sàng, lỗi, đang xử lý |
 | `/documents`, `/documents/ND332_2026`, `/documents/ND332_2026/ND332_2026.D9` | Tra cứu: danh sách, mục lục, đọc Điều 9                                                |
 
-Đổi theme Sáng / Tối / Theo hệ thống ở nút cuối sidebar hoặc góc trên trang đăng nhập.
+Đổi theme Sáng / Tối / Theo hệ thống ở nút pill trên thanh đầu trang (trong app) hoặc nút tròn ở trang chủ / đăng nhập.
