@@ -1,4 +1,4 @@
-# FS1 — Khung dự án, token, theme (2026-11-06 → …) — ĐANG LÀM, xong giai đoạn A
+# FS1 — Khung dự án, token, theme (2026-11-06 → …) — ĐANG LÀM, xong giai đoạn A và A' (làm lại giao diện theo PRD 1.2)
 
 Đặc tả: `docs/PRD_FRONTEND.md` mục 13 (FS1). Mọi code nằm trong `frontend/`.
 
@@ -44,6 +44,47 @@ Commit: `32c8923` (1.1–1.3), `5207788` (1.4–1.5), `7078eb0` (D).
 - **Contract thiếu lời dẫn riêng của Khoản** (ảnh hưởng FS6): `Unit` chỉ có `text`, mà theo contract 8.7 `text` gồm cả nội dung các Điểm. Trang đọc Điều cần "{n}. {lời dẫn}" rồi mới liệt kê các Điểm (9.9). Dummy tạm lấy dòng đầu của `text`. Cần quyết ở FS6: thêm trường `lead` vào `Unit` (đổi contract), hoặc quy ước dòng đầu của `text` là lời dẫn.
 - Vị trí `ND332_2026.D12.K4` (seed của căn cứ GraphRAG trong ví dụ) không có ở ví dụ nào dưới dạng Unit. Dummy ghi sẵn "khoản 4 Điều 12 NĐ 332/2026"; đơn vị này có trong corpus. Bản thật lấy qua `GET /units/{seed}` (9.5.2).
 - Trong lúc làm có commit `2233c55 chore(parity): …` của một phiên khác; không đụng tới.
+
+## Giai đoạn A' — làm lại giao diện theo PRD 1.2 (2026-11-07)
+PRD frontend lên **1.2**: giao diện "Thư viện luật" tông đỏ đô (FD19), trang chủ công khai `/` (FD20), chat chuyển sang `/chat` và `/chat/:id`.
+
+Quyết định của người dùng:
+- Làm lại giao diện trước giai đoạn B.
+- **Kéo việc 3.5 (trang chủ) của FS3 lên làm bản dummy** ngay đợt này (lệch thứ tự PRD).
+- Bộ thiết kế tham chiếu được chép vào `docs/design/LegalQA-ThuVienLuat/` và commit (khoảng 12 MB).
+
+Đã làm:
+- `docs/PRD_FRONTEND.md` thay bằng bản 1.2. Giữ quy tắc log ở `docs/logs/frontend/`; sửa các chỗ trỏ tới `LegalQA-ThuVienLuat.zip` thành `docs/design/LegalQA-ThuVienLuat/`.
+- **1.3 làm lại**:
+  - `tokens.css` chép đúng bảng 8.1 mới (sáng + tối, nhóm "da bọc sách", gáy sách).
+  - `index.css`: font `display` / `serif` / `mono`, bo góc 0–3 px, tiện ích `frame-inner` / `frame-outer` / `frame-outer-gold` / `rule-double` / `group-label`.
+  - Font: gỡ `@fontsource/be-vietnam-pro` và `@fontsource/jetbrains-mono`; cài `@fontsource/cormorant-garamond`, `@fontsource/eb-garamond`, `@fontsource/ibm-plex-mono` (5.3.0, đã kiểm có bộ ký tự tiếng Việt và đủ độ đậm PRD cần).
+  - Logo mới (8.5), `Ornament` (8.2), tagline mới.
+  - Component shadcn chỉnh lại theo PRD: button 6 biến thể (thêm `outline` cho nút "Điều trước/sau"), input cao 48 px chữ 18 px, checkbox, dropdown.
+- **Khung app (9.2)**:
+  - `LeftNav` nền da 272 px, viền đôi; mục "Trang chủ / Hỏi đáp / Tra cứu / Hướng dẫn sử dụng / Thoát". Ở trang Tra cứu và khi mở panel kỹ thuật thì rút gọn. Không làm mục "Cài đặt".
+  - `TopBar` có tiêu đề Cormorant 20, `HealthPill`, `ThemeToggle` dạng pill, avatar có menu Đăng xuất.
+  - Cột phải 300 px nền `--surface-2`. `ThemeToggle` có 3 kiểu: pill, tròn, và kiểu da (trong ngăn kéo mobile).
+- **Các màn** theo ảnh chụp mockup: Đăng nhập / Đăng ký (form khung kép), `/chat`, hội thoại, `StageProgress` (hình thoi, khung kép −7 px), `CitationCard` (viền trên 3 px, teal cho đồ thị), `DebugPanel`, Tra cứu (trang giấy khung kép −10 px, khoản được trích tô `--accent-soft` / `--graph-soft`), 404.
+- **Trang chủ** `src/features/home/`: `content.ts` (12 văn bản, hằng số theo 9.11), `BookShelf` (co giãn theo chiều rộng), `HomePage` (header dính có ngăn kéo khi < 1024 px, hero, 3 thẻ, 5 Chương, phạm vi, footer). Cảnh báo `console.warn` ở chế độ dev nếu số văn bản khác `/meta`. Bấm "Hướng dẫn sử dụng" từ trang khác sẽ cuộn tới `#cach-hoat-dong`.
+
+Kiểm tra:
+- typecheck, lint, prettier, build đều pass. Bundle ban đầu **173,9 KB gzip** (≤ 250 KB).
+- Chụp Playwright 11 route × 2 theme × 2 viewport: không có lỗi console, không cuộn ngang. Đã so bằng mắt với `docs/design/LegalQA-ThuVienLuat/*/anh-chup/`.
+- Chưa chạy axe (thuộc FS3/FS7), nên các tỉ lệ tương phản mới chỉ dựa vào số PRD đã tính.
+
+Chỗ lệch giữa mockup và PRD, và cách đã xử lý:
+- **PRD thắng ở chữ và dữ liệu**:
+  - `TopBar` hiện tiêu đề hội thoại + "Áp dụng pháp luật tại ngày …", không phải ngày hôm nay như mockup. Trang Tra cứu (không có hội thoại) hiện ngày hôm nay như mockup.
+  - Nhãn nhóm ở danh sách văn bản theo `layer` ("VĂN BẢN CHÍNH"…), không theo mockup ("Luật"…).
+  - Dòng phụ là "Qwen3.5-4B · 10,7 giây".
+  - Nút "‹ Điều trước / Điều sau ›" thay cho "‹ Điều 8".
+  - Câu chữ form đăng nhập dùng đúng PRD.
+- **Mockup thắng ở bố cục khi PRD không nói rõ**:
+  - Bộ sinh và "Chế độ kỹ thuật" nằm trong menu của nút "Tuỳ chọn câu trả lời" của composer (PRD 9.6 có nhắc nút này nhưng vẫn liệt kê như hàng công cụ). Khi đang chọn trích nguyên văn, dưới ô nhập hiện "Chế độ: Trích nguyên văn".
+  - Trang Tra cứu không có cột lịch sử inline ở ≥ 1280 px (mockup 08 không có, để trang Điều đủ rộng); mở lịch sử bằng nút trên `TopBar`.
+- Câu miễn trừ dưới câu trả lời dùng **15 px** nghiêng (mockup) thay vì 13 px (PRD 9.5.2), vì 8.2 cấm chữ nội dung < 14 px.
+- Màu trong mockup không có trong token 8.1 (`#EADFCB`, `#C9B48A`, `#4A3830`, `#EDE3D0`): dùng token gần nhất mà PRD chỉ định (`--surface-2`, `--border`, `--fg-2`).
 
 ## Giai đoạn B — chưa làm
 1.2b (TanStack Query, openapi-fetch, fetch-event-source, react-hook-form + zod, MSW, Vitest, Testing Library), 1.6 `/_styleguide`, 1.7 MSW đủ 22 endpoint + `ScenarioPanel`, 1.8 `gen:mock-corpus`, 1.9 test mock, 1.10 CI (+ kiểm `src/dummy` không lọt vào build).
