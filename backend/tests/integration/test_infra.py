@@ -50,10 +50,10 @@ async def conn() -> AsyncIterator[AsyncConnection]:
 
 async def test_schema_is_migrated(conn: AsyncConnection) -> None:
     version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0001"
+    assert version == "0002"
     assert (await conn.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'"))).scalar_one()
     tables = set((await conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))).scalars())
-    assert {"conversations", "messages", "feedback", "passages"} <= tables
+    assert {"users", "conversations", "messages", "feedback", "passages"} <= tables
 
 
 async def test_no_ann_index_on_passages(conn: AsyncConnection) -> None:
@@ -90,8 +90,13 @@ async def test_exact_vector_search_order(conn: AsyncConnection) -> None:
 
 
 async def test_constraints_and_cascade(conn: AsyncConnection) -> None:
+    user = (
+        await conn.execute(
+            text("INSERT INTO users (username, password_hash) VALUES (:u, 'x') RETURNING id"), {"u": f"u{uuid4().hex}"}
+        )
+    ).scalar_one()
     conversation = (
-        await conn.execute(text("INSERT INTO conversations (client_id) VALUES (:c) RETURNING id"), {"c": uuid4()})
+        await conn.execute(text("INSERT INTO conversations (user_id) VALUES (:u) RETURNING id"), {"u": user})
     ).scalar_one()
     question = (
         await conn.execute(
@@ -127,7 +132,7 @@ async def test_constraints_and_cascade(conn: AsyncConnection) -> None:
             await conn.execute(text(bad_sql), {"m": answer})
         await savepoint.rollback()
 
-    await conn.execute(text("DELETE FROM conversations WHERE id = :c"), {"c": conversation})
+    await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user})  # cascades to the conversation
     remaining = await conn.execute(
         text("SELECT count(*) FROM messages WHERE conversation_id = :c"), {"c": conversation}
     )

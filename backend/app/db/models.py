@@ -1,4 +1,4 @@
-"""PostgreSQL tables (PRD 9.1). No IP, user agent, name or email is ever stored."""
+"""PostgreSQL tables (PRD 9.1). No IP, user agent, name or email is ever stored; users have only a username."""
 
 from datetime import date, datetime
 from typing import Any
@@ -33,11 +33,22 @@ def _created_at() -> Mapped[datetime]:
     return mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=_UUID_DEFAULT)
+    username: Mapped[str] = mapped_column(Text, nullable=False, unique=True)  # trimmed + lowercased
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)  # argon2
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 
     id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=_UUID_DEFAULT)
-    client_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     title: Mapped[str | None] = mapped_column(Text)  # first 60 chars of the first question, PII masked
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
