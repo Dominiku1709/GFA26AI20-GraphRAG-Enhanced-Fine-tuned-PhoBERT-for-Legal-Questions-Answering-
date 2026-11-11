@@ -1,4 +1,4 @@
-# FS1 — Khung dự án, token, theme (2026-11-06 → …) — ĐANG LÀM, xong giai đoạn A và A' (làm lại giao diện theo PRD 1.2)
+# FS1 — Khung dự án, token, theme (2026-11-06 → …) — XONG (giai đoạn A, A', B), chờ sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` mục 13 (FS1). Mọi code nằm trong `frontend/`.
 
@@ -86,8 +86,50 @@ Chỗ lệch giữa mockup và PRD, và cách đã xử lý:
 - Câu miễn trừ dưới câu trả lời dùng **15 px** nghiêng (mockup) thay vì 13 px (PRD 9.5.2), vì 8.2 cấm chữ nội dung < 14 px.
 - Màu trong mockup không có trong token 8.1 (`#EADFCB`, `#C9B48A`, `#4A3830`, `#EDE3D0`): dùng token gần nhất mà PRD chỉ định (`--surface-2`, `--border`, `--fg-2`).
 
-## Giai đoạn B — chưa làm
-1.2b (TanStack Query, openapi-fetch, fetch-event-source, react-hook-form + zod, MSW, Vitest, Testing Library), 1.6 `/_styleguide`, 1.7 MSW đủ 22 endpoint + `ScenarioPanel`, 1.8 `gen:mock-corpus`, 1.9 test mock, 1.10 CI (+ kiểm `src/dummy` không lọt vào build).
+## Giai đoạn B — lớp mock MSW (2026-11-11, theo PRD 1.3)
+Hướng đi: người dùng chọn **cách A** (làm MSW đúng PRD, frontend không phụ thuộc backend). Hai PRD v2.1 / 1.3 đã chép vào `docs/` (commit `101d8eb`).
+
+Người dùng duyệt các điểm cắt / dời (ponytail):
+- **Bỏ 1.6 `/_styleguide`**: các trang dummy đã hiện đủ token, khung kép, `Ornament`, vùng da. DoD "dev:mock mở được styleguide" vì vậy không áp dụng.
+- **Dời sang FS2** các thư viện chưa dùng: TanStack Query, `openapi-fetch`, `@microsoft/fetch-event-source`, `react-hook-form` + `zod`, Testing Library, `jsdom`. Cài ở phiên dùng tới chúng.
+- **Chưa làm kịch bản `case_*`**: contract còn v2.0.0, phần này thuộc FS6b (6b.8).
+
+Tự quyết thêm (lệch nhỏ so với PRD 10.9, cùng mục đích):
+- **Không dùng `tsx`**: Node 24 chạy thẳng file `.ts` (`node scripts/gen-mock-corpus.ts`). Bớt một thư viện.
+- **Không dùng `ajv`**: thay cho "kiểm 5 đơn vị mẫu bằng JSON Schema", hàm ánh xạ trả về đúng type contract (`tsc` kiểm từng trường, kể cả trường thừa) + unit test; đã so bằng tay: `unit.json` và `document_outline.json` của contract trùng 100 % với bản sinh ra, 15 đơn vị Điều 9 NĐ 332 trùng với dữ liệu dummy.
+- **Không `npx msw init public/`**: msw 3 có plugin Vite `msw({ mode: "worker-only" })` phục vụ `/mockServiceWorker.js` khi dev. Plugin chỉ bật ở `--mode mock`, vì ở chế độ này plugin cũng chép file worker vào `dist/` khi build. Không có file sinh ra nào phải giữ cho khớp version msw.
+- `.env.mock` bị luật `.env.*` ở `.gitignore` gốc chặn; thêm `!.env.mock` vào `frontend/.gitignore` (file chỉ có `VITE_API_MOCK=msw`).
+
+Đã làm:
+- **1.2b** `msw` 3.0.5, `vitest` 5.1.0 (npm resolve). Scripts: `dev:mock`, `test`, `gen:mock-corpus`, `check:no-msw`. `tsconfig.scripts.json` cho `scripts/`.
+- **1.7** `src/mocks/`:
+  - `handlers.ts`: đủ **22 endpoint**, base `*/api/v1`, mọi lỗi theo `ErrorResponse` + `X-Request-Id`, 429/503 có `Retry-After`; câu chữ lỗi lấy từ `contract/examples/error_*.json` và từ backend mock (cùng chữ). Route lạ dưới `/api/v1` → 404 `NOT_FOUND`.
+  - Auth: token `mock.<uuid>`, 12 giờ / 30 ngày theo `remember` (đăng ký = 30 ngày); token người dùng và token admin không dùng thay nhau. Admin mock: `admin` / `admin`.
+  - `db.ts`: lưu `localStorage["lqa.mockdb"]`; xoá mềm hội thoại; tiêu đề = 60 ký tự đầu câu hỏi đầu tiên; che PII giả (`[EMAIL]`, `[SĐT]`, `[SỐ GIẤY TỜ]`). Phân trang giống backend: hội thoại mới cập nhật trước; tin nhắn trang đầu là mới nhất, trong trang cũ trước.
+  - `scenarios.ts`: 12 kịch bản tra cứu của 10.9.4; `?scenario=` → localStorage → `answered`. `not_ready` chỉ chặn câu đầu tiên sau khi chọn.
+  - `sse.ts`: tách khung của `sse_*.txt`, phát qua `ReadableStream` 300–900 ms (sau `generating` 2–4 s, chèn `: ping` khi chờ > 3 s; `lqa.mockNoDelay` = 50 ms). Tin assistant lưu `pending` trước `message.created`, chuyển `completed`/`failed` khi tới khung `answer`/`error` kể cả khi client đã ngắt.
+  - `ScenarioPanel` (nút nổi góc trái dưới, `aria-label="Kịch bản mock"`) chọn kịch bản + "Xoá dữ liệu mock". `main.tsx` chỉ import MSW và panel khi `VITE_API_MOCK === "msw"`.
+- **1.8** `scripts/gen-mock-corpus.ts` → `src/mocks/fixtures/corpus.json` (4.487 đơn vị, 12 mục lục, 4,9 MB, gitignore; chỉ tải lười khi gọi API văn bản). Không có file ⇒ mock dùng `unit.json` + `document_outline.json` của contract.
+- **1.9** Vitest, 10 test: đăng ký / trùng tên không phân biệt hoa thường / đăng nhập / token người dùng gọi admin → 401; phân trang hội thoại + cursor sai → 422 + hội thoại người khác → 404 + xoá; SSE `answered`, `fallback`, `failed` phát **đúng thứ tự khung** của file ví dụ và lưu đúng trạng thái; `drop` (pending 2 lần, lần 3 completed); lỗi trước stream (`INPUT_EMPTY`, 429 + `Retry-After`); phân trang tin nhắn + đánh giá; `maskPii`; ánh xạ corpus.
+- **1.10** Job `frontend` trong `.github/workflows/ci.yml`: `npm ci`, lint, prettier, typecheck, `gen:api` + `git diff --exit-code`, test, build, `check:no-msw`. `actions/setup-node@v7` (đã kiểm tag trên GitHub: v7.1.0 là bản mới nhất), Node 24 như máy dev.
+
+## Kiểm tra cuối FS1 (2026-11-11)
+- lint, prettier, typecheck, test (10/10), build, `check:no-msw` đều pass; `gen:api` không tạo diff. Bundle ban đầu vẫn **173,9 KB gzip** (không đổi ⇒ MSW không lọt vào build).
+- `check:no-msw` đã thử ngược: đặt `mockServiceWorker.js` giả vào `dist/` ⇒ exit 1.
+- Trình duyệt thật (`npm run dev:mock`, Playwright): `fetch("/api/v1/meta")` → 200, `qa_mode = mock`; `fetch("/api/v1/auth/register")` → 201, token `mock.…`; một câu hỏi SSE đủ khung tới `done`; `/units/ND330_2026.D5` và mục lục `L91_2025` lấy từ corpus; gọi không token → 401. Không có lỗi console nào khác ngoài 401 cố ý đó.
+
+## DoD FS1 (PRD 1.3 mục 13)
+- [x] Đổi Sáng / Tối / Hệ thống đúng, reload không chớp (giai đoạn A)
+- [x] `fetch("/api/v1/meta")` và `fetch("/api/v1/auth/register", …)` từ console trả dữ liệu mock đúng schema
+- [x] `gen:api` không diff; bản build không chứa MSW
+- [ ] ~~`dev:mock` mở được styleguide~~ — bỏ `/_styleguide` (người dùng duyệt)
+- [ ] CI xanh — **chưa kiểm được**: repo chưa có git remote. Từng bước của job đã chạy tay trên máy và pass.
+
+## Vấn đề tồn đọng (thêm)
+- `npm audit`: 7 lỗ hổng mức moderate trong `typescript-eslint` 8.72.x (chỉ là công cụ lint, có từ trước, không do msw/vitest). Chưa nâng version vì có thể kéo theo đổi lớn; xử lý ở phiên sau nếu nhóm muốn.
+- Kế hoạch cũ "CI kiểm `src/dummy` không lọt vào build" chưa làm được: các trang dummy vẫn đang dùng `src/dummy/`. Kiểm khi xoá thư mục này (FS2–FS6).
+- Nút `ScenarioPanel` đè lên chân `LeftNav` ở góc trái dưới; chỉ có ở `dev:mock`, chấp nhận.
+- Backend mock (`QA_MODE=mock`) và MSW là hai bộ giả lập của cùng contract; lệch nhau sẽ lộ ra ở FS7 (7.1) và sửa phía sai so với contract.
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: (sau giai đoạn B)
+- Người duyệt: … | Ngày: … | Ghi chú: …
