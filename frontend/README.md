@@ -2,7 +2,7 @@
 
 SPA React + Vite + TypeScript của LegalQA. Đặc tả: `docs/PRD_FRONTEND.md`. API: `contract/openapi.yaml` (v2.0.0, nguồn chuẩn). Nhật ký các phiên: `docs/logs/frontend/`.
 
-> **Trạng thái: FS1 giai đoạn A (trang dummy).** Các trang đang đọc dữ liệu tĩnh trong `src/dummy/` (lấy từ `contract/examples/` và corpus), chưa gọi API, chưa có đăng nhập thật. `src/dummy/` sẽ được thay dần bằng dữ liệu thật ở FS2–FS6 rồi xoá.
+> **Trạng thái: FS1 xong phần nền (trang dummy + lớp mock MSW).** Các trang vẫn đọc dữ liệu tĩnh trong `src/dummy/` (lấy từ `contract/examples/` và corpus), chưa gọi API, chưa có đăng nhập thật. Lớp mock MSW đã trả lời đủ 22 endpoint, nhưng phải tới FS2 trang mới gọi API. `src/dummy/` sẽ được thay dần bằng dữ liệu thật ở FS2–FS6 rồi xoá.
 
 ## Chạy
 
@@ -13,14 +13,18 @@ npm run dev        # http://localhost:5173
 
 Cần Node ≥ 22 (đã thử với 24.11.1).
 
-| Lệnh                | Việc                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`       | Dev server (proxy `/api` → `VITE_PROXY_TARGET`, mặc định `http://localhost:8000`)     |
-| `npm run build`     | Typecheck + build vào `dist/`                                                         |
-| `npm run lint`      | ESLint                                                                                |
-| `npm run format`    | Prettier                                                                              |
-| `npm run typecheck` | `tsc -b`                                                                              |
-| `npm run gen:api`   | Sinh `src/api/schema.d.ts` từ `../contract/openapi.yaml` (không sửa tay file sinh ra) |
+| Lệnh                      | Việc                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`             | Dev server (proxy `/api` → `VITE_PROXY_TARGET`, mặc định `http://localhost:8000`)                                             |
+| `npm run build`           | Typecheck + build vào `dist/`                                                                                                 |
+| `npm run lint`            | ESLint                                                                                                                        |
+| `npm run format`          | Prettier                                                                                                                      |
+| `npm run typecheck`       | `tsc -b`                                                                                                                      |
+| `npm run gen:api`         | Sinh `src/api/schema.d.ts` từ `../contract/openapi.yaml` (không sửa tay file sinh ra)                                         |
+| `npm run dev:mock`        | Dev server, mọi request `/api/v1` do MSW trả lời ngay trong trình duyệt (không cần backend)                                   |
+| `npm run gen:mock-corpus` | Dựng `src/mocks/fixtures/corpus.json` từ `../data/corpus` (không commit). Không chạy thì mock chỉ có `unit.json` của contract |
+| `npm run test`            | Vitest                                                                                                                        |
+| `npm run check:no-msw`    | Sau `build`: báo lỗi nếu `dist/` lẫn MSW                                                                                      |
 
 ## Các trang dummy
 
@@ -37,3 +41,13 @@ Giao diện "Thư viện luật" (PRD_FRONTEND 1.2, mục 8). Mockup tham chiế
 | `/documents`, `/documents/ND332_2026`, `/documents/ND332_2026/ND332_2026.D9` | Tra cứu: danh sách, mục lục, đọc Điều 9                                                |
 
 Đổi theme Sáng / Tối / Theo hệ thống ở nút pill trên thanh đầu trang (trong app) hoặc nút tròn ở trang chủ / đăng nhập.
+
+## Mock API (MSW)
+
+`npm run gen:mock-corpus` một lần, rồi `npm run dev:mock`. Mã mock nằm hết trong `src/mocks/` (PRD_FRONTEND 10.9):
+
+- Dữ liệu lưu ở `localStorage["lqa.mockdb"]`: tài khoản, hội thoại, tin nhắn, đánh giá. Reload vẫn còn. Muốn xoá thì bấm "Xoá dữ liệu mock" trong bảng kịch bản.
+- **Kịch bản trả lời**: nút bình thí nghiệm ở góc trái dưới, hoặc thêm `?scenario=<tên>` vào URL. Có 12 kịch bản: `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`, `failed`, `busy`, `rate_limited`, `not_ready`, `queued`, `drop`, `random`.
+- `localStorage["lqa.mockNoDelay"] = "1"` bỏ độ trễ giả (E2E dùng cách này).
+- Admin mock: tài khoản `admin` / `admin`.
+- Thử từ console trình duyệt: `await (await fetch("/api/v1/meta")).json()`.

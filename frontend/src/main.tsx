@@ -18,10 +18,25 @@ import { RouterProvider } from "react-router/dom";
 import { Providers } from "@/app/providers";
 import { router } from "@/app/router";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Providers>
-      <RouterProvider router={router} />
-    </Providers>
-  </StrictMode>,
+// FD17/FD18: MSW only when VITE_API_MOCK=msw (npm run dev:mock); the static condition keeps it out of the build.
+async function enableMocking() {
+  if (import.meta.env.VITE_API_MOCK === "msw") {
+    const [{ worker }, { ScenarioPanel }] = await Promise.all([
+      import("./mocks/browser"),
+      import("./mocks/ScenarioPanel"),
+    ]);
+    await worker.start(); // defaults: /mockServiceWorker.js, warn on unhandled requests
+    const host = document.body.appendChild(document.createElement("div"));
+    createRoot(host).render(<ScenarioPanel />);
+  }
+}
+
+void enableMocking().then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <Providers>
+        <RouterProvider router={router} />
+      </Providers>
+    </StrictMode>,
+  ),
 );

@@ -1,0 +1,621 @@
+// MSW handlers for the 22 endpoints of contract v2.0.0 (PRD_FRONTEND 10.9.2). Behaviour mirrors the backend mock.
+import { delay, http, HttpResponse, type PathParams } from "msw";
+
+import type {
+  AdminToken,
+  AssistantMessage,
+  AuthToken,
+  Conversation,
+  ConversationPage,
+  DocumentOutline,
+  ErrorCode,
+  ErrorResponse,
+  Feedback,
+  Message,
+  MessagePage,
+  Unit,
+  UserMessage,
+} from "@/api/types";
+
+import { type ConversationRow, db, maskPii, type MockUser, save, type Session } from "./db";
+import { errorMessages, examples, sseText } from "./fixtures";
+import { currentScenario, noDelay, resolveScenario } from "./scenarios";
+import { type Frame, isStage, parseSse, type Step, sseStream } from "./sse";
+
+const API = "*/api/v1";
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const MAX_QUESTION = 1000;
+
+const MSG_CONVERSATION_NOT_FOUND = "Không tìm thấy hội thoại.";
+const MSG_MESSAGE_NOT_FOUND = "Không tìm thấy tin nhắn.";
+const MSG_UNIT_NOT_FOUND = "Không tìm thấy điều khoản.";
+const MSG_DOCUMENT_NOT_FOUND = "Không tìm thấy văn bản hoặc văn bản không có toàn văn.";
+const MSG_NOT_FOUND = "Không tìm thấy tài nguyên yêu cầu.";
+const MSG_INPUT_EMPTY = "Câu hỏi không được để trống.";
+const MSG_INTERNAL = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.";
+
+// ---------------------------------------------------------------- helpers
+
+const now = () => new Date().toISOString();
+const later = (ms: number) => new Date(Date.now() + ms).toISOString();
+const uuid = () => crypto.randomUUID();
+const requestId = () => `req-mock-${uuid().slice(0, 8)}`;
+const latency = () => delay(noDelay() ? 0 : 150 + Math.random() * 250);
+
+function ok<T extends object>(body: T, status = 200): Response {
+  return HttpResponse.json(body, { status, headers: { "X-Request-Id": requestId() } });
+}
+
+const noContent = () => new HttpResponse(null, { status: 204, headers: { "X-Request-Id": requestId() } });
+
+function fail(
+  status: number,
+  code: ErrorCode,
+  opts: { message?: string; details?: Record<string, unknown>; retryAfter?: number } = {},
+): Response {
+  const id = requestId();
+  const body: ErrorResponse = {
+    error: {
+      code,
+      message: opts.message ?? errorMessages[code] ?? MSG_INTERNAL,
+      request_id: id,
+      ...(opts.details && { details: opts.details }),
+    },
+  };
+  const headers: Record<string, string> = { "X-Request-Id": id };
+  if (opts.retryAfter) headers["Retry-After"] = String(opts.retryAfter);
+  return HttpResponse.json(body, { status, headers });
+}
+
+const invalid = (loc: (string | number)[], msg: string) =>
+  fail(422, "VALIDATION_ERROR", { details: { fields: [{ loc, msg }] } });
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const body: unknown = await request.json();
+    return body !== null && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const b64url = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const encodeCursor = (payload: object) => b64url(JSON.stringify(payload));
+function decodeCursor(cursor: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")));
+    return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `?limit=` 1..50, default 20; null when invalid. */
+function readLimit(url: URL): number | null {
+  const raw = url.searchParams.get("limit");
+  if (raw === null) return 20;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
+}
+
+const readFlag = (url: URL, name: string) => ["true", "1"].includes(url.searchParams.get(name) ?? "");
+
+// ---------------------------------------------------------------- auth
+
+function sessionOf(request: Request, sessions: Session[]): Session | undefined {
+  const token = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  const session = sessions.find((s) => s.token === token);
+  return session && Date.parse(session.expires_at) > Date.now() ? session : undefined;
+}
+
+interface Ctx {
+  request: Request;
+  params: Record<string, string>;
+  user: MockUser;
+}
+
+/** Latency + `UserBearer` check; admin tokens are not user tokens (contract rule 14). */
+function authed(resolver: (ctx: Ctx) => Response | Promise<Response>) {
+  return async ({ request, params }: { request: Request; params: PathParams }) => {
+    await latency();
+    const session = sessionOf(request, db.sessions);
+    const user = session && db.users.find((u) => u.id === session.user_id);
+    if (!user) return fail(401, "UNAUTHORIZED");
+    return resolver({ request, params: params as Record<string, string>, user });
+  };
+}
+
+function adminAuthed(resolver: (ctx: { request: Request; session: Session }) => Response) {
+  return async ({ request }: { request: Request }) => {
+    await latency();
+    const session = sessionOf(request, db.adminSessions);
+    return session ? resolver({ request, session }) : fail(401, "UNAUTHORIZED");
+  };
+}
+
+function issueToken(user: MockUser, ttlMs: number): AuthToken {
+  const session: Session = { token: `mock.${uuid()}`, user_id: user.id, expires_at: later(ttlMs) };
+  db.sessions.push(session);
+  save();
+  return {
+    access_token: session.token,
+    token_type: "bearer",
+    expires_at: session.expires_at,
+    user: { id: user.id, username: user.username, created_at: user.created_at },
+  };
+}
+
+// ---------------------------------------------------------------- conversations and messages
+
+const conversationOf = (user: MockUser, id: string | undefined) =>
+  db.conversations.find((c) => c.id === id && c.user_id === user.id && c.deleted_at === null);
+
+function toConversation(row: ConversationRow): Conversation {
+  const messages = db.messages.filter((m) => m.conversation_id === row.id);
+  return {
+    id: row.id,
+    title: row.title,
+    message_count: messages.length,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    last_message_at: messages.at(-1)?.created_at ?? null,
+  };
+}
+
+/** Output form of a stored message: current feedback, `debug` only when asked for. */
+function present(message: Message, includeDebug: boolean): Message {
+  if (message.role !== "assistant") return message;
+  const feedback = db.feedback.find((f) => f.message_id === message.id) ?? null;
+  return { ...message, feedback, debug: includeDebug ? message.debug : null };
+}
+
+function storeMessage(message: AssistantMessage): void {
+  const i = db.messages.findIndex((m) => m.id === message.id);
+  if (i >= 0) db.messages[i] = message;
+  save();
+}
+
+function pendingAnswer(conversationId: string, replyTo: string): AssistantMessage {
+  return {
+    id: uuid(),
+    conversation_id: conversationId,
+    role: "assistant",
+    reply_to: replyTo,
+    state: "pending",
+    status: null,
+    generator: null,
+    content: null,
+    effective_note: "",
+    partial_refusal: false,
+    as_of: null,
+    citations: [],
+    system_warnings: [],
+    cache_hit: false,
+    usage: null,
+    timings_ms: null,
+    feedback: null,
+    error: null,
+    debug: null,
+    created_at: now(),
+    completed_at: null,
+  };
+}
+
+/** The scenario's example answer with the ids and times of `pending` (answers do not depend on the question). */
+function finalAnswer(example: AssistantMessage, pending: AssistantMessage): AssistantMessage {
+  const completed = example.state === "completed";
+  return {
+    ...example,
+    id: pending.id,
+    conversation_id: pending.conversation_id,
+    reply_to: pending.reply_to,
+    created_at: pending.created_at,
+    completed_at: example.completed_at === null ? null : now(),
+    feedback: null,
+    // Examples without debug borrow the fallback one (PRD_FRONTEND 10.9.5).
+    debug: completed ? (example.debug ?? examples.fallbackDebug.debug) : null,
+  };
+}
+
+const EXAMPLE_OF = {
+  answered: examples.answered,
+  queued: examples.answered,
+  drop: examples.answered,
+  not_ready: examples.answered,
+  fallback: examples.fallbackDebug,
+  refused: examples.refused,
+  partial_refusal: examples.partialRefusal,
+  llm_unavailable: examples.llmUnavailable,
+  failed: examples.failed,
+} as const;
+
+type AnswerScenario = keyof typeof EXAMPLE_OF;
+
+function streamSteps(
+  scenario: AnswerScenario,
+  userMessage: UserMessage,
+  final: AssistantMessage,
+  includeDebug: boolean,
+): Step[] {
+  const store = () => storeMessage(final);
+  const source = scenario === "fallback" ? sseText.fallback : scenario === "failed" ? sseText.error : sseText.answered;
+  let steps: Step[] = parseSse(source).map((frame): Step => {
+    if ("ping" in frame || frame.event === "status") return { frame };
+    switch (frame.event) {
+      case "message.created":
+        return { frame: { event: frame.event, data: { user_message: userMessage, assistant_message_id: final.id } } };
+      case "answer":
+        return { frame: { event: "answer", data: present(final, includeDebug) }, effect: store };
+      case "done":
+        return { frame: { event: "done", data: { assistant_message_id: final.id, timings_ms: final.timings_ms } } };
+      case "error": {
+        const error = final.error ?? { code: "INTERNAL", message: MSG_INTERNAL };
+        return { frame: { event: "error", data: { assistant_message_id: final.id, ...error } }, effect: store };
+      }
+      default:
+        return { frame };
+    }
+  });
+  const queued = (frame: Frame) => isStage(frame, "queued");
+  if (scenario === "refused") {
+    // Short chain: the engine refuses right after retrieval.
+    steps = steps.filter(
+      ({ frame }) =>
+        !("ping" in frame) && (frame.event !== "status" || ["analyzing", "retrieving"].some((s) => isStage(frame, s))),
+    );
+  } else if (scenario === "queued") {
+    const status = (position: number, eta: number): Step => ({
+      frame: { event: "status", data: { stage: "queued", queue_position: position, eta_seconds: eta } },
+      gapMs: 2000,
+    });
+    const [created, ...rest] = steps.filter(({ frame }) => !("ping" in frame) && !queued(frame));
+    steps = [created!, status(2, 30), status(1, 15), { ...rest[0]!, gapMs: 2000 }, ...rest.slice(1)];
+  } else if (scenario === "drop") {
+    // message.created + 2 statuses, then the stream closes without `done`; the answer completes on the 3rd poll.
+    steps = steps.filter(({ frame }) => !("ping" in frame) && !queued(frame)).slice(0, 3);
+    steps.forEach((s) => delete s.effect);
+    db.polls[final.id] = 0;
+    save();
+  }
+  return steps;
+}
+
+// ---------------------------------------------------------------- documents
+
+interface MockCorpus {
+  units: Record<string, Unit>;
+  outlines: Record<string, DocumentOutline>;
+}
+// Optional file built by `npm run gen:mock-corpus`; without it only the contract examples are served.
+const corpusModules = import.meta.glob<{ default: MockCorpus }>("./fixtures/corpus.json");
+async function loadCorpus(): Promise<MockCorpus | null> {
+  const load = corpusModules["./fixtures/corpus.json"];
+  return load ? (await load()).default : null;
+}
+
+// ---------------------------------------------------------------- handlers
+
+export const handlers = [
+  // 1–2 system
+  http.get(`${API}/health`, async () => {
+    await latency();
+    return ok({ ...examples.health, checked_at: now() });
+  }),
+  http.get(`${API}/meta`, async () => {
+    await latency();
+    return ok({ ...examples.meta, qa_mode: "mock" });
+  }),
+
+  // 3–5 user accounts (contract 7.1)
+  http.post(`${API}/auth/register`, async ({ request }) => {
+    await latency();
+    const body = await readBody(request);
+    const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
+    if (!/^[a-z0-9._]{3,32}$/.test(username)) return invalid(["body", "username"], "Invalid username");
+    const password = body?.password;
+    if (typeof password !== "string" || password.length < 8 || password.length > 128)
+      return invalid(["body", "password"], "Password must be 8-128 characters");
+    if (db.users.some((u) => u.username === username)) return fail(409, "USERNAME_TAKEN");
+    const user: MockUser = { id: uuid(), username, password, created_at: now() };
+    db.users.push(user);
+    return ok(issueToken(user, 30 * DAY), 201); // registering logs in as with remember = true
+  }),
+  http.post(`${API}/auth/login`, async ({ request }) => {
+    await latency();
+    const body = await readBody(request);
+    if (typeof body?.username !== "string" || !body.username || typeof body.password !== "string" || !body.password)
+      return invalid(["body"], "username and password are required");
+    const username = body.username.trim().toLowerCase();
+    const user = db.users.find((u) => u.username === username && u.password === body.password);
+    if (!user) return fail(401, "INVALID_CREDENTIALS");
+    return ok(issueToken(user, body.remember === true ? 30 * DAY : 12 * HOUR));
+  }),
+  http.get(
+    `${API}/auth/me`,
+    authed(({ user }) => ok({ id: user.id, username: user.username, created_at: user.created_at })),
+  ),
+
+  // 6–8 documents
+  http.get(
+    `${API}/documents`,
+    authed(() => ok(examples.documents)),
+  ),
+  http.get(
+    `${API}/documents/:docId/outline`,
+    authed(async ({ params }) => {
+      const doc = examples.documents.items.find((d) => d.doc_id === params.docId);
+      const example = examples.documentOutline.doc_id === params.docId ? examples.documentOutline : undefined;
+      const outline = (await loadCorpus())?.outlines[params.docId!] ?? example;
+      return doc?.has_full_text && outline ? ok(outline) : fail(404, "NOT_FOUND", { message: MSG_DOCUMENT_NOT_FOUND });
+    }),
+  ),
+  http.get(
+    `${API}/units/:unitId`,
+    authed(async ({ params }) => {
+      const unit =
+        (await loadCorpus())?.units[params.unitId!] ?? (examples.unit.id === params.unitId ? examples.unit : undefined);
+      return unit ? ok(unit) : fail(404, "NOT_FOUND", { message: MSG_UNIT_NOT_FOUND });
+    }),
+  ),
+
+  // 9–13 conversations
+  http.post(
+    `${API}/conversations`,
+    authed(async ({ request, user }) => {
+      const body = (await readBody(request)) ?? {};
+      const title = body.title ?? null;
+      if (title !== null && (typeof title !== "string" || title.length > 120))
+        return invalid(["body", "title"], "Title must be a string of at most 120 characters");
+      const t = now();
+      const row: ConversationRow = {
+        id: uuid(),
+        user_id: user.id,
+        title,
+        created_at: t,
+        updated_at: t,
+        deleted_at: null,
+      };
+      db.conversations.push(row);
+      save();
+      return ok(toConversation(row), 201);
+    }),
+  ),
+  http.get(
+    `${API}/conversations`,
+    authed(({ request, user }) => {
+      const url = new URL(request.url);
+      const limit = readLimit(url);
+      if (limit === null) return invalid(["query", "limit"], "limit must be 1..50");
+      // Most recently updated first; cursor = (updated_at, id) of the last item, like the backend.
+      const key = (c: ConversationRow) => `${c.updated_at}|${c.id}`;
+      let rows = db.conversations
+        .filter((c) => c.user_id === user.id && c.deleted_at === null)
+        .sort((a, b) => key(b).localeCompare(key(a)));
+      const cursor = url.searchParams.get("cursor");
+      if (cursor !== null) {
+        const after = decodeCursor(cursor);
+        if (typeof after?.k !== "string") return invalid(["query", "cursor"], "Invalid cursor");
+        rows = rows.filter((c) => key(c) < (after.k as string));
+      }
+      const page = rows.slice(0, limit);
+      const body: ConversationPage = {
+        items: page.map(toConversation),
+        next_cursor: rows.length > limit ? encodeCursor({ k: key(page.at(-1)!) }) : null,
+      };
+      return ok(body);
+    }),
+  ),
+  http.get(
+    `${API}/conversations/:conversationId`,
+    authed(({ params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      return row ? ok(toConversation(row)) : fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+    }),
+  ),
+  http.patch(
+    `${API}/conversations/:conversationId`,
+    authed(async ({ request, params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const title = (await readBody(request))?.title;
+      if (typeof title !== "string" || title.length < 1 || title.length > 120)
+        return invalid(["body", "title"], "Title must be 1..120 characters");
+      row.title = title;
+      row.updated_at = now();
+      save();
+      return ok(toConversation(row));
+    }),
+  ),
+  http.delete(
+    `${API}/conversations/:conversationId`,
+    authed(({ params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      row.deleted_at = now(); // soft delete, like the backend
+      save();
+      return noContent();
+    }),
+  ),
+
+  // 14–16 messages
+  http.get(
+    `${API}/conversations/:conversationId/messages`,
+    authed(({ request, params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const url = new URL(request.url);
+      const limit = readLimit(url);
+      if (limit === null) return invalid(["query", "limit"], "limit must be 1..50");
+      const all = db.messages.filter((m) => m.conversation_id === row.id);
+      let end = all.length;
+      const cursor = url.searchParams.get("cursor");
+      if (cursor !== null) {
+        const before = decodeCursor(cursor)?.s;
+        if (typeof before !== "number" || !Number.isInteger(before))
+          return invalid(["query", "cursor"], "Invalid cursor");
+        end = Math.min(before, all.length);
+      }
+      // First page = newest `limit` messages, oldest first inside the page; next_cursor = older page.
+      const start = Math.max(0, end - limit);
+      const body: MessagePage = {
+        items: all.slice(start, end).map((m) => present(m, readFlag(url, "include_debug"))),
+        next_cursor: start > 0 ? encodeCursor({ s: start }) : null,
+      };
+      return ok(body);
+    }),
+  ),
+  http.post(
+    `${API}/conversations/:conversationId/messages`,
+    authed(async ({ request, params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const body = await readBody(request);
+      if (typeof body?.content !== "string") return invalid(["body", "content"], "Field required");
+      const content = body.content.trim();
+      if (!content) return fail(422, "INPUT_EMPTY", { message: MSG_INPUT_EMPTY });
+      if (body.content.length > MAX_QUESTION)
+        return fail(422, "INPUT_TOO_LONG", {
+          message: `Câu hỏi dài ${body.content.length} ký tự, quá giới hạn ${MAX_QUESTION}. Hãy rút gọn.`,
+          details: { length: body.content.length, max: MAX_QUESTION },
+        });
+      if (body.generator !== undefined && body.generator !== "llm" && body.generator !== "extractive")
+        return invalid(["body", "generator"], "generator must be llm or extractive");
+      const includeDebug = body.debug === true;
+
+      const chosen = resolveScenario(currentScenario());
+      if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8 } });
+      if (chosen === "rate_limited")
+        return fail(429, "RATE_LIMITED", {
+          retryAfter: 15,
+          message: "Bạn gửi quá nhiều câu hỏi. Vui lòng thử lại sau 15 giây.",
+        });
+      if (chosen === "not_ready" && !db.notReadyServed) {
+        db.notReadyServed = true;
+        save();
+        return fail(503, "ENGINE_NOT_READY", { retryAfter: 5 });
+      }
+
+      // Stored before message.created, like the backend (contract rule 3).
+      const userMessage: UserMessage = {
+        id: uuid(),
+        conversation_id: row.id,
+        role: "user",
+        content: maskPii(content),
+        created_at: now(),
+      };
+      const pending = pendingAnswer(row.id, userMessage.id);
+      db.messages.push(userMessage, pending);
+      row.title ??= userMessage.content.slice(0, 60);
+      row.updated_at = userMessage.created_at;
+      save();
+      const final = finalAnswer(EXAMPLE_OF[chosen], pending);
+
+      if (!(request.headers.get("Accept") ?? "").includes("text/event-stream")) {
+        storeMessage(final); // JSON mode: wait and return the finished answer
+        return ok(present(final, includeDebug));
+      }
+      return new HttpResponse(sseStream(streamSteps(chosen, userMessage, final, includeDebug)), {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "X-Request-Id": requestId(),
+        },
+      });
+    }),
+  ),
+  http.get(
+    `${API}/conversations/:conversationId/messages/:messageId`,
+    authed(({ request, params, user }) => {
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const message = db.messages.find((m) => m.id === params.messageId && m.conversation_id === row.id);
+      if (!message) return fail(404, "NOT_FOUND", { message: MSG_MESSAGE_NOT_FOUND });
+      const polls = db.polls[message.id];
+      if (polls !== undefined && message.role === "assistant") {
+        // `drop` scenario: pending for the first 2 polls, completed on the 3rd.
+        db.polls[message.id] = polls + 1;
+        if (polls + 1 >= 3) {
+          delete db.polls[message.id];
+          storeMessage(finalAnswer(examples.answered, message));
+        }
+        save();
+      }
+      const current = db.messages.find((m) => m.id === message.id)!;
+      return ok(present(current, readFlag(new URL(request.url), "include_debug")));
+    }),
+  ),
+
+  // 17–18 feedback
+  http.put(
+    `${API}/messages/:messageId/feedback`,
+    authed(async ({ request, params, user }) => {
+      const message = db.messages.find((m) => m.id === params.messageId && m.role === "assistant");
+      if (!message || !conversationOf(user, message.conversation_id))
+        return fail(404, "NOT_FOUND", { message: MSG_MESSAGE_NOT_FOUND });
+      if (message.role !== "assistant" || message.state !== "completed") return fail(409, "INVALID_STATE");
+      const body = await readBody(request);
+      const score = body?.score;
+      if (score !== 1 && score !== -1) return invalid(["body", "score"], "score must be -1 or 1");
+      const note = body?.note ?? null;
+      if (note !== null && (typeof note !== "string" || note.length > 500))
+        return invalid(["body", "note"], "note must be at most 500 characters");
+      const feedback: Feedback = { message_id: message.id, score, note, updated_at: now() };
+      db.feedback = [...db.feedback.filter((f) => f.message_id !== message.id), feedback];
+      save();
+      return ok(feedback);
+    }),
+  ),
+  http.delete(
+    `${API}/messages/:messageId/feedback`,
+    authed(({ params, user }) => {
+      const message = db.messages.find((m) => m.id === params.messageId && m.role === "assistant");
+      if (!message || !conversationOf(user, message.conversation_id))
+        return fail(404, "NOT_FOUND", { message: MSG_MESSAGE_NOT_FOUND });
+      db.feedback = db.feedback.filter((f) => f.message_id !== message.id);
+      save();
+      return noContent();
+    }),
+  ),
+
+  // 19–22 admin (FS8, optional): one fixed account admin / admin
+  http.post(`${API}/admin/login`, async ({ request }) => {
+    await latency();
+    const body = await readBody(request);
+    if (typeof body?.username !== "string" || typeof body.password !== "string")
+      return invalid(["body"], "username and password are required");
+    if (body.username !== "admin" || body.password !== "admin") return fail(401, "INVALID_CREDENTIALS");
+    const session: Session = { token: `mock-admin.${uuid()}`, user_id: "admin", expires_at: later(8 * HOUR) };
+    db.adminSessions.push(session);
+    save();
+    const token: AdminToken = {
+      access_token: session.token,
+      token_type: "bearer",
+      expires_at: session.expires_at,
+      username: "admin",
+    };
+    return ok(token);
+  }),
+  http.get(
+    `${API}/admin/me`,
+    adminAuthed(({ session }) => ok({ username: "admin", expires_at: session.expires_at })),
+  ),
+  http.get(
+    `${API}/admin/feedback`,
+    adminAuthed(({ request }) => {
+      const score = new URL(request.url).searchParams.get("score");
+      if (score !== null && score !== "1" && score !== "-1")
+        return invalid(["query", "score"], "score must be -1 or 1");
+      // shortcut: serves the contract example (one page), not the mock db's feedback; build it from db in FS8
+      const items = examples.adminFeedbackPage.items.filter((i) => score === null || i.score === Number(score));
+      return ok({ items, next_cursor: null });
+    }),
+  ),
+  http.get(
+    `${API}/admin/stats`,
+    adminAuthed(() => ok(examples.adminStats)),
+  ),
+
+  // Anything else under /api/v1: the contract's 404 instead of MSW's passthrough.
+  http.all(`${API}/*`, () => fail(404, "NOT_FOUND", { message: MSG_NOT_FOUND })),
+];
