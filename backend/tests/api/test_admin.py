@@ -57,7 +57,7 @@ def test_login_rate_limited(client: TestClient) -> None:
 
 
 def _token(sub: str, exp: datetime, secret: str = JWT_SECRET) -> str:
-    return jwt.encode({"sub": sub, "exp": int(exp.timestamp())}, secret, algorithm="HS256")
+    return jwt.encode({"sub": sub, "aud": "admin", "exp": int(exp.timestamp())}, secret, algorithm="HS256")
 
 
 @pytest.mark.parametrize(

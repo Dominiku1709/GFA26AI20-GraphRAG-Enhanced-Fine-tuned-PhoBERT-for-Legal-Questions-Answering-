@@ -12,7 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
 
 APP_VERSION = "0.1.0"
-API_VERSION = "1.1.0"  # contract/openapi.yaml info.version
+API_VERSION = "2.0.0"  # contract/openapi.yaml info.version
 API_PREFIX = "/api/v1"
 
 MockScenarioName = Literal[
@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     admin_jwt_secret: SecretStr = SecretStr("change-me-long-random-string")
     admin_token_ttl_hours: int = 8
     admin_login_rate_limit: str = "5/minute"
+
+    # --- Users (PRD D21, D29); secret must differ from ADMIN_JWT_SECRET ---
+    user_jwt_secret: SecretStr = SecretStr("change-me-another-long-random-string")
+    user_token_ttl_hours: int = 12
+    user_token_ttl_remember_days: int = 30
+    user_login_rate_limit: str = "5/minute"  # per username
+    register_rate_limit: str = "5/minute"  # per client IP, counter only (never stored or logged)
 
     # --- QA queue ---
     qa_max_concurrency: int = 1
