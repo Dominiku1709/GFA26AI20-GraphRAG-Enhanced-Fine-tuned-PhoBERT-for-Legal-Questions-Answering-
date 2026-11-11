@@ -43,7 +43,7 @@ def build_mock_services(settings: Settings) -> Services:
     )
     return Services(
         system=MockSystemService(settings, examples),
-        documents=MockDocumentService(examples),
+        documents=MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl"),
         conversations=ConversationService(repo),
         qa=QaService(settings, repo, engine),
         admin=admin,

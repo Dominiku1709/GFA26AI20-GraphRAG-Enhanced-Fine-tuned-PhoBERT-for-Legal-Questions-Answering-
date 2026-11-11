@@ -58,3 +58,18 @@ class Unit(ApiModel):
     parent_id: UnitIdString | None
     children_ids: list[UnitIdString]
     status: InForceStatus
+
+
+class OutlineNode(ApiModel):
+    """Chapter → section → article tree; stops at articles (no clauses or points)."""
+
+    id: UnitIdString
+    level: UnitLevel
+    number: str
+    heading: str
+    children: list["OutlineNode"]
+
+
+class DocumentOutline(ApiModel):
+    doc_id: str
+    items: list[OutlineNode]

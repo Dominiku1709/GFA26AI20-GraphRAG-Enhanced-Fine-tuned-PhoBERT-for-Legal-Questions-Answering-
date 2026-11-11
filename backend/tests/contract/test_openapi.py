@@ -103,7 +103,7 @@ def resolve(spec: dict[str, Any], obj: dict[str, Any]) -> dict[str, Any]:
 
 def test_paths_and_methods(generated: dict[str, Any]) -> None:
     assert sorted(operations(generated, API_PREFIX)) == sorted(operations(contract_spec()))
-    assert len(operations(generated, API_PREFIX)) == 18
+    assert len(operations(generated, API_PREFIX)) == 22
 
 
 def test_operations(generated: dict[str, Any]) -> None:

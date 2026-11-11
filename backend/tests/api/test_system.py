@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import API
@@ -36,6 +37,22 @@ def test_meta(client: TestClient) -> None:
 def test_documents(client: TestClient, headers: dict[str, str]) -> None:
     body = client.get(f"{API}/documents", headers=headers).json()
     assert body == example_json("documents.json")
+
+
+def test_outline_matches_contract_example(client: TestClient, headers: dict[str, str]) -> None:
+    body = client.get(f"{API}/documents/ND332_2026/outline", headers=headers).json()
+    assert body == example_json("document_outline.json")  # built from the corpus when it is present
+
+
+@pytest.mark.parametrize("doc_id", ["L24_2018", "KHONG_CO"])  # no full text / unknown
+def test_outline_not_found(client: TestClient, headers: dict[str, str], doc_id: str) -> None:
+    response = client.get(f"{API}/documents/{doc_id}/outline", headers=headers)
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_outline_requires_token(client: TestClient) -> None:
+    assert client.get(f"{API}/documents/ND332_2026/outline").status_code == 401
 
 
 def test_unit_from_example(client: TestClient, headers: dict[str, str]) -> None:

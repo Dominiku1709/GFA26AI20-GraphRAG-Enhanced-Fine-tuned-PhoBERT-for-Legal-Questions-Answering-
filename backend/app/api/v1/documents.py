@@ -5,7 +5,7 @@ from fastapi import APIRouter, Path
 from app.api.deps import CurrentUserDep, ServicesDep
 from app.api.v1.responses import errors
 from app.schemas.common import UNIT_ID_PATTERN
-from app.schemas.document import DocumentList, Unit
+from app.schemas.document import DocumentList, DocumentOutline, Unit
 
 router = APIRouter(tags=["documents"])
 
@@ -18,6 +18,18 @@ router = APIRouter(tags=["documents"])
 )
 async def list_documents(services: ServicesDep, _: CurrentUserDep) -> DocumentList:
     return services.documents.list_documents()
+
+
+@router.get(
+    "/documents/{doc_id}/outline",
+    operation_id="getDocumentOutline",
+    summary="Table of contents of one document (chapter → section → article; no clauses or points)",
+    responses=errors(401, 404),
+)
+async def get_document_outline(
+    services: ServicesDep, _: CurrentUserDep, doc_id: Annotated[str, Path(examples=["ND332_2026"])]
+) -> DocumentOutline:
+    return services.documents.get_outline(doc_id)
 
 
 @router.get(
