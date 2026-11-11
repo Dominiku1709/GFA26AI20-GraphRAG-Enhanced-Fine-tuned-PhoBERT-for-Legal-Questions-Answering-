@@ -32,14 +32,17 @@ Cấu hình qua `.env` ở thư mục gốc (chép từ `.env.example`). Mặc �
 | Câu trả lời nhanh khi phát triển | `MOCK_DELAY_MIN=0`, `MOCK_DELAY_MAX=0` |
 | Tài khoản admin | `uv run python scripts/hash_password.py <username>` → dán dòng in ra vào `ADMIN_ACCOUNTS` (bọc nháy đơn) |
 
-`random` chọn ngẫu nhiên một trong `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`. Riêng khi gửi `generator: "extractive"` thì trả câu trích nguyên văn. Hội thoại lưu trong bộ nhớ, mất khi tắt server.
+`random` chọn ngẫu nhiên một trong `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`. Riêng khi gửi `generator: "extractive"` thì trả câu trích nguyên văn. Tài khoản và hội thoại lưu trong bộ nhớ, mất khi tắt server (đăng ký lại sau mỗi lần khởi động; tên đã có thì `/auth/register` trả 409, dùng `/auth/login`).
 
-Thử nhanh luồng SSE:
+Thử nhanh luồng SSE (đăng ký → tạo hội thoại → hỏi):
 ```bash
-CID=$(python -c "import uuid; print(uuid.uuid4())")
-CONV=$(curl -s -X POST localhost:8000/api/v1/conversations -H "X-Client-Id: $CID" | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
-curl -N -X POST localhost:8000/api/v1/conversations/$CONV/messages \
-  -H "X-Client-Id: $CID" -H "Accept: text/event-stream" -H "Content-Type: application/json" \
+API=http://127.0.0.1:8000/api/v1
+TOKEN=$(curl -s -X POST $API/auth/register -H "Content-Type: application/json" \
+  -d '{"username": "thu.nghiem", "password": "mat-khau-123"}' | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+AUTH="Authorization: Bearer $TOKEN"
+CONV=$(curl -s -X POST $API/conversations -H "$AUTH" | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
+curl -N -X POST $API/conversations/$CONV/messages \
+  -H "$AUTH" -H "Accept: text/event-stream" -H "Content-Type: application/json" \
   -H "X-Mock-Scenario: queued" -d '{"content": "Thoi han cap giay phep?"}'
 ```
 

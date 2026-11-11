@@ -186,3 +186,40 @@ Nhóm cho biết (2026-11-11): sau S4 sẽ host cho khoảng 6 giảng viên dù
 
 ### Sign-off
 - Người duyệt: … | Ngày: … | Ghi chú: (S1 chưa xong — sign-off sau parity)
+
+## SA — Tài khoản người dùng (contract v2.0.0) (2026-11-11 → 2026-11-11)
+Theo PRD 2.1 mục 13, thứ tự là S0 → SA → S1. S1 đang tạm dừng vì chờ đầu vào, nên người dùng cho làm SA ngay (2026-11-11). C1–C3 (nhánh tình huống) để quyết sau S2.
+### Đã làm
+- **Chuẩn bị:** chép `artifacts/prd/v2.1/PRD.md` đè lên `docs/PRD.md`; `CLAUDE.md` đổi "PRD v2.0" thành v2.1.
+- **A.1:** `contract/openapi.yaml` là 2.0.0, đủ điều kiện làm SA.
+- **A.2:** `core/security.py` gom phần argon2 và JWT HS256 cho cả user lẫn admin. Token có claim `aud` (`user` hoặc `admin`), nên ngay cả khi hai secret vô tình giống nhau thì token loại này vẫn không dùng được cho loại kia. Thêm Settings: `USER_JWT_SECRET`, `USER_TOKEN_TTL_HOURS` = 12, `USER_TOKEN_TTL_REMEMBER_DAYS` = 30, `USER_LOGIN_RATE_LIMIT` và `REGISTER_RATE_LIMIT` (cả hai 5/phút). `API_VERSION` = 2.0.0.
+- **A.3:** bỏ hẳn `X-Client-Id` khỏi deps, CORS, mã lỗi và test. Thêm dependency `get_current_user`, dùng scheme `UserBearer`. `/documents` và `/units/*` giờ cũng phải đăng nhập.
+- **A.4:** `/auth/register` (trả 201, đăng nhập luôn như `remember = true`; tên đăng nhập được trim và chuyển chữ thường trước khi kiểm pattern; trùng tên thì 409 `USERNAME_TAKEN`), `/auth/login` (tên sai hay mật khẩu sai đều báo chung `INVALID_CREDENTIALS`, và tốn cùng thời gian xử lý), `/auth/me`. Rate limit đăng nhập theo username, đăng ký theo IP; ở mock bộ đếm nằm trong bộ nhớ, IP không bị lưu hay ghi log.
+- **A.5:** mock lưu user trong bộ nhớ; hội thoại, tin nhắn và phản hồi đều lọc theo `user_id` (của người khác thì 404). Thêm `/documents/{doc_id}/outline`: dựng cây Chương → Mục → Điều từ `data/corpus/units.jsonl`, đọc file lần đầu có người gọi; không có file thì dùng `contract/examples/document_outline.json`. Văn bản không tồn tại hoặc không có toàn văn thì 404.
+- **A.6:** ORM `User` + migration `0002`: tạo bảng `users`, xoá các hội thoại thử cũ, thay `client_id` bằng `user_id` (FK sang `users`, `ON DELETE CASCADE`, có index). Đã chạy upgrade → downgrade → upgrade trên Postgres thật; `alembic check` không thấy khác biệt.
+- **A.7:** `tests/api/test_auth.py` (19 test), `tests/unit/test_outline.py`, test outline trong `test_system.py`, test contract đủ 22 endpoint. Mọi test api giờ đăng ký một user mới để lấy token.
+- Theo ghi chú chuẩn bị host: tắt `/docs`, `/redoc` và `/openapi.json` khi `APP_ENV=demo` (có test).
+- README: ví dụ curl đi theo luồng đăng ký → tạo hội thoại → hỏi.
+
+### DoD (PRD 2.1, SA)
+- [x] Test contract pass với v2.0.0 (22 endpoint; schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`).
+- [x] Luồng đăng ký → đăng nhập → hỏi → xem lịch sử chạy được ở mock. Đã smoke test qua HTTP thật: SSE đủ chuỗi sự kiện; không có token thì 401.
+- [x] Token người dùng gọi `/admin/*` → 401, và token admin gọi endpoint người dùng → 401 (`test_tokens_do_not_cross_over`).
+- [x] Tài nguyên của người khác → 404.
+- [x] `X-Client-Id` không còn trong code (`grep` không ra kết quả nào ngoài migration 0001 và 0002).
+
+### Kết quả kiểm tra
+- ruff check + format: pass | pytest (như CI): **236 passed / 0 failed** (15 test đỏ trước đây đã hết) | pytest -m integration: 8 passed | validate_examples: 67 payload, 0 lỗi.
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- Rate limit đăng ký lấy IP từ `request.client.host`. Đứng sau nginx/tunnel thì đây là IP của proxy, nên mọi người dùng chung một bộ đếm. Trong code đã ghi `shortcut:` và đề xuất xử lý có ở mục "Đề xuất" của S1 (điểm 3).
+- Mock chỉ giữ user trong bộ nhớ: khởi động lại server thì token cũ báo 401 và frontend phải đăng ký lại. Đúng thiết kế mock; bảng `users` thật được dùng từ S2.
+- Mức rate limit 5/phút cho đăng nhập và đăng ký là tôi tự chọn (contract không quy định con số). Nhóm muốn đổi thì sửa trong `.env`.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Bật/tắt đăng ký (`REGISTRATION_ENABLED`): xem điểm 4 trong mục "Đề xuất" của S1. Cần thêm mã lỗi vào contract.
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
+
+**Sau SA: quay lại S1 (vẫn chờ 4 đầu vào của nhóm).**

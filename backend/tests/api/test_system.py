@@ -129,3 +129,8 @@ def test_mock_header_not_in_openapi(client: TestClient) -> None:
 
 def test_docs_page(client: TestClient) -> None:
     assert client.get("/docs").status_code == 200
+
+
+def test_dev_tools_off_in_demo(make_client: Callable[..., TestClient]) -> None:
+    client = make_client(app_env="demo", validate=False)
+    assert [client.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 404]
