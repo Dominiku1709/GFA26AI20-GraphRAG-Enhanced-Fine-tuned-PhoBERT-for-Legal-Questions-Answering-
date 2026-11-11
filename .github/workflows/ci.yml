@@ -34,3 +34,41 @@ jobs:
 
       - name: Tests
         run: uv run pytest -m "not integration and not parity"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint and format
+        run: |
+          npm run lint
+          npx prettier --check .
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Generated API types match the contract
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+
+      - name: Tests
+        run: npm run test
+
+      - name: Build without MSW
+        run: |
+          npm run build
+          npm run check:no-msw
