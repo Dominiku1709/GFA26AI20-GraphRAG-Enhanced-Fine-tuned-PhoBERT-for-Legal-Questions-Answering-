@@ -166,5 +166,23 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - Còn để ngỏ: có dừng ở Pha A hay không (quyết sau parity lần 1); chưa có git remote nên CI trên GitHub vẫn chưa kiểm.
 - Dọn file thừa (2026-11-11, người dùng yêu cầu): xoá `PRD.md` ở gốc (trùng từng byte với `docs/PRD.md` v1.0 trong file zip bootstrap, nên zip được giữ làm bản lưu duy nhất của PRD 1.0); xoá `data/qa/qa_dev.jsonl` (trùng bản ở `backend/tests/parity/`, vị trí theo PRD mục 3); bỏ `.gitkeep` ở `tests/integration/` và `tests/parity/` vì thư mục đã có file. Giữ `init_dirs.*` vì PRD mục 7 liệt kê.
 
+### Đề xuất (ngoài PRD, chưa làm) — chuẩn bị cho việc host sau S4
+Nhóm cho biết (2026-11-11): sau S4 sẽ host cho khoảng 6 giảng viên dùng cùng lúc, có thể truy cập từ xa qua Cloudflare Tunnel (tên miền + HTTPS) → nginx trên máy demo. Giờ chưa viết code host; dưới đây là kết quả rà code hiện tại và các điểm nhóm cần chốt.
+
+**Đã đạt, không cần sửa:**
+- Mọi địa chỉ, cổng, URL đều đọc từ `Settings`/`.env`. Mặc định là `127.0.0.1`.
+- Compose chỉ mở cổng của postgres, neo4j, redis (và cả api) trên `127.0.0.1`.
+- SSE có `Cache-Control: no-cache` và `X-Accel-Buffering: no`, gửi heartbeat `: ping` mỗi 15 giây. Cloudflare cắt kết nối im lặng sau khoảng 100 giây nên 15 giây là đủ.
+
+**Cần nhóm chốt:**
+1. **`/docs`, `/redoc`, `/openapi.json` ở `APP_ENV=demo`.** Hiện ba trang này luôn bật. Đề xuất: tắt khi chạy demo. Việc nhỏ, có thể làm luôn trong SA.
+2. **Chỉ chạy 1 worker uvicorn.** Hàng đợi, semaphore và rate limit ở chế độ mock nằm trong bộ nhớ của tiến trình; chạy nhiều worker thì mỗi worker có hàng đợi riêng và GPU sẽ bị gọi song song. Đề xuất: ghi rõ "1 worker" trong PRD host. Rate limit chuyển sang Redis đúng như S3.
+3. **IP thật khi đứng sau proxy.** D29 tính rate limit `/auth/register` theo IP. Đứng sau nginx + tunnel thì mọi request đều mang IP `127.0.0.1`, nên mọi người dùng chung một bộ đếm. Cần lấy IP từ `CF-Connecting-IP` / `X-Forwarded-For`, nhưng **chỉ tin header này khi request đến từ proxy đã biết** (uvicorn `--proxy-headers --forwarded-allow-ips`). Danh sách proxy tin cậy nên đưa vào Settings.
+4. **Bật/tắt đăng ký.** Đề xuất thêm `REGISTRATION_ENABLED` (mặc định `true`) để nhóm cấp sẵn tài khoản. Contract v2.0.0 chưa có mã lỗi cho trường hợp đăng ký đang tắt (ví dụ 403 `REGISTRATION_DISABLED`), và `/meta` chưa có cờ để frontend ẩn nút đăng ký. Cần tăng version contract, nhóm quyết.
+5. **Không cho chạy demo với secret mặc định.** Đề xuất: khi `APP_ENV=demo`, app không khởi động nếu `USER_JWT_SECRET`, `ADMIN_JWT_SECRET` hoặc các mật khẩu DB còn để giá trị mẫu `change-me…`.
+6. **`/admin/*` mở ra Internet.** Đã có JWT riêng và rate limit đăng nhập. Nhóm cân nhắc có giới hạn thêm ở nginx không, ví dụ chỉ cho IP của nhóm.
+7. **Tải khi 6 người hỏi cùng lúc.** Hỏi tra cứu thì hàng đợi 8 chỗ là đủ. Hỏi tình huống (30–60 giây/câu) thì 6 câu cùng lúc có thể vượt mốc chặn ETA 150 giây (D28), và vài người sẽ nhận 503 `BUSY`. Load test S4 nên có kịch bản 6 người dùng để có số liệu thật.
+8. **CORS.** Nếu nginx phục vụ cả frontend lẫn API trên cùng một tên miền thì CORS không cần thiết; nếu tách tên miền thì chỉ cần đặt `FRONTEND_ORIGINS`. Không phải sửa code.
+
 ### Sign-off
 - Người duyệt: … | Ngày: … | Ghi chú: (S1 chưa xong — sign-off sau parity)
