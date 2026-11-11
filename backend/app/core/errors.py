@@ -15,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 
 class ErrorCode(StrEnum):
-    CLIENT_ID_REQUIRED = "CLIENT_ID_REQUIRED"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     INPUT_EMPTY = "INPUT_EMPTY"
     INPUT_TOO_LONG = "INPUT_TOO_LONG"
@@ -26,6 +25,7 @@ class ErrorCode(StrEnum):
     ENGINE_NOT_READY = "ENGINE_NOT_READY"
     UNAUTHORIZED = "UNAUTHORIZED"
     INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
+    USERNAME_TAKEN = "USERNAME_TAKEN"
     INTERNAL = "INTERNAL"
 
 
@@ -92,8 +92,8 @@ _HTTP_STATUS_CODES = {
 async def _http_error_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)
     if exc.status_code == 400:
-        # FastAPI raises 400 for a body it cannot decode (e.g. not UTF-8); the contract keeps 400 for
-        # CLIENT_ID_REQUIRED only, so an unreadable body is an ordinary validation error.
+        # FastAPI raises 400 for a body it cannot decode (e.g. not UTF-8); the contract has no 400,
+        # so an unreadable body is an ordinary validation error.
         return error_response(ErrorCode.VALIDATION_ERROR, MSG_VALIDATION, 422)
     if exc.status_code in _HTTP_STATUS_CODES:
         code, message = _HTTP_STATUS_CODES[exc.status_code]

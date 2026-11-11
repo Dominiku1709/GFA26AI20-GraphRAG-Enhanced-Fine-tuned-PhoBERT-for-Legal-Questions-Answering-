@@ -1,9 +1,8 @@
-from uuid import uuid4
-
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import API
+from tests.helpers import auth_headers
 
 
 def test_create_without_body(client: TestClient, headers: dict[str, str]) -> None:
@@ -18,17 +17,17 @@ def test_create_with_title(client: TestClient, headers: dict[str, str]) -> None:
     assert body["title"] == "Giấy phép ANM"
 
 
-@pytest.mark.parametrize("value", [None, "", "not-a-uuid"])
-def test_client_id_required(client: TestClient, value: str | None) -> None:
-    headers = {} if value is None else {"X-Client-Id": value}
+@pytest.mark.parametrize("value", [None, "Bearer ", "Bearer garbage", "Basic dXNlcjpwYXNz"])
+def test_token_required(client: TestClient, value: str | None) -> None:
+    headers = {} if value is None else {"Authorization": value}
     response = client.post(f"{API}/conversations", headers=headers)
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "CLIENT_ID_REQUIRED"
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_client_id_checked_before_body(client: TestClient) -> None:
+def test_token_checked_before_body(client: TestClient) -> None:
     response = client.post(f"{API}/conversations", json={"title": "x" * 500})
-    assert response.json()["error"]["code"] == "CLIENT_ID_REQUIRED"
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
 def test_create_title_too_long(client: TestClient, headers: dict[str, str]) -> None:
@@ -50,7 +49,7 @@ def test_list_pagination(client: TestClient, headers: dict[str, str]) -> None:
 
 
 def test_list_is_per_client(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
-    other = client.get(f"{API}/conversations", headers={"X-Client-Id": str(uuid4())}).json()
+    other = client.get(f"{API}/conversations", headers=auth_headers(client)).json()
     assert other["items"] == []
     assert [c["id"] for c in client.get(f"{API}/conversations", headers=headers).json()["items"]] == [conversation_id]
 
@@ -80,7 +79,7 @@ def test_rename_invalid(client: TestClient, headers: dict[str, str], conversatio
 
 
 def test_other_client_gets_404(client: TestClient, conversation_id: str) -> None:
-    other = {"X-Client-Id": str(uuid4())}
+    other = auth_headers(client)
     url = f"{API}/conversations/{conversation_id}"
     assert client.get(url, headers=other).status_code == 404
     assert client.patch(url, json={"title": "x"}, headers=other).status_code == 404

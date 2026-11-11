@@ -26,30 +26,30 @@ def test_request_id_generated_and_echoed(client: TestClient) -> None:
 def test_meta(client: TestClient) -> None:
     body = client.get(f"{API}/meta").json()
     assert body["qa_mode"] == "mock"
-    assert body["api_version"] == "1.1.0"
+    assert body["api_version"] == "2.0.0"
     assert body["prompt_sha"] == "b1907aa72cee"
     assert body["config_version"] == "b4c24a0975c8"
     assert body["limits"] == {"max_question_chars": 1000, "questions_per_minute": 10, "max_queue": 8}
     assert body["texts"] == example_json("meta.json")["texts"]
 
 
-def test_documents(client: TestClient) -> None:
-    body = client.get(f"{API}/documents").json()
+def test_documents(client: TestClient, headers: dict[str, str]) -> None:
+    body = client.get(f"{API}/documents", headers=headers).json()
     assert body == example_json("documents.json")
 
 
-def test_unit_from_example(client: TestClient) -> None:
-    assert client.get(f"{API}/units/ND332_2026.D9.K5").json() == example_json("unit.json")
+def test_unit_from_example(client: TestClient, headers: dict[str, str]) -> None:
+    assert client.get(f"{API}/units/ND332_2026.D9.K5", headers=headers).json() == example_json("unit.json")
 
 
-def test_unit_from_citation(client: TestClient) -> None:
-    body = client.get(f"{API}/units/L116_2025.D7.K2.Pg").json()
+def test_unit_from_citation(client: TestClient, headers: dict[str, str]) -> None:
+    body = client.get(f"{API}/units/L116_2025.D7.K2.Pg", headers=headers).json()
     assert (body["level"], body["number"], body["parent_id"]) == ("point", "g", "L116_2025.D7.K2")
 
 
-def test_unit_not_found(client: TestClient) -> None:
+def test_unit_not_found(client: TestClient, headers: dict[str, str]) -> None:
     for unit_id in ("L91_2025.D999", "bad id!"):
-        response = client.get(f"{API}/units/{unit_id}")
+        response = client.get(f"{API}/units/{unit_id}", headers=headers)
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "NOT_FOUND"
 
@@ -82,12 +82,12 @@ def test_cors(client: TestClient) -> None:
         headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "X-Client-Id, Content-Type, X-Mock-Scenario",
+            "Access-Control-Request-Headers": "Authorization, Content-Type, X-Mock-Scenario",
         },
     )
     assert preflight.status_code == 200
     allowed = preflight.headers["access-control-allow-headers"].lower()
-    assert "x-client-id" in allowed and "x-mock-scenario" in allowed
+    assert "authorization" in allowed and "x-mock-scenario" in allowed
     response = client.get(f"{API}/health", headers={"Origin": "http://localhost:5173"})
     exposed = response.headers["access-control-expose-headers"].lower()
     assert "x-request-id" in exposed and "retry-after" in exposed

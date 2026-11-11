@@ -1,6 +1,5 @@
 from collections.abc import Callable, Iterator
 from typing import Any
-from uuid import uuid4
 
 import httpx
 import pytest
@@ -9,12 +8,13 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
-from tests.helpers import validate_response
+from tests.helpers import auth_headers, validate_response
 
 API = "/api/v1"
 ADMIN_USERNAME = "phuc"
 ADMIN_PASSWORD = "mat-khau-thu-nghiem"
 JWT_SECRET = "test-secret-at-least-32-bytes-long-xxxxxxxx"
+USER_JWT_SECRET = "test-user-secret-at-least-32-bytes-long-yyyy"
 
 
 @pytest.fixture(scope="session")
@@ -34,6 +34,7 @@ def make_settings(admin_accounts: str) -> Callable[..., Settings]:
             "mock_delay_max": 0,
             "admin_accounts": admin_accounts,
             "admin_jwt_secret": JWT_SECRET,
+            "user_jwt_secret": USER_JWT_SECRET,
             "frontend_origins": "http://localhost:5173",
         }
         values.update(overrides)
@@ -71,13 +72,8 @@ def client(make_client: Callable[..., TestClient]) -> TestClient:
 
 
 @pytest.fixture
-def client_id() -> str:
-    return str(uuid4())
-
-
-@pytest.fixture
-def headers(client_id: str) -> dict[str, str]:
-    return {"X-Client-Id": client_id}
+def headers(client: TestClient) -> dict[str, str]:
+    return auth_headers(client)
 
 
 @pytest.fixture

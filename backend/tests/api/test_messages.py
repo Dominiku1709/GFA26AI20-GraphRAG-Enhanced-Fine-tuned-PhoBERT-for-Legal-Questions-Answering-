@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import API
-from tests.helpers import assert_matches, event_shape, example_json, example_sse, parse_sse
+from tests.helpers import assert_matches, auth_headers, event_shape, example_json, example_sse, parse_sse
 
 QUESTION = "Nộp xong bộ hồ sơ xin giấy phép bán sản phẩm an ninh mạng thì chờ bao lâu Bộ Công an trả lời?"
 SSE = {"Accept": "text/event-stream"}
@@ -133,14 +133,16 @@ def test_busy(client: TestClient, headers: dict[str, str], conversation_id: str)
     assert client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()["items"] == []
 
 
-def test_scenario_from_settings(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+def test_scenario_from_settings(make_client: Callable[..., TestClient]) -> None:
     client = make_client(mock_scenario="refused")
+    headers = auth_headers(client)
     conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
     assert ask(client, conversation_id, headers).json()["status"] == "refused"
 
 
-def test_scenario_header_ignored_in_demo(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+def test_scenario_header_ignored_in_demo(make_client: Callable[..., TestClient]) -> None:
     client = make_client(app_env="demo")
+    headers = auth_headers(client)
     conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
     assert ask(client, conversation_id, headers, scenario="refused").json()["status"] == "answered"
 
@@ -149,8 +151,9 @@ def test_unknown_scenario_header_ignored(client: TestClient, headers: dict[str, 
     assert ask(client, conversation_id, headers, scenario="nonsense").json()["status"] == "answered"
 
 
-def test_random_scenario(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+def test_random_scenario(make_client: Callable[..., TestClient]) -> None:
     client = make_client(mock_scenario="random")
+    headers = auth_headers(client)
     conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
     statuses = {ask(client, conversation_id, headers).json()["status"] for _ in range(12)}
     assert statuses <= {"answered", "fallback", "refused"}
@@ -239,23 +242,25 @@ def test_get_message_scoping(client: TestClient, headers: dict[str, str], conver
         client.get(f"{API}/conversations/{other_conversation}/messages/{answer['id']}", headers=headers).status_code
         == 404
     )
-    other_client = {"X-Client-Id": str(uuid4())}
+    other_client = auth_headers(client)
     url = f"{API}/conversations/{conversation_id}/messages/{answer['id']}"
     assert client.get(url, headers=other_client).status_code == 404
     user = client.get(f"{API}/conversations/{conversation_id}/messages/{answer['reply_to']}", headers=headers).json()
     assert user["role"] == "user"
 
 
-def test_heartbeat(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+def test_heartbeat(make_client: Callable[..., TestClient]) -> None:
     client = make_client(sse_ping_seconds=0.05, mock_delay_min=0.4, mock_delay_max=0.4)
+    headers = auth_headers(client)
     conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
     response = ask(client, conversation_id, headers, sse=True)
     assert ": ping\n\n" in response.text
     assert "ping" in [data for event, data in parse_sse(response.text) if event == ":"]
 
 
-def test_disconnect_keeps_processing(make_client: Callable[..., TestClient], headers: dict[str, str]) -> None:
+def test_disconnect_keeps_processing(make_client: Callable[..., TestClient]) -> None:
     client = make_client(validate=False, mock_delay_min=0.6, mock_delay_max=0.6)
+    headers = auth_headers(client)
     conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
     url = f"{API}/conversations/{conversation_id}/messages"
     with client.stream("POST", url, json={"content": QUESTION}, headers={**headers, **SSE}) as response:

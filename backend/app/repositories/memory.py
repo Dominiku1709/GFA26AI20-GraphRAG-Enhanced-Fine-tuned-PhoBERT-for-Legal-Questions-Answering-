@@ -8,9 +8,17 @@ from uuid import UUID, uuid4
 
 
 @dataclass
+class UserRecord:
+    id: UUID
+    username: str  # trimmed + lowercased
+    password_hash: str
+    created_at: datetime
+
+
+@dataclass
 class ConversationRecord:
     id: UUID
-    client_id: UUID
+    user_id: UUID
     title: str | None
     created_at: datetime
     updated_at: datetime
@@ -63,34 +71,50 @@ class FeedbackRecord:
 
 
 class InMemoryRepository:
-    """Conversations, messages and feedback kept in process memory (lost on restart)."""
+    """Users, conversations, messages and feedback kept in process memory (lost on restart)."""
 
     def __init__(self) -> None:
+        self._users: dict[UUID, UserRecord] = {}
         self._conversations: dict[UUID, ConversationRecord] = {}
         self._messages: dict[UUID, MessageRecord] = {}
         self._conversation_messages: dict[UUID, list[UUID]] = {}
         self._feedback: dict[UUID, FeedbackRecord] = {}
         self._seq = itertools.count(1)
 
+    # ------------------------------------------------------------------ users
+    async def create_user(self, username: str, password_hash: str, now: datetime) -> UserRecord | None:
+        """None when the (already normalized) username is taken."""
+        if await self.get_user_by_username(username) is not None:
+            return None
+        record = UserRecord(id=uuid4(), username=username, password_hash=password_hash, created_at=now)
+        self._users[record.id] = record
+        return record
+
+    async def get_user(self, user_id: UUID) -> UserRecord | None:
+        return self._users.get(user_id)
+
+    async def get_user_by_username(self, username: str) -> UserRecord | None:
+        return next((u for u in self._users.values() if u.username == username), None)
+
     # ------------------------------------------------------------------ conversations
-    async def create_conversation(self, client_id: UUID, title: str | None, now: datetime) -> ConversationRecord:
-        record = ConversationRecord(id=uuid4(), client_id=client_id, title=title, created_at=now, updated_at=now)
+    async def create_conversation(self, user_id: UUID, title: str | None, now: datetime) -> ConversationRecord:
+        record = ConversationRecord(id=uuid4(), user_id=user_id, title=title, created_at=now, updated_at=now)
         self._conversations[record.id] = record
         self._conversation_messages[record.id] = []
         return record
 
-    async def get_conversation(self, client_id: UUID, conversation_id: UUID) -> ConversationRecord | None:
+    async def get_conversation(self, user_id: UUID, conversation_id: UUID) -> ConversationRecord | None:
         record = self._conversations.get(conversation_id)
-        if record is None or record.client_id != client_id or record.deleted_at is not None:
+        if record is None or record.user_id != user_id or record.deleted_at is not None:
             return None
         return record
 
     async def list_conversations(
-        self, client_id: UUID, limit: int, after: tuple[datetime, UUID] | None
+        self, user_id: UUID, limit: int, after: tuple[datetime, UUID] | None
     ) -> list[ConversationRecord]:
         """Most recently updated first; `after` is the (updated_at, id) of the last item of the previous page."""
         records = sorted(
-            (r for r in self._conversations.values() if r.client_id == client_id and r.deleted_at is None),
+            (r for r in self._conversations.values() if r.user_id == user_id and r.deleted_at is None),
             key=lambda r: (r.updated_at, str(r.id)),
             reverse=True,
         )

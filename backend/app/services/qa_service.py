@@ -50,9 +50,9 @@ class QaService:
         self._queue_step = (settings.mock_delay_min + settings.mock_delay_max) / 4
 
     async def submit(
-        self, client_id: UUID, conversation_id: UUID, request: SendMessageRequest, scenario: str
+        self, user_id: UUID, conversation_id: UUID, request: SendMessageRequest, scenario: str
     ) -> Submission:
-        conversation = await self._repo.get_conversation(client_id, conversation_id)
+        conversation = await self._repo.get_conversation(user_id, conversation_id)
         if conversation is None:
             raise not_found(MSG_CONVERSATION_NOT_FOUND)
         if scenario == "busy":

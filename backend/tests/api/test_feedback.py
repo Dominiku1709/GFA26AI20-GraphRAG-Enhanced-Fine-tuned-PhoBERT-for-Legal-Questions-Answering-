@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import API
+from tests.helpers import auth_headers
 
 
 def answer(client: TestClient, headers: dict[str, str], conversation_id: str, scenario: str = "answered") -> dict:
@@ -45,7 +46,7 @@ def test_feedback_not_found(client: TestClient, headers: dict[str, str], convers
     for message_id in (str(uuid4()), message["reply_to"]):  # unknown id, user message
         response = client.put(f"{API}/messages/{message_id}/feedback", json={"score": 1}, headers=headers)
         assert response.status_code == 404
-    other = {"X-Client-Id": str(uuid4())}
+    other = auth_headers(client)
     assert client.put(f"{API}/messages/{message['id']}/feedback", json={"score": 1}, headers=other).status_code == 404
     assert client.delete(f"{API}/messages/{message['id']}/feedback", headers=other).status_code == 404
 

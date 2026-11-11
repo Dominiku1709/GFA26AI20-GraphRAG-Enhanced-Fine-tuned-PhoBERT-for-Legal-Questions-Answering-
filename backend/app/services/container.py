@@ -1,6 +1,7 @@
 """Builds the service graph once per app (in the lifespan)."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from app.core.config import Settings
 from app.repositories.memory import InMemoryRepository
@@ -13,6 +14,7 @@ from app.services.qa_service import QaService
 from app.services.rate_limit import InMemoryRateLimiter
 from app.services.stats_service import MockStatsService
 from app.services.system_service import MockSystemService
+from app.services.user_auth import UserAuth
 
 
 @dataclass
@@ -22,6 +24,7 @@ class Services:
     conversations: ConversationService
     qa: QaService
     admin: AdminAuth
+    users: UserAuth
     stats: MockStatsService
 
     async def aclose(self) -> None:
@@ -44,5 +47,13 @@ def build_mock_services(settings: Settings) -> Services:
         conversations=ConversationService(repo),
         qa=QaService(settings, repo, engine),
         admin=admin,
+        users=UserAuth(
+            repo,
+            settings.user_jwt_secret.get_secret_value(),
+            timedelta(hours=settings.user_token_ttl_hours),
+            timedelta(days=settings.user_token_ttl_remember_days),
+            InMemoryRateLimiter(settings.user_login_rate_limit),
+            InMemoryRateLimiter(settings.register_rate_limit),
+        ),
         stats=MockStatsService(examples),
     )

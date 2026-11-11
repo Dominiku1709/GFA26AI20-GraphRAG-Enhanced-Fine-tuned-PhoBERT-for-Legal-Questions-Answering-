@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.api.deps import ClientIdDep, ServicesDep
+from app.api.deps import CurrentUserDep, ServicesDep
 from app.api.v1.responses import errors
 from app.schemas.conversation import Conversation, ConversationCreate, ConversationPage, ConversationUpdate
 
@@ -17,47 +17,47 @@ Cursor = Annotated[str | None, Query(description="Opaque value copied from `next
     "/conversations",
     status_code=status.HTTP_201_CREATED,
     operation_id="createConversation",
-    summary="Create a conversation for the current client",
-    responses=errors(400, 422),
+    summary="Create a conversation for the current user",
+    responses=errors(401, 422),
 )
 async def create_conversation(
-    services: ServicesDep, client_id: ClientIdDep, body: ConversationCreate | None = None
+    services: ServicesDep, user: CurrentUserDep, body: ConversationCreate | None = None
 ) -> Conversation:
-    return await services.conversations.create(client_id, body.title if body else None)
+    return await services.conversations.create(user.id, body.title if body else None)
 
 
 @router.get(
     "/conversations",
     operation_id="listConversations",
-    summary="Conversations of the current client, most recently updated first",
-    responses=errors(400, 422),
+    summary="Conversations of the current user, most recently updated first",
+    responses=errors(401, 422),
 )
 async def list_conversations(
-    services: ServicesDep, client_id: ClientIdDep, limit: Limit = 20, cursor: Cursor = None
+    services: ServicesDep, user: CurrentUserDep, limit: Limit = 20, cursor: Cursor = None
 ) -> ConversationPage:
-    return await services.conversations.list(client_id, limit, cursor)
+    return await services.conversations.list(user.id, limit, cursor)
 
 
 @router.get(
     "/conversations/{conversation_id}",
     operation_id="getConversation",
     summary="One conversation",
-    responses=errors(400, 404),
+    responses=errors(401, 404),
 )
-async def get_conversation(services: ServicesDep, client_id: ClientIdDep, conversation_id: UUID) -> Conversation:
-    return await services.conversations.get(client_id, conversation_id)
+async def get_conversation(services: ServicesDep, user: CurrentUserDep, conversation_id: UUID) -> Conversation:
+    return await services.conversations.get(user.id, conversation_id)
 
 
 @router.patch(
     "/conversations/{conversation_id}",
     operation_id="updateConversation",
     summary="Rename a conversation",
-    responses=errors(400, 404, 422),
+    responses=errors(401, 404, 422),
 )
 async def update_conversation(
-    services: ServicesDep, client_id: ClientIdDep, conversation_id: UUID, body: ConversationUpdate
+    services: ServicesDep, user: CurrentUserDep, conversation_id: UUID, body: ConversationUpdate
 ) -> Conversation:
-    return await services.conversations.rename(client_id, conversation_id, body.title)
+    return await services.conversations.rename(user.id, conversation_id, body.title)
 
 
 @router.delete(
@@ -66,8 +66,8 @@ async def update_conversation(
     response_class=Response,
     operation_id="deleteConversation",
     summary="Delete a conversation (soft delete; it disappears from every list immediately)",
-    responses=errors(400, 404),
+    responses=errors(401, 404),
 )
-async def delete_conversation(services: ServicesDep, client_id: ClientIdDep, conversation_id: UUID) -> Response:
-    await services.conversations.delete(client_id, conversation_id)
+async def delete_conversation(services: ServicesDep, user: CurrentUserDep, conversation_id: UUID) -> Response:
+    await services.conversations.delete(user.id, conversation_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

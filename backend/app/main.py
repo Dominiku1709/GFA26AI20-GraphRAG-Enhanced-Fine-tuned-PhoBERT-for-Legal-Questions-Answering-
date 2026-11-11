@@ -17,14 +17,14 @@ from app.services.container import build_mock_services
 
 logger = logging.getLogger(__name__)
 
-CORS_ALLOW_HEADERS = ["X-Client-Id", "Authorization", "Content-Type", "Accept", "X-Request-Id"]
+CORS_ALLOW_HEADERS = ["Authorization", "Content-Type", "Accept", "X-Request-Id"]
 CORS_EXPOSE_HEADERS = ["X-Request-Id", "Retry-After"]
 
 DESCRIPTION = """\
-Contract v1 between the frontend and the serving backend. Source of truth: `contract/openapi.yaml`.
+Contract v2 between the frontend and the serving backend. Source of truth: `contract/openapi.yaml`.
 
-* End users are anonymous and identified by the `X-Client-Id` header (UUID v4 generated once by the frontend).
-* Admins log in with an account listed in the server configuration and use a Bearer JWT.
+* End users register / log in with a username and password and send `Authorization: Bearer <token>`.
+* Admins log in with an account listed in the server configuration and use a separate Bearer JWT.
 * `POST /conversations/{conversation_id}/messages` streams progress as Server-Sent Events when
   `Accept: text/event-stream`; event payloads are the `Sse*` schemas (see `x-sse-events`).
 * The LLM draft is never streamed: the answer is sent once, after citation verification.
@@ -54,6 +54,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description=DESCRIPTION,
         lifespan=lifespan,
         separate_input_output_schemas=False,
+        # demo turns off every dev tool (interactive docs + schema dump)
+        docs_url="/docs" if settings.app_env == "dev" else None,
+        redoc_url="/redoc" if settings.app_env == "dev" else None,
+        openapi_url="/openapi.json" if settings.app_env == "dev" else None,
     )
     app.state.settings = settings
     install_error_handlers(app)

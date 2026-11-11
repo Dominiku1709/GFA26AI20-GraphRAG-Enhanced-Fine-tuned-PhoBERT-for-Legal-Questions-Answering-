@@ -4,12 +4,13 @@ import json
 import re
 from functools import cache
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
-from app.core.config import REPO_DIR
+from app.core.config import API_PREFIX, REPO_DIR
 
 CONTRACT_DIR = REPO_DIR / "contract"
 EXAMPLES_DIR = CONTRACT_DIR / "examples"
@@ -20,6 +21,14 @@ SSE_SCHEMAS = {
     "done": "SseDone",
     "error": "SseError",
 }
+
+
+def auth_headers(client: Any, username: str | None = None, password: str = "mat-khau-123") -> dict[str, str]:
+    """Register a fresh user on this app and return its `Authorization` header."""
+    username = username or f"u_{uuid4().hex[:12]}"
+    response = client.post(f"{API_PREFIX}/auth/register", json={"username": username, "password": password})
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
 @cache

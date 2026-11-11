@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sse_starlette import EventSourceResponse, ServerSentEvent
 
-from app.api.deps import ClientIdDep, ServicesDep, get_mock_scenario, get_settings
+from app.api.deps import CurrentUserDep, ServicesDep, get_mock_scenario, get_settings
 from app.api.v1.conversations import Cursor, Limit
 from app.api.v1.responses import errors
 from app.core.config import Settings
@@ -48,18 +48,18 @@ SSE_STREAM_SCHEMA = {
         "The first page holds the most recent `limit` messages. Items inside a page are in chronological\n"
         "order (oldest first). `next_cursor` points to the page of OLDER messages (scroll up), null when none."
     ),
-    responses=errors(400, 404, 422),
+    responses=errors(401, 404, 422),
 )
 async def list_messages(
     services: ServicesDep,
-    client_id: ClientIdDep,
+    user: CurrentUserDep,
     conversation_id: UUID,
     limit: Limit = 20,
     cursor: Cursor = None,
     include_debug: IncludeDebug = False,
 ) -> MessagePage:
     return await services.conversations.list_messages(
-        client_id, conversation_id, limit, cursor, include_debug=include_debug
+        user.id, conversation_id, limit, cursor, include_debug=include_debug
     )
 
 
@@ -72,19 +72,19 @@ async def list_messages(
     response_description="Answer stream (SSE) or final answer (JSON)",
     responses={
         200: {"content": {"text/event-stream": {"schema": SSE_STREAM_SCHEMA}}},
-        **errors(400, 404, 422, 429, 503),
+        **errors(401, 404, 422, 429, 503),
     },
 )
 async def send_message(
     request: Request,
     services: ServicesDep,
-    client_id: ClientIdDep,
+    user: CurrentUserDep,
     settings: Annotated[Settings, Depends(get_settings)],
     scenario: Annotated[str, Depends(get_mock_scenario)],
     conversation_id: UUID,
     body: SendMessageRequest,
 ) -> AssistantMessage | EventSourceResponse:
-    submission = await services.qa.submit(client_id, conversation_id, body, scenario)
+    submission = await services.qa.submit(user.id, conversation_id, body, scenario)
     if "text/event-stream" not in request.headers.get("accept", ""):
         return await submission.result
     return EventSourceResponse(
@@ -109,13 +109,13 @@ async def _sse_frames(submission: Submission) -> AsyncIterator[dict[str, str]]:
     "/conversations/{conversation_id}/messages/{message_id}",
     operation_id="getMessage",
     summary="One message (used to recover an answer after a dropped stream; poll while `state` is `pending`)",
-    responses=errors(400, 404),
+    responses=errors(401, 404),
 )
 async def get_message(
     services: ServicesDep,
-    client_id: ClientIdDep,
+    user: CurrentUserDep,
     conversation_id: UUID,
     message_id: UUID,
     include_debug: IncludeDebug = False,
 ) -> Message:
-    return await services.conversations.get_message(client_id, conversation_id, message_id, include_debug=include_debug)
+    return await services.conversations.get_message(user.id, conversation_id, message_id, include_debug=include_debug)
