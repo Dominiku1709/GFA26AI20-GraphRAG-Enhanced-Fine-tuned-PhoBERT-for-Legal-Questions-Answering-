@@ -2,13 +2,14 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.2 (giao diện "Thư viện luật" tông đỏ đô + trang chủ công khai — xem phụ lục D) |
-| Ngày | 2026-11-07 |
-| Trạng thái | Sẵn sàng FS0. FS1–FS6 chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
+| Phiên bản | 1.3 (thêm chế độ **"Phân tích tình huống"** — thử nghiệm, contract v2.1.0 — xem phụ lục D) |
+| Ngày | 2026-11-11 (1.2: 2026-11-07) |
+| Trạng thái | Sẵn sàng FS0. FS1–FS6 và **FS6b** (chế độ tình huống) chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
-| Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
-| Nguồn thiết kế | Canvas "LegalQA Mockup", trang **"Thư viện luật (bản chốt)"** và **"Thư viện luật — tối"** (8 màn × 2 theme); bản HTML tĩnh + ảnh chụp: `docs/design/LegalQA-ThuVienLuat/` (`sang/`, `toi/`, ảnh trong `anh-chup/`). Các trang canvas khác (Sáng/Tối cũ, Phong cách, Bảng màu, Đỏ đô — phong cách) là phương án đã loại, **không dùng**. Mọi giá trị cần cho code đã chép vào mục 8 và 9, Claude Code **không cần mở canvas** |
+| Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → `docs/PRD.md` phụ lục B (chỉ phần chế độ tình huống) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
+| Tài liệu liên quan | `docs/PRD.md` (backend) v2.1: mục 8.7 (engine tình huống), phụ lục B (contract v2.1.0) |
+| Nguồn thiết kế | Canvas "LegalQA Mockup", trang **"Thư viện luật (bản chốt)"** và **"Thư viện luật — tối"** (8 màn × 2 theme); bản HTML tĩnh + ảnh chụp: `docs/design/LegalQA-ThuVienLuat/` (`sang/`, `toi/`). Các trang canvas khác (Sáng/Tối cũ, Phong cách, Bảng màu, Đỏ đô — phong cách) là phương án đã loại, **không dùng**. Mọi giá trị cần cho code đã chép vào mục 8 và 9, Claude Code **không cần mở canvas** |
 | Người đọc | Claude Code + nhóm phát triển |
 
 > Mọi phiên phải đọc `CLAUDE.md`, mục 4, mục 13 và `contract/API_CONTRACT.md` trước khi viết code. Frontend **không gọi API ngoài contract**, không tự thêm endpoint, không tự đổi tên trường.
@@ -22,12 +23,15 @@
 Điểm khác biệt phải nổi bật khi demo trước hội đồng:
 - Mỗi câu trả lời có **thẻ căn cứ**; đoạn do **GraphRAG** kéo vào được tô **màu teal (xanh mòng két)** kèm lý do ("Được khoản 4 Điều 12 NĐ 332/2026 dẫn chiếu tới") → minh hoạ RQ2.
 - **Panel chi tiết kỹ thuật**: ngữ cảnh đưa cho LLM, bản nháp đầu bị loại vì lỗi kiểm tra trích dẫn (E/W), token, thời gian → minh hoạ RQ3 và trả lời câu hỏi "làm sao biết hệ thống không bịa".
+- **Thẻ IRAC** (chế độ phân tích tình huống, thử nghiệm): đối chiếu **từng tình tiết** của vụ việc với **từng điều kiện** của quy định, mỗi dòng có đánh giá Đáp ứng / Không đáp ứng / Chưa rõ và chip căn cứ.
+
+**Chế độ phân tích tình huống (thử nghiệm)** — FD21–FD26. Mặc định app ở chế độ **"Tra cứu"** (như v1.2). Người dùng **tự bật** "Phân tích tình huống" bằng công tắc ở composer rồi kể một vụ việc. Backend trích tình tiết (chỉ các trường có tập giá trị đóng), tìm điều luật theo từng vấn đề, phân tích theo khung **IRAC** (Issue – Rule – Application – Conclusion: Vấn đề – Quy định – Áp dụng – Kết luận), kiểm tra định dạng + trích dẫn, rồi trả khối dữ liệu có cấu trúc `case_analysis`. Frontend vẽ thẻ IRAC **từ khối này**, không phân tích `content`. Tính năng chưa được đánh giá định lượng ⇒ mọi chỗ hiển thị có nhãn **"Thử nghiệm"**. Câu tình huống chậm hơn (ước 30–60 giây, **chưa đo**), gọi LLM tối đa 3 lần, rate limit riêng 3 câu/phút. Backend có thể tắt tính năng (`/meta.case_analysis.enabled = false`) ⇒ frontend ẩn công tắc. Không có chế độ tự động nhận diện tình huống.
 
 ### 1.1 Mục tiêu
 | ID | Mục tiêu | Đo bằng |
 |---|---|---|
-| FG1 | Gọi API đúng `contract/openapi.yaml` v2.0.0; type sinh tự động | `npm run gen:api` không tạo diff; `tsc --noEmit` pass |
-| FG2 | Đủ 8 màn theo mockup (gồm trang chủ công khai); chạy với MSW (FS1–FS6), sau đó với backend `QA_MODE=mock` và backend thật (FS7) **không sửa code ngoài cấu hình** | E2E Playwright pass mọi kịch bản ở cả MSW và backend mock |
+| FG1 | Gọi API đúng `contract/openapi.yaml` v2.1.0 (FS1–FS6 chạy được với v2.0.0; FS6b cần v2.1.0); type sinh tự động | `npm run gen:api` không tạo diff; `tsc --noEmit` pass |
+| FG2 | Đủ 8 màn theo mockup (gồm trang chủ công khai); chạy với MSW (FS1–FS6b), sau đó với backend `QA_MODE=mock` và backend thật (FS7) **không sửa code ngoài cấu hình** | E2E Playwright pass mọi kịch bản ở cả MSW và backend mock |
 | FG3 | Luồng SSE đúng contract mục 4: hiện từng bước, xếp hàng có ETA, khôi phục khi rớt mạng, **không bao giờ gửi lại POST** | E2E + unit test reducer |
 | FG4 | Chuyển **Sáng / Tối / Theo hệ thống**, không chớp sai màu khi tải trang | E2E; kiểm tay khi reload |
 | FG5 | Truy cập được: tương phản WCAG AA, dùng được bằng bàn phím, đọc được bằng trình đọc màn hình | axe (Playwright) 0 lỗi mức serious/critical |
@@ -53,6 +57,7 @@
 | FUC8 | Mở panel chi tiết kỹ thuật cho một câu trả lời bất kỳ |
 | FUC9 | Duyệt 16 văn bản, đọc mục lục và nguyên văn từng Điều |
 | FUC10 | Chuyển Sáng / Tối / Theo hệ thống ở mọi màn, kể cả trang chủ và trang đăng nhập |
+| FUC11 | Bật "Phân tích tình huống", kể vụ việc, đọc thẻ IRAC (vấn đề, quy định, đối chiếu tình tiết – điều kiện, kết luận, câu cần hỏi thêm) |
 
 ---
 
@@ -61,6 +66,7 @@
 ### 2.1 Trong phạm vi
 - 8 màn: Trang chủ (công khai), Đăng nhập, Đăng ký, Cuộc trò chuyện mới, Hội thoại (gồm mọi trạng thái câu trả lời), Panel chi tiết kỹ thuật, Tra cứu văn bản, trang 404.
 - Theme Sáng / Tối / Hệ thống.
+- Chế độ phân tích tình huống (thử nghiệm): công tắc chế độ, thẻ IRAC, phần tình huống trong panel kỹ thuật (FS6b).
 - Lớp API có type, xử lý lỗi thống nhất, SSE, xác thực Bearer.
 - Test unit, component, E2E, a11y; Docker image phục vụ bản build.
 
@@ -74,7 +80,10 @@
 | Hội thoại nhiều lượt có ngữ cảnh | Engine single-turn; lịch sử chỉ để hiển thị |
 | Stream từng token câu trả lời | Contract D13: chỉ gửi câu trả lời sau khi kiểm tra trích dẫn |
 | Huỷ câu hỏi đang xử lý | Contract không có endpoint huỷ; server luôn chạy xong |
-| Xoá tài khoản, đổi mật khẩu | Không có trong contract v2.0.0 |
+| Xoá tài khoản, đổi mật khẩu | Không có trong contract v2.1.0 |
+| Chế độ tự động nhận diện tình huống (`auto`) | Backend không hỗ trợ (PRD backend D23: bộ định tuyến regex nhầm 24%) |
+| Đổi LLM khi đang chạy (pilot) | Backend không hỗ trợ (D26) |
+| Hiển thị số liệu chất lượng của chế độ tình huống | Chưa có đánh giá |
 
 ---
 
@@ -82,13 +91,16 @@
 
 | Đầu vào | Vị trí | Cần từ | Cách kiểm |
 |---|---|---|---|
-| API contract **v2.0.0** | `contract/openapi.yaml`, `contract/API_CONTRACT.md`, `contract/examples/` | FS1 | `info.version == 2.0.0`; `python contract/validate_examples.py .` pass |
+| API contract **v2.0.0** (FS1–FS6) / **v2.1.0** (FS6b) | `contract/openapi.yaml`, `contract/API_CONTRACT.md`, `contract/examples/` | FS1 / FS6b | `info.version`; `python contract/validate_examples.py .` pass |
+| Ví dụ chế độ tình huống | `contract/examples/assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (bắt buộc); `assistant_message_case_answered.json` + `sse_case_answered.txt` (**chỉ** từ lần chạy thật S5 với Ollama thật) | FS6b | file tồn tại; thiếu `case_answered` ⇒ MSW dùng `case_fallback` thay (10.9.4) |
 | Corpus (để mock trang tra cứu) | `data/corpus/units.jsonl`, `data/corpus/documents.json` | FS6 | file tồn tại; thiếu ⇒ mock chỉ dùng `unit.json`, `documents.json` trong `contract/examples/` (10.9.5) |
 | Backend chạy `QA_MODE=mock` có auth (contract v2.0.0) | `uv run uvicorn app.main:app` ở `backend/` | **FS7** | `GET /api/v1/health` trả 200; đăng ký + đăng nhập được |
 | Backend thật (Postgres, Neo4j, Redis, Ollama) | máy demo | FS7 (chạy tay) | `/health` → `ok` |
 | Bảng màu, kích thước, nội dung màn hình | mục 8, 9 của tài liệu này | FS1 | — |
 
 - Contract còn ở v1.1.0 ⇒ làm **FS0** trước (phụ lục A). FS0 đã có người làm ⇒ bỏ qua, chỉ kiểm version.
+- Tới FS6b mà contract mới là v2.0.0 ⇒ việc 6b.1 làm **C1 của backend** (áp dụng **đúng** `docs/PRD.md` phụ lục B, như tiền lệ FS0), ghi SESSION_LOG để nhánh backend bỏ qua C1. Contract < 2.0.0 ⇒ **dừng, báo nhóm**.
+- **Tuyệt đối không viết tay** `assistant_message_case_answered.json` hay câu trả lời IRAC giả làm kết quả "answered".
 - FS1–FS6 **không phụ thuộc backend**: mọi request đi qua lớp mock MSW (10.9). Không chờ backend, không sửa code backend.
 - FS7 cần backend S0 (mock có auth). Chưa có ⇒ làm các việc FS7 không cần backend (a11y, Docker, README), **dừng và báo** phần ghép nối.
 
@@ -118,6 +130,12 @@
 | FD18 | Mã MSW nạp bằng `import()` động **chỉ khi** `VITE_API_MOCK === "msw"`; bản build demo không chứa MSW (CI kiểm) | Không lẫn mock vào sản phẩm |
 | FD19 | Phong cách **"Thư viện luật"**, màu chính đỏ đô `#7A1F2B`, màu đồ thị teal; token mục 8.1, chữ mục 8.2 (chốt 07/11/2026) | Nhóm + thầy chọn sau khi so 5 phong cách × 5 tông màu; gắn với chủ đề luật, không "giống AI" |
 | FD20 | `/` là **trang chủ công khai** (giới thiệu đồ án); khu hỏi đáp chuyển sang `/chat`, hội thoại `/chat/:conversationId` | Hội đồng / người xem mở link là thấy giới thiệu trước khi đăng nhập |
+| FD21 | Công tắc chế độ ở composer: **"Tra cứu"** (mặc định) / **"Phân tích tình huống"** + nhãn "Thử nghiệm". Lưu ở store `prefs` trường `mode` nhưng **không persist** (loại khỏi `partialize` của middleware `persist`): mỗi lần tải trang lại về "Tra cứu" | Tính năng thử nghiệm, chậm; tránh người dùng quên đang bật |
+| FD22 | Thẻ IRAC dựng từ `case_analysis` (dữ liệu có cấu trúc). **Không** phân tích `content` để dựng IRAC; không render markdown/HTML (FD6 vẫn áp dụng). `content` chỉ dùng cho nút "Sao chép" và làm phương án hiển thị khi `case_analysis = null` | Contract D27 backend: `content` là văn bản thuần; parse lại dễ lệch |
+| FD23 | Mọi hiển thị của chế độ tình huống có nhãn **"Thử nghiệm"** và dòng "Tính năng mở rộng, chưa được đánh giá định lượng. Không thay thế tư vấn pháp lý." | Chưa đánh giá; tránh người dùng coi nhãn kết luận là tư vấn pháp lý |
+| FD24 | `/meta.case_analysis.enabled = false` (hoặc `/meta` chưa tải xong) ⇒ ẩn công tắc và 2 thẻ câu hỏi mẫu tình huống. Nhận `MODE_UNAVAILABLE` (409) ⇒ đưa công tắc về "Tra cứu", toast "Chế độ phân tích tình huống đang tạm tắt.", `refetch` `/meta` | Backend tắt nhanh được khi demo có sự cố (D30) |
+| FD25 | Giới hạn chờ khôi phục khi rớt mạng (thay "tối đa 3 phút"): `(mode = case_analysis ? 300 : 180) + eta_seconds cuối cùng nhận được` (giây) | Câu tình huống chậm gấp 2–3 lần; có thể phải xếp hàng |
+| FD26 | `GeneratorToggle` vẫn áp dụng ở chế độ tình huống. Chọn "Trích nguyên văn" (`extractive`) ⇒ backend không gọi LLM và luôn trả **khung đối chiếu** (nhãn `no_conclusion`) | PRD backend 8.7.4: `llm = None` ⇒ khung dự phòng |
 
 ---
 
@@ -144,14 +162,14 @@ Trình duyệt
 Composer.submit
  → (chưa có hội thoại) POST /conversations → navigate /chat/:id (replace)
  → thêm tin nhắn user tạm (id tạm) + bong bóng assistant "pending"
- → POST /conversations/:id/messages  Accept: text/event-stream
+ → POST /conversations/:id/messages  {content, generator, mode, debug}  Accept: text/event-stream
      4xx/503 trước khi mở stream → xoá tin tạm, hiện lỗi theo error.code (10.6)
      message.created → thay tin tạm bằng user_message (đã che PII), lưu assistant_message_id
-     status*         → cập nhật stage / queue_position / eta_seconds
+     status*         → cập nhật stage / queue_position / eta_seconds (chế độ tình huống có thêm stage extracting_facts)
      answer          → ghi AssistantMessage vào cache TanStack Query
      done            → kết thúc phiên; invalidate danh sách hội thoại (tiêu đề, thứ tự)
      error           → bong bóng "failed" + nút Thử lại
-     rớt mạng        → có assistant_message_id ? poll 2 s/lần, tối đa 3 phút : tải lại lịch sử
+     rớt mạng        → có assistant_message_id ? poll 2 s/lần, tối đa theo FD25 : tải lại lịch sử
 ```
 
 ### 5.3 Phân lớp
@@ -224,7 +242,7 @@ frontend/
     ├── stores/
     │   ├── theme.ts              # light|dark|system
     │   ├── auth.ts               # token, user, remember
-    │   ├── prefs.ts              # generator, debugMode (persist localStorage["lqa.prefs"])
+    │   ├── prefs.ts              # generator, debugMode (persist localStorage["lqa.prefs"]); mode (KHÔNG persist, FD21)
     │   └── streams.ts            # phiên SSE theo conversationId
     ├── styles/
     │   ├── tokens.css            # :root + .dark (8.1)
@@ -241,13 +259,16 @@ frontend/
     │   ├── chat/                 # NewChatPage, ConversationPage, MessageList, UserBubble, AssistantMessage,
     │   │                         # StageProgress, Composer, GeneratorToggle, CitationChip, CitationCard,
     │   │                         # AnswerContent, StatusBadge, SystemWarningBanner, FeedbackBar, api.ts
-    │   ├── debug/                # DebugPanel, ContextList, IssueList, StatTiles, api.ts
+    │   │                         # components/ModeToggle, CaseAnalysisCard, CaseFactsSummary, ApplicationTable,
+    │   │                         #   CaseLabelBadge, VerdictBadge (9.5.5, 9.6)
+    │   ├── debug/                # DebugPanel, ContextList, IssueList, StatTiles, CaseCheckSection (9.8), api.ts
     │   ├── documents/            # DocumentsPage, DocumentList, OutlineTree, UnitReader, api.ts
     │   └── system/               # HealthPill, useMeta, NotFoundPage
     ├── lib/
     │   ├── citations.ts          # parseCitations (10.5)
     │   ├── format.ts             # ngày, số, thời gian
     │   ├── labels.ts             # nhãn tiếng Việt cho enum (phụ lục B)
+    │   ├── caseLabels.ts         # nhãn tiếng Việt cho enum chế độ tình huống (phụ lục B.2)
     │   └── reason.ts             # câu lý do GraphRAG (contract 5.3)
     ├── mocks/                    # CHỈ nạp khi VITE_API_MOCK=msw (10.9)
     │   ├── browser.ts            # setupWorker(...handlers)
@@ -411,7 +432,7 @@ Nền `--bg-2`. Header: logo + "LegalQA" (trái), nút viền "‹ Quay về tra
 ### 9.4 Cuộc trò chuyện mới (`/chat`)
 - Logo 60 px; H1 (Cormorant 44) "LegalQA sẵn sàng trợ giúp bạn!"; `Ornament`; mô tả "Mỗi câu trả lời đều dẫn tới điều, khoản cụ thể và được kiểm tra trích dẫn trước khi hiển thị."
 - 2 nút viền vàng nền `--surface` (góc vuông): "Hướng dẫn sử dụng LegalQA hiệu quả" (→ `/#cach-hoat-dong`), "{in_force_document_count} văn bản LegalQA hỗ trợ" (→ `/documents`).
-- Lưới 2 cột (1 cột < 640 px) gồm 4 thẻ câu hỏi mẫu (mockup chưa vẽ — dùng kiểu thẻ căn cứ 8.2: `--surface`, viền `--border`, viền trên 3 px `--gold`, nhãn chữ hoa `--gold-strong`, câu hỏi 18 px); bấm thẻ ⇒ **gửi ngay** câu đó:
+- Lưới thẻ câu hỏi mẫu: 3 cột ≥ 1024 px, 2 cột 640–1023 px, 1 cột < 640 px; 6 thẻ (4 tra cứu + 2 tình huống), chỉ còn 4 thẻ khi tính năng tình huống tắt (FD24). Thẻ (mockup chưa vẽ — dùng kiểu thẻ căn cứ 8.2: `--surface`, viền `--border`, viền trên 3 px `--gold`, nhãn chữ hoa `--gold-strong`, câu hỏi 18 px); bấm thẻ ⇒ **gửi ngay** câu đó:
 
 | Nhãn | Câu hỏi |
 |---|---|
@@ -419,6 +440,10 @@ Nền `--bg-2`. Header: logo + "LegalQA" (trái), nút viền "‹ Quay về tra
 | MỨC PHẠT | Mua bán dữ liệu cá nhân trái phép bị phạt bao nhiêu tiền? |
 | THỜI HẠN | Bị lộ dữ liệu khách hàng thì phải báo cho ai trong bao lâu? |
 | HƯỚNG DẪN THI HÀNH | Hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng gồm những gì? |
+| TÌNH HUỐNG | Ứng dụng giao đồ ăn gửi tin nhắn hỏi khách có đồng ý cho dùng dữ liệu để gửi quảng cáo không. Nhiều khách không trả lời, công ty coi như họ đã đồng ý và bắt đầu gửi quảng cáo. Làm vậy có đúng luật không? |
+| TÌNH HUỐNG | Công ty tôi bán danh sách số điện thoại khách hàng cho đối tác với giá 50 triệu đồng, không hỏi ý kiến khách. Như vậy có vi phạm không? |
+
+Thẻ "TÌNH HUỐNG" có thêm nhãn nhỏ "Thử nghiệm" (kiểu nhãn ở 9.6); bấm ⇒ chuyển công tắc sang "Phân tích tình huống" **rồi** gửi. Thẻ tra cứu luôn gửi với `mode = lookup` (và đưa công tắc về "Tra cứu").
 
 - `Composer` ở đáy (9.6).
 
@@ -427,7 +452,7 @@ Nền `--bg-2`. Header: logo + "LegalQA" (trái), nút viền "‹ Quay về tra
 
 **`UserBubble`**: căn phải, rộng tối đa 600 px, nền `--surface-3`, viền 1 px `--border`, góc vuông, chữ `--fg` 19 px, giữ xuống dòng (`white-space: pre-wrap`).
 
-**`AssistantMessage`** — hàng đầu: logo 38 px, "LegalQA" (Cormorant 24/700), `StatusBadge` (nhãn góc vuông, viền + nền `--*-soft`), dòng phụ "{model} · {timings_ms.total/1000} giây" (vd "Qwen3.5-4B · 10,7 giây"; `cache_hit` ⇒ thêm icon ⚡ với tooltip "Trả lời từ bộ nhớ đệm").
+**`AssistantMessage`** — hàng đầu: logo 38 px, "LegalQA" (Cormorant 24/700), `StatusBadge` (nhãn góc vuông, viền + nền `--*-soft`), khi `mode = case_analysis` thêm `CaseLabelBadge` và nhãn "Thử nghiệm" (9.5.5), dòng phụ "{model} · {timings_ms.total/1000} giây" (vd "Qwen3.5-4B · 10,7 giây"; `cache_hit` ⇒ thêm icon ⚡ với tooltip "Trả lời từ bộ nhớ đệm").
 
 | `state` / `status` | Hiển thị |
 |---|---|
@@ -438,6 +463,8 @@ Nền `--bg-2`. Header: logo + "LegalQA" (trái), nút viền "‹ Quay về tra
 | `completed` / `refused` | badge trung tính "Không tìm thấy căn cứ"; không có khối căn cứ |
 | `partial_refusal = true` | thêm badge warn "Trả lời một phần" |
 
+Câu trả lời `mode = case_analysis`: xem **9.5.5** (thay `AnswerContent` bằng `CaseAnalysisCard`; badge và hộp giải thích riêng).
+
 Thứ tự trong một câu trả lời: banner `system_warnings` → khung `effective_note` (nếu khác rỗng, nền `--warn-soft`) → `AnswerContent` → khối "Căn cứ pháp lý ({n})" (Cormorant 24/600, kéo một đường kẻ `--gold` tới hết dòng) → `FeedbackBar`.
 
 #### 9.5.1 `StageProgress`
@@ -446,6 +473,7 @@ Khung rộng tối đa 540 px, nền `--surface`, **khung viền kép trong** (o
 - `regenerating`: thêm dòng warn "Trích dẫn chưa đạt, đang soạn lại…", quay lại bước "Soạn câu trả lời".
 - `fallback`: dòng "Chuyển sang trích nguyên văn điều luật…".
 - Nhãn đầy đủ: contract mục 4.4 (chép vào `lib/labels.ts`).
+- **Chế độ tình huống** (`mode = case_analysis`): danh sách **6 bước** "Phân tích câu hỏi" (`analyzing`) · "Trích tình tiết" (`extracting_facts`) · "Tìm điều luật theo từng vấn đề" (`retrieving`) · "Mở rộng theo đồ thị tri thức" (`expanding_graph`) · "Phân tích IRAC" (`generating`) · "Kiểm tra trích dẫn" (`verifying`). Nhãn stage hiện tại theo phụ lục B.2 (vd `generating` ⇒ "Đang phân tích theo IRAC…"; `regenerating` ⇒ dòng warn "Phân tích chưa đạt kiểm tra, đang soạn lại…", quay lại bước "Phân tích IRAC"; `fallback` ⇒ "Chuyển sang khung đối chiếu…"). Chân khung: "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Phân tích tình huống thường mất 30–60 giây." Nhãn "Thử nghiệm" cạnh nhãn stage. Chế độ lấy từ `AssistantMessage.mode` (có ngay từ lúc `pending`), không lấy từ công tắc.
 
 #### 9.5.2 `AnswerContent` và căn cứ
 - Nội dung chia đoạn theo `\n\n`; trong đoạn giữ `\n` thành xuống dòng.
@@ -463,13 +491,54 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
 - Chọn 👎 ⇒ mở popover tuỳ chọn "Góp ý thêm (không bắt buộc)" textarea ≤ 500 ký tự, nút "Gửi" ⇒ `PUT {score: -1, note}`.
 - Chỉ hiện khi `state = completed` (contract trả 409 `INVALID_STATE` nếu chưa xong).
 
+#### 9.5.5 Câu trả lời chế độ tình huống (`mode = case_analysis`)
+Áp dụng khi `state = completed`. Dùng token và phong cách sẵn có — **không thêm màu mới**.
+
+**Badge và hộp giải thích**
+| `status` | `StatusBadge` | Ghi chú |
+|---|---|---|
+| `answered` | success "Đã kiểm tra trích dẫn" | |
+| `fallback` | trung tính "Khung đối chiếu" (thay "Trích nguyên văn") | hộp giải thích đặt **trong** thẻ, trước mục "Vấn đề" (xem (h)) |
+| `refused` | trung tính "Không tìm thấy căn cứ" | nhãn `out_of_scope`; không khối căn cứ |
+
+Hộp giải thích khi `fallback` (nền `--surface-3`, viền `--border`, chữ nghiêng 16 px):
+- Mặc định: "Bản phân tích của mô hình chưa vượt qua kiểm tra sau 2 lần, nên hệ thống chỉ trình bày khung đối chiếu và nguyên văn căn cứ, không tự kết luận."
+- `generator = extractive` (người dùng chọn, FD26): "Bạn đã chọn chế độ trích nguyên văn: hệ thống chỉ trình bày khung đối chiếu và nguyên văn căn cứ, không tự kết luận."
+- Có `system_warnings` (vd LLM không kết nối được): không hiện hộp này, hiện banner 9.5.3 như chế độ tra cứu.
+
+**`CaseAnalysisCard`** (thay `AnswerContent`; khối "Căn cứ pháp lý" và `FeedbackBar` giữ nguyên bên dưới): nền `--surface`, **khung viền kép trong** (offset −7 px), rộng tối đa 860 px, padding 24–28 px. Thứ tự:
+- (a) Dòng đầu: "Phân tích tình huống" (Cormorant 22/700) · `CaseLabelBadge` · nhãn "Thử nghiệm".
+- (b) `CaseFactsSummary` — nút gập/mở (mặc định **gập**, `aria-expanded`), nhãn "Tình tiết đã nhận diện"; mở ra là các chip chữ 14 px (nền `--surface-3`, viền `--border`, góc vuông): vai trò, loại dữ liệu, mỗi hành vi một chip, sự đồng ý, thu tiền. Bỏ chip có giá trị `unknown` hoặc `null`. Không hiện nguồn (LLM/quy tắc) ở đây.
+- (h) `is_fallback_frame = true` ⇒ hộp giải thích ở trên, đặt **trước** (c).
+- (c) "Vấn đề" (Cormorant 20/600) + đoạn `issue` (20 px, line-height 1,75).
+- (d) "Quy định" + danh sách `rules`; mỗi chuỗi dựng chip bằng `parseCitations` (10.5).
+- (e) "Áp dụng" + **`ApplicationTable`**: `<table>` 3 cột "Tình tiết" | "Điều kiện của quy định" (có chip) | "Đánh giá" (`VerdictBadge`); hàng kẻ `--border`, đầu cột chữ hoa 13/600 `--gold-strong`. Dòng có `verdict = null` (sai dạng): gộp 3 cột, hiện nguyên `line` chữ nghiêng `--fg-muted` + ghi chú nhỏ "Dòng này không đúng định dạng đối chiếu." Dòng có `fact`/`condition` = `null` nhưng có `verdict` ⇒ ô trống hiện "—". < 768 px: mỗi dòng thành một thẻ nhỏ (Tình tiết / Điều kiện / Đánh giá xếp dọc), giữ thứ tự đọc.
+- (f) "Kết luận" + đoạn `conclusion` (có chip).
+- (g) `follow_up_questions` không rỗng ⇒ hộp nền `--warn-soft`, viền `--warn-border`, tiêu đề "Cần làm rõ thêm" (Cormorant 20/600, chữ `--warn-fg`) + danh sách câu hỏi.
+- (i) `label = out_of_scope` ⇒ chỉ hiện (a) + đoạn `/meta.texts.case_refusal`; **không** có (b)–(g).
+- (j) Dòng chân 13 px `--fg-muted`: "Tính năng mở rộng, chưa được đánh giá định lượng. Không thay thế tư vấn pháp lý."
+- Chip trong thẻ IRAC là `CitationChip` hiện có (accent / graph theo `source` của căn cứ); bấm ⇒ cuộn tới `CitationCard` như 9.5.2.
+- `case_analysis = null` (không xảy ra với backend đúng contract) ⇒ hiển thị `content` bằng `AnswerContent` + nhãn "Thử nghiệm", `console.warn`.
+- Nút "Sao chép" dùng `content` (mã thay bằng `(location)` như 9.5.4).
+
+**Màu badge** (luôn có chữ trong badge — màu không phải kênh duy nhất):
+| Badge | Giá trị → màu |
+|---|---|
+| `CaseLabelBadge` | `violation` ⇒ danger · `no_violation` ⇒ success · `obligation_required` ⇒ accent (nền `--accent-soft`, chữ `--accent`) · `needs_more_info` ⇒ warn · `out_of_scope`, `no_conclusion` ⇒ trung tính (`--surface-3`) |
+| `VerdictBadge` | `met` ⇒ success · `not_met` ⇒ danger · `unclear` ⇒ warn |
+| Nhãn "Thử nghiệm" | nền `--warn-soft`, chữ `--warn-fg`, viền `--warn-border`, 12/600 |
+
+Nhãn tiếng Việt: phụ lục B.2 (`lib/caseLabels.ts`). Enum lạ (backend mới hơn) ⇒ hiện mã thô + `console.warn`, **không** crash.
+
 ### 9.6 `Composer`
 - Khung góc vuông, nền `--surface`, **khung ngoài** viền `--gold` (8.2), bóng `--shadow`. Nút "Tuỳ chọn" và nút gửi vuông 44 px; nút gửi nền `--accent-solid` khi gửi được, `--disabled` khi khoá. Chữ nhập 19 px.
 - `textarea` tự cao 2–8 dòng, `aria-label="Câu hỏi"`; placeholder "Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…" (trang mới) / "Hỏi tiếp về Luật BVDLCN hoặc Luật An ninh mạng…" (đang trong hội thoại).
 - Enter = gửi; Shift+Enter = xuống dòng; không gửi khi đang gõ IME (`isComposing`).
-- Hàng công cụ: `GeneratorToggle` ("Mô hình ngôn ngữ" / "Trích nguyên văn", lưu `prefs.generator`) · checkbox "Chế độ kỹ thuật" (`prefs.debugMode`: gửi `debug: true` và tự mở panel cho câu trả lời mới) · bộ đếm "{n} / {max_question_chars} ký tự" (từ `/meta.limits`, đếm sau `trim()`, đổi màu danger khi vượt) · nút gửi (icon mũi tên, `aria-label="Gửi câu hỏi"`).
+- Hàng công cụ: `ModeToggle` (dưới) · `GeneratorToggle` ("Mô hình ngôn ngữ" / "Trích nguyên văn", lưu `prefs.generator`) · checkbox "Chế độ kỹ thuật" (`prefs.debugMode`: gửi `debug: true` và tự mở panel cho câu trả lời mới) · bộ đếm "{n} / {max_question_chars} ký tự" (từ `/meta.limits`, đếm sau `trim()`, đổi màu danger khi vượt) · nút gửi (icon mũi tên, `aria-label="Gửi câu hỏi"`).
 - Khoá gửi khi: rỗng sau trim; vượt giới hạn; hội thoại này đang có phiên SSE; đang đếm ngược `Retry-After`. Khi khoá vì đang xử lý: placeholder "Đang xử lý câu hỏi trước, vui lòng chờ…", composer mờ 70 %.
 - Dòng dưới composer: `/meta.texts.disclaimer`.
+- **`ModeToggle`** (đứng đầu hàng công cụ, trước `GeneratorToggle`): `toggle-group` 2 lựa chọn góc vuông "Tra cứu" | "Phân tích tình huống", bên phải lựa chọn thứ hai là nhãn "Thử nghiệm" (kiểu 9.5.5). `aria-label="Chế độ trả lời"`, mỗi nút `aria-pressed`. Đang chọn: nền `--accent-solid`, chữ `--accent-solid-fg`; không chọn: nền `--surface`, viền `--input-border`. Ẩn theo FD24. Khoá (không đổi được) khi hội thoại đang có phiên SSE. Giá trị gửi kèm request là `mode`.
+- Khi chế độ là "Phân tích tình huống": placeholder "Kể lại tình huống: ai làm gì, với loại dữ liệu nào, có hỏi ý kiến người có dữ liệu không, có thu tiền không…"; dòng gợi ý dưới ô nhập 14 px nghiêng `--fg-muted`: "Mỗi lượt phân tích dùng nhiều tài nguyên; tối đa 3 câu/phút." Giới hạn ký tự không đổi (từ `/meta.limits`).
 
 ### 9.7 Lịch sử hội thoại (`HistorySidebar`)
 - Cột nền `--surface-2`, viền trái `--border`. Nút "＋ Cuộc trò chuyện mới" (→ `/chat`) rộng hết cột, nền `--accent-solid`, khung ngoài; tiêu đề "Gần đây" Cormorant 28.
@@ -491,6 +560,12 @@ Nút 👍 (`aria-label="Câu trả lời hữu ích"`, `aria-pressed`), 👎 (`a
   5. **KIỂM TRA CÂU TRẢ LỜI CUỐI**: badge Đạt/Không đạt; số lỗi E, số cảnh báo W (liệt kê như trên); "Mã được trích" (`cited_ids`, mono).
   6. Chân: "Mô hình {usage.model} · cấu hình {/meta.config_version}".
 - Đang tải ⇒ skeleton; `debug = null` (câu `failed` hoặc `pending`) ⇒ "Chưa có dữ liệu kỹ thuật cho câu trả lời này."
+- **Chế độ tình huống** (`mode = case_analysis`), component `CaseCheckSection`:
+  - Ô thống kê: "Số lần sinh" = `debug.tries` (số lần sinh IRAC, 0–2); thêm ô "Lần gọi LLM" = `usage.llm_calls` (0–3).
+  - Mục 4–5 thay bằng:
+    - (4′) **TÌNH TIẾT ĐÃ NHẬN DIỆN**: bảng Trường / Giá trị (nhãn tiếng Việt, phụ lục B.2) / Nguồn ("Mô hình" | "Quy tắc", từ `facts.source`). Gồm cả lĩnh vực (`domain`) và giá trị `unknown`.
+    - (5′) **KIỂM TRA PHÂN TÍCH** (từ `case_analysis.check`): badge Đạt/Không đạt; `format_issues` (nền `--warn-soft`, mã mono F1–F4 / LLM + phần + `message`); lỗi E (nền `--danger-soft`) và cảnh báo W / KL1 (nền `--warn-soft`), mỗi dòng ghi phần ("Quy định" / "Áp dụng" / "Kết luận") + "Câu {sentence_index}" + `score` khi có; "Mã được trích" (`cited_ids`, mono). Có `last_llm_attempt` ⇒ khối gập "Lần sinh cuối của mô hình (bị loại)" cùng định dạng.
+  - `debug.check = null` và `debug.first_draft = null` là **bình thường** ở chế độ này: không hiện "Chưa có dữ liệu" cho hai mục đó.
 
 ### 9.9 Tra cứu văn bản
 - Kiểu: cột danh sách nền `--surface-2`; vùng đọc nền `--bg-2`; Điều luật đặt trên "trang giấy" `--surface` rộng 820 px, **khung viền kép trong** (offset −10 px), bóng `--shadow`, tiêu đề Điều căn giữa (Cormorant 34/700) + `Ornament`, nội dung 18/1,8 căn đều. Khoản được trích: khối nền `--accent-soft` viền `--accent-border` (trực tiếp) hoặc `--graph-soft` viền `--graph-border` (đồ thị), nhãn nhỏ đậm ở đầu khối. Nút "‹ Điều trước" / "Điều sau ›" viền `--fg`, "Quay lại câu trả lời" nền `--accent-solid`.
@@ -551,7 +626,7 @@ CI chạy `gen:api` rồi `git diff --exit-code src/api/schema.d.ts`. Type cho t
 - Hẹn giờ đăng xuất tự động tại `expiresAt`.
 
 ### 10.4 Phiên SSE (`api/sse.ts` + `stores/streams.ts`)
-`streamAnswer({ conversationId, content, generator, debug, signal, handlers })` dùng `fetchEventSource`:
+`streamAnswer({ conversationId, content, generator, mode, debug, signal, handlers })` dùng `fetchEventSource` (body gửi `mode`, mặc định `"lookup"`):
 - Header: `Content-Type: application/json`, `Accept: text/event-stream`, `Authorization`, `X-Request-Id`.
 - `openWhenHidden: true`.
 - `onopen(res)`: `res.ok` và `content-type` bắt đầu bằng `text/event-stream` ⇒ tiếp tục; ngược lại đọc JSON ⇒ ném `ApiError` (**không** mở stream).
@@ -571,7 +646,7 @@ Tác dụng phụ:
 - `answer`: thay assistant tạm bằng dữ liệu nhận được (`setQueryData`, không refetch).
 - `done`: `invalidateQueries(['conversations'])` và `['conversation', convId]` (tiêu đề tự đặt ở câu hỏi đầu).
 - `error`: đặt assistant `state = failed`, `error = {code, message}`.
-- **Khôi phục**: có `assistantId` ⇒ poll `GET …/messages/{assistantId}` mỗi 2 s khi `state = pending`, dừng khi `completed` / `failed`, tối đa 3 phút (hết giờ ⇒ "Chưa nhận được câu trả lời. Hãy tải lại sau." + nút "Tải lại"); chưa có ⇒ `refetch(['messages', convId])`, câu hỏi chưa có trong lịch sử thì trả nội dung về composer để gửi lại.
+- **Khôi phục**: có `assistantId` ⇒ poll `GET …/messages/{assistantId}` mỗi 2 s khi `state = pending`, dừng khi `completed` / `failed`, tối đa theo **FD25** (hết giờ ⇒ "Chưa nhận được câu trả lời. Hãy tải lại sau." + nút "Tải lại"); chưa có ⇒ `refetch(['messages', convId])`, câu hỏi chưa có trong lịch sử thì trả nội dung về composer để gửi lại.
 - Rời trang khi đang stream ⇒ `abort()` phía client (server vẫn chạy). Khi mở lại hội thoại, mọi tin assistant `state = pending` trong lịch sử ⇒ tự poll như trên.
 - Mỗi hội thoại tối đa **1** phiên đang chạy; các hội thoại khác vẫn gửi được (server tự xếp hàng).
 
@@ -583,6 +658,8 @@ Theo contract 5.2:
 4. Ngoặc có cả token khớp lẫn không khớp ⇒ chip cho token khớp, chữ thường cho phần còn lại.
 5. Trả về mảng `Segment = {type:'text', value} | {type:'cite', id, index}`; `index` = vị trí trong `citations[]` (đánh số từ 1).
 
+Chế độ tình huống: chạy `parseCitations` trên **từng** chuỗi `rules[]`, `condition` (hoặc `line` khi dòng sai dạng) của `application[]`, và `conclusion`; danh sách id tra cứu lấy từ `citations[]` của câu trả lời (đánh số chung với khối "Căn cứ pháp lý").
+
 Unit test tối thiểu: một mã; nhiều mã `[A; B]`; `[A, B]`; mã không tồn tại; ngoặc không phải mã (`[1]`, `[EMAIL]`); mã lặp lại nhiều lần; nội dung không có mã; dữ liệu từ `contract/examples/assistant_message_*.json`.
 
 ### 10.6 Bảng lỗi → giao diện (`api/errors.ts`)
@@ -591,7 +668,8 @@ Unit test tối thiểu: một mã; nhiều mã `[A; B]`; `[A, B]`; mã không t
 | `INPUT_EMPTY`, `INPUT_TOO_LONG` | 422 | gửi câu hỏi | lỗi dưới composer (lẽ ra đã chặn ở client) |
 | `VALIDATION_ERROR` | 422 | mọi nơi | toast "Dữ liệu gửi lên không hợp lệ."; `console.error(details.fields)` |
 | `RATE_LIMITED` | 429 | gửi câu hỏi, đăng nhập, đăng ký | khoá nút, đếm ngược `Retry-After` giây |
-| `BUSY` | 503 | gửi câu hỏi | toast "Hệ thống đang bận, vui lòng thử lại sau {n} giây."; khoá gửi trong `Retry-After` |
+| `BUSY` | 503 | gửi câu hỏi | toast "Hệ thống đang bận, vui lòng thử lại sau {n} giây."; có `details.eta_seconds` ⇒ "Hệ thống đang bận (ước tính chờ {eta} giây), vui lòng thử lại sau {Retry-After} giây."; khoá gửi trong `Retry-After` |
+| `MODE_UNAVAILABLE` | 409 | gửi câu hỏi `mode = case_analysis` | FD24: công tắc về "Tra cứu", toast "Chế độ phân tích tình huống đang tạm tắt.", `refetch` `/meta`; trả nội dung về composer |
 | `ENGINE_NOT_READY` | 503 | gửi câu hỏi | "Hệ thống đang khởi động…", tự gửi lại **một lần** sau `Retry-After` (an toàn vì stream chưa mở) |
 | `NOT_FOUND` | 404 | hội thoại | 9.10 |
 | `INVALID_STATE` | 409 | feedback | toast "Câu trả lời chưa hoàn tất." |
@@ -606,7 +684,7 @@ Unit test tối thiểu: một mã; nhiều mã `[A; B]`; `[A, B]`; mã không t
 ### 10.8 Định dạng
 `lib/format.ts`: `formatDate("2026-08-19") → "19/08/2026"`; `formatSeconds(10703.5) → "10,7 giây"`; `formatMs(20.8) → "20,8 ms"`; `formatInt(2459) → "2.459"`; `formatScore(0.18) → "0,18"`. Dùng `Intl` với `vi-VN` và `timeZone: "Asia/Ho_Chi_Minh"`; có unit test.
 
-### 10.9 Lớp mock MSW (FS1–FS6)
+### 10.9 Lớp mock MSW (FS1–FS6b)
 Mục tiêu: app chạy đầy đủ mọi màn và mọi trạng thái **mà không có backend**, và khi tắt mock thì **không phải sửa dòng code nào** ngoài `src/mocks/`.
 
 #### 10.9.1 Bật / tắt
@@ -654,18 +732,26 @@ Kịch bản hiện tại đọc theo thứ tự: `?scenario=` trên URL → `lo
 | `queued` | 2 sự kiện `queued` (vị trí 2 rồi 1, `eta_seconds` 30 rồi 15, cách nhau 2 s) rồi như `answered` |
 | `drop` | phát `message.created` + 2 `status` rồi **đóng stream không có `done`**; tin assistant ở `pending` trong 2 lần `GET` đầu, lần thứ 3 thành `completed` (= `answered`) |
 | `random` | chọn ngẫu nhiên một trong `answered`, `fallback`, `refused`, `partial_refusal` |
+| `case_answered` | `assistant_message_case_answered.json` + `sse_case_answered.txt`; **chưa có file ⇒ dùng `case_fallback`** và `ScenarioPanel` hiện dòng "Chưa có ví dụ chạy thật" |
+| `case_fallback` | `assistant_message_case_fallback.json` |
+| `case_out_of_scope` | `assistant_message_case_out_of_scope.json` |
+| `case_disabled` | `/meta.case_analysis.enabled = false`; mọi request `mode = case_analysis` ⇒ 409 `MODE_UNAVAILABLE` |
+| `case_rate_limited` | request `mode = case_analysis` ⇒ 429 `RATE_LIMITED`, `Retry-After: 20` |
+
+Chế độ tình huống: handler đọc `mode` trong body. `mode = lookup` (hoặc không gửi) ⇒ như cũ. `mode = case_analysis` ⇒ dùng kịch bản `case_*` đang chọn; nếu kịch bản đang chọn là kịch bản tra cứu (`answered`, `fallback`…) ⇒ dùng `case_answered`. `/meta` mock có `case_analysis {enabled: true, experimental: true, …}` và `texts.case_refusal` (lấy từ ví dụ `meta.json` v2.1.0 nếu có).
 
 Ghi chú: câu trả lời mock **không phụ thuộc câu hỏi** (luôn là ví dụ trong contract); id, `conversation_id`, `reply_to`, thời điểm được thay cho khớp hội thoại hiện tại. Tin assistant được lưu vào `db` với `state = pending` trước `message.created`, cập nhật khi xong — giống backend thật.
 
 #### 10.9.5 SSE và dữ liệu văn bản
 - `sse.ts`: đọc file `sse_*.txt` (import `?raw`), tách khung theo dòng trống, phát qua `ReadableStream` với khoảng cách 300–900 ms giữa các khung (khung `generating` giữ 2–4 s); thêm `: ping` khi một khoảng chờ > 3 s. Response header `Content-Type: text/event-stream`, `Cache-Control: no-cache`.
+- Chế độ tình huống khi **không có** file `.txt`: phát `message.created` → `analyzing` → `extracting_facts` → `retrieving` → `expanding_graph` → `generating` → `verifying` → `answer` → `done`; khoảng cách lâu hơn tra cứu (khung `generating` giữ 4–8 s). Câu trả lời mock giữ nguyên nội dung ví dụ, chỉ thay id, `conversation_id`, `reply_to`, thời điểm.
 - `include_debug=true` ⇒ trả `debug` lấy từ ví dụ có debug; ví dụ không có debug ⇒ dùng `assistant_message_fallback_debug.json` phần `debug` (ghi chú trên UI mock là chấp nhận được).
 - **Văn bản** (`/documents`, `/documents/{id}/outline`, `/units/{id}`): `npm run gen:mock-corpus` (script `tsx`) đọc `../data/corpus/documents.json` và `units.jsonl`, ánh xạ sang schema contract theo `contract/API_CONTRACT.md` mục 9 (cấp `chuong/muc/dieu/khoan/diem` → `chapter/section/article/clause/point`, `con_hieu_luc/het_hieu_luc` → `in_force/expired`, `layer` `chinh/tuy_chon/lich_su` → `core/supplementary/historical`), dựng `location` ("khoản 5 Điều 9 NĐ 332/2026", "điểm g khoản 2 Điều 7 Luật ANM 2025"), `Unit.text` theo contract 8.7, outline Chương → Mục → Điều; ghi `src/mocks/fixtures/corpus.json` (gitignore). Không có `data/corpus` ⇒ script in cảnh báo và mock chỉ phục vụ `documents.json` + `unit.json` trong `contract/examples/`.
 - Mọi object mock được kiểm bằng type contract; `gen:mock-corpus` tự kiểm 5 đơn vị mẫu bằng JSON Schema rút từ `openapi.yaml` (dùng `ajv`) — thêm `ajv` vào devDependencies cho riêng việc này.
 
 #### 10.9.6 Dùng lại trong test
 - Vitest: `src/mocks/node.ts` (`setupServer(...handlers)`) cho component test cần gọi API.
-- Playwright (FS1–FS6): `webServer` chạy `npm run dev:mock`; chọn kịch bản bằng `page.addInitScript(() => localStorage.setItem("lqa.mockScenario", "<kịch bản>"))` hoặc `?scenario=`.
+- Playwright (FS1–FS6b): `webServer` chạy `npm run dev:mock`; chọn kịch bản bằng `page.addInitScript(() => localStorage.setItem("lqa.mockScenario", "<kịch bản>"))` hoặc `?scenario=`.
 
 ---
 
@@ -678,6 +764,7 @@ Ghi chú: câu trả lời mock **không phụ thuộc câu hỏi** (luôn là v
 - Icon trang trí `aria-hidden`; nút chỉ có icon có `aria-label`.
 - `StageProgress` `aria-live="polite"`; toast `role="status"`.
 - Tôn trọng `prefers-reduced-motion`: tắt spinner xoay (thay bằng chấm), tắt cuộn mượt.
+- `ApplicationTable` là `<table>` có `<caption>` ẩn thị giác "Đối chiếu tình tiết với điều kiện" và `<th scope="col">`; trên mobile thành danh sách thẻ nhưng giữ thứ tự đọc. `VerdictBadge`, `CaseLabelBadge` luôn có chữ.
 
 ### 11.2 Hiệu năng
 - Bundle JS ban đầu (gzip) ≤ 250 KB; route Tra cứu và panel kỹ thuật tách chunk.
@@ -702,8 +789,8 @@ Ghi chú: câu trả lời mock **không phụ thuộc câu hỏi** (luôn là v
 ### 12.1 Mức test
 | Loại | Công cụ | Phạm vi | CI? |
 |---|---|---|---|
-| unit | Vitest | `parseCitations`, `streamReducer`, `mapErrorToUi`, `lib/format`, `lib/reason`, store `theme` (tính `dark`), zod schema đăng ký | Có |
-| component | Vitest + Testing Library | `AssistantMessage` với **mọi** file `contract/examples/assistant_message_*.json`; `CitationCard` (2 nguồn); `StageProgress` (mọi stage); `Composer` (bộ đếm, Enter/Shift+Enter, khoá gửi); `ThemeToggle` | Có |
+| unit | Vitest | `parseCitations` (kể cả trên `rules` / `condition` / `conclusion` của ví dụ `case_*`), `streamReducer`, `mapErrorToUi`, `lib/format`, `lib/reason`, store `theme` (tính `dark`), zod schema đăng ký, `caseLabels` (mọi giá trị enum sinh từ schema đều có nhãn), giới hạn chờ FD25, store `prefs` không persist `mode` | Có |
+| component | Vitest + Testing Library | `AssistantMessage` với **mọi** file `contract/examples/assistant_message_*.json`; `CitationCard` (2 nguồn); `StageProgress` (mọi stage); `Composer` (bộ đếm, Enter/Shift+Enter, khoá gửi); `ThemeToggle`; `CaseAnalysisCard` với mọi `assistant_message_case_*.json` đang có; `ApplicationTable` có dòng `verdict = null`; `ModeToggle` (ẩn/hiện theo `/meta`, `aria-pressed`) | Có |
 | e2e (MSW) | Playwright + `npm run dev:mock` | 12.2 | Có |
 | a11y | `@axe-core/playwright` | mọi màn, cả 2 theme | Có |
 | e2e (backend mock) | Playwright + backend `QA_MODE=mock` (`npm run test:e2e:backend`) | 12.2, cùng file spec | Có từ FS7 (job riêng, khởi động backend) |
@@ -711,7 +798,7 @@ Ghi chú: câu trả lời mock **không phụ thuộc câu hỏi** (luôn là v
 
 ### 12.2 Kịch bản E2E
 Một bộ spec chạy được cả hai đích. Helper `useScenario(page, name)` trong `e2e/fixtures.ts`:
-- Đích MSW (FS1–FS6): `page.addInitScript` đặt `localStorage["lqa.mockScenario"]`.
+- Đích MSW (FS1–FS6b): `page.addInitScript` đặt `localStorage["lqa.mockScenario"]`.
 - Đích backend mock (FS7): `page.route('**/api/v1/conversations/*/messages', r => r.continue({ headers: { ...r.request().headers(), 'x-mock-scenario': name } }))`.
 Đích chọn bằng biến môi trường `E2E_TARGET=msw|backend`. Kịch bản chỉ có ở MSW (`drop`, `rate_limited`, `not_ready`) được `test.skip` khi `E2E_TARGET=backend` nếu backend chưa hỗ trợ. **Không** thêm code test vào app.
 
@@ -736,6 +823,13 @@ Một bộ spec chạy được cả hai đích. Helper `useScenario(page, name)
 | E15 | Tra cứu: từ thẻ căn cứ → Điều 9, khoản được tô; mục lục; Điều trước/sau | |
 | E16 | Theme: chọn Tối → reload → vẫn Tối, không có frame sáng (chụp màn hình ngay sau `load`); chọn Hệ thống + `emulateMedia({colorScheme})` | |
 | E17 | 3 viewport: 390 / 1024 / 1440 | không cuộn ngang; sheet mở/đóng được |
+| E18 | Chọn "Phân tích tình huống" → gửi (kịch bản `case_answered`, chưa có ví dụ thật thì `case_fallback`) | thấy stage "Trích tình tiết" → thẻ IRAC + nhãn "Thử nghiệm" |
+| E19 | `case_out_of_scope` | chỉ câu từ chối, không bảng Áp dụng |
+| E20 | `case_fallback` | hộp giải thích khung đối chiếu đặt trước "Vấn đề"; nhãn "Chưa tự kết luận (trích căn cứ)" |
+| E21 | `case_disabled` | công tắc ẩn; gửi tình huống (qua thẻ mẫu khi `/meta` cũ còn trong cache) ⇒ toast, công tắc về "Tra cứu" |
+| E22 | Reload trang | công tắc về "Tra cứu" (không persist) |
+
+E3–E17 phải vẫn pass (chế độ tra cứu không đổi). `case_disabled`, `case_rate_limited` chỉ có ở MSW (mock backend chưa có) ⇒ `test.skip` E21 khi `E2E_TARGET=backend`.
 
 ### 12.3 Dữ liệu test
 Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Người dùng E2E tạo ngẫu nhiên mỗi lần chạy (`e2e_<timestamp>`). Không dùng dữ liệu `qa_test*`.
@@ -834,7 +928,24 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 
 **DoD**: từ một câu trả lời mở được panel kỹ thuật và Điều gốc có khoản được tô; tải lười đúng chunk.
 
-> **Mốc cứng sau FS6**: dừng làm giao diện, ghi "UI hoàn tất với MSW" vào `docs/logs/frontend/FS6.md`. Nhóm chuyển sang PRD backend v2.1 (phụ lục C) và backend S0–S2. **Không** làm thêm tính năng UI trong lúc chờ.
+### FS6b — Chế độ phân tích tình huống (thử nghiệm)
+Điều kiện: FS4–FS6 đã sign-off; PRD v1.3 đã sign-off.
+
+| # | Việc |
+|---|---|
+| 6b.1 | Kiểm `info.version` (mục 3): ≥ 2.1.0 ⇒ `npm run gen:api`; = 2.0.0 ⇒ làm C1 theo **đúng** `docs/PRD.md` phụ lục B, chạy `openapi-spec-validator` + `validate_examples.py`, ghi `API_CONTRACT.md` mục 12 và SESSION_LOG; < 2.0.0 ⇒ dừng. Type mới export ở `src/api/types.ts` |
+| 6b.2 | `lib/caseLabels.ts` (phụ lục B.2) + unit test lặp qua enum sinh từ schema |
+| 6b.3 | `ModeToggle`, `prefs.mode` không persist, `Composer` gửi `mode`, FD24 (ẩn khi tắt, xử lý `MODE_UNAVAILABLE`) |
+| 6b.4 | `StageProgress` chế độ tình huống (9.5.1) |
+| 6b.5 | `CaseAnalysisCard`, `CaseFactsSummary`, `ApplicationTable`, `CaseLabelBadge`, `VerdictBadge`, badge + hộp giải thích (9.5.5) |
+| 6b.6 | `DebugPanel` phần tình huống, `CaseCheckSection` (9.8) |
+| 6b.7 | FD25 giới hạn chờ khôi phục theo chế độ |
+| 6b.8 | MSW: `mode`, kịch bản `case_*`, `/meta.case_analysis` (10.9.4–10.9.5); 2 thẻ câu hỏi mẫu tình huống (9.4) |
+| 6b.9 | Test: unit + component (12.1), E2E E18–E22, chạy lại E3–E17 |
+
+**DoD**: mọi file `assistant_message_case_*.json` đang có render đúng ở cả 2 theme và 3 viewport; công tắc ẩn khi tắt; E18–E22 pass với MSW; E3–E17 vẫn pass; axe 0 lỗi serious/critical; rà code không có chỗ nào parse `content` để dựng IRAC; bản build không chứa MSW.
+
+> **Mốc cứng sau FS6b** (trước đây: sau FS6): dừng làm giao diện, ghi "UI hoàn tất với MSW" vào `docs/logs/frontend/FS6b.md`. Nhóm chuyển sang PRD backend v2.1 (phụ lục C) và backend S0–S2. **Không** làm thêm tính năng UI trong lúc chờ.
 
 ### FS7 — Ghép nối backend, hoàn thiện, đóng gói
 Điều kiện: backend S0 (mock có auth, contract v2.0.0) đã xong. Chưa có ⇒ chỉ làm 7.3–7.6, báo phần còn lại.
@@ -853,7 +964,7 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 ### FS8 — Giao diện admin (tuỳ chọn)
 Đăng nhập admin (`/admin/login`, token riêng `sessionStorage["lqa.admin"]`), danh sách phản hồi (lọc 👍/👎, cursor), trang thống kê (`/admin/stats`, gồm khối `graph`). Chỉ làm khi FS0–FS7 xong và còn thời gian.
 
-**Thứ tự cắt nếu thiếu thời gian**: FS8 → mục lục + Điều trước/sau ở FS6 (giữ trang đọc Điều mở từ thẻ căn cứ) → E2E ở viewport 1024 → popover ghi chú 👎. **Không cắt**: theme Sáng/Tối, `StageProgress`, thẻ căn cứ đồ thị, panel kỹ thuật, khôi phục rớt mạng.
+**Thứ tự cắt nếu thiếu thời gian**: FS8 → **FS6b** (khi đó backend đặt `CASE_ANALYSIS_ENABLED=false`) → mục lục + Điều trước/sau ở FS6 (giữ trang đọc Điều mở từ thẻ căn cứ) → E2E ở viewport 1024 → popover ghi chú 👎. **Không cắt**: theme Sáng/Tối, `StageProgress`, thẻ căn cứ đồ thị, panel kỹ thuật, khôi phục rớt mạng.
 
 ---
 
@@ -863,7 +974,10 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 |---|---|---|
 | Contract v2.0.0 chưa xong | Type sai, phải viết lại lớp API | FS0 làm đầu tiên (0,5 ngày) |
 | MSW lệch backend thật (thứ tự sự kiện, mã lỗi, phân trang) | Lỗi lộ ra muộn ở FS7 | Mock dùng chính `contract/examples/` + type contract; unit test mock; một bộ E2E chạy cả 2 đích |
-| UI kéo dài, lấn thời gian backend | Không kịp parity / demo thật | Mốc cứng sau FS6; thứ tự cắt mục 13 |
+| UI kéo dài, lấn thời gian backend | Không kịp parity / demo thật | Mốc cứng sau FS6b; thứ tự cắt mục 13 |
+| Ví dụ `case_answered` chưa có (chờ S5 chạy Ollama thật) | Không kiểm được thẻ IRAC đầy đủ (có nhãn kết luận thật) | MSW dùng `case_fallback`; component test chạy lại khi có file; **không** viết tay ví dụ |
+| Câu tình huống chậm (30–60 s, chưa đo) | Người dùng tưởng treo | `StageProgress` 6 bước + đồng hồ giây + câu chân "thường mất 30–60 giây"; FD25 |
+| Người dùng tin nhãn kết luận như tư vấn pháp lý | Hiểu sai, rủi ro khi bảo vệ | FD23: nhãn "Thử nghiệm" + câu miễn trừ ở mọi chỗ; không hiện số liệu chất lượng |
 | Logic mock lọt vào bản build | App demo gọi dữ liệu giả | FD18 + `check:no-msw` trong CI |
 | nginx / proxy giữ buffer SSE | Stage hiện dồn cục, timeout | `proxy_buffering off`, `X-Accel-Buffering: no` (backend), heartbeat 15 s |
 | Rớt mạng làm thư viện gửi lại POST | Hỏi trùng, tốn GPU | `onerror` luôn `throw`; E11 |
@@ -882,6 +996,10 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | FQ2 | Thời hạn token: không ghi nhớ / ghi nhớ? | 12 giờ / 30 ngày (backend cấu hình) |
 | FQ3 | Có làm FS8 (admin UI) không? | Không, trừ khi thầy yêu cầu |
 | FQ4 | Câu hỏi mẫu ở trang mới có cần đổi theo bộ DEV đã kiểm tra là trả lời tốt? | Dùng 4 câu ở 9.4; nhóm thay bằng câu đã chạy thử `answered` trước demo |
+| FQ5 | Có hiển thị nhãn kết luận tình huống trong danh sách lịch sử hội thoại không? | Không |
+| FQ6 | Có nút chuyển một câu trả lời tra cứu thành "phân tích tình huống" (gửi lại cùng câu với `mode` mới) không? | Không (ngoài phạm vi) |
+| FQ7 | Giới hạn 1.000 ký tự có đủ cho lời kể tình huống? | Theo backend (PRD Q8: giữ 1.000); frontend chỉ đọc `/meta.limits` |
+| FQ8 | Câu "tối đa 3 câu/phút" ở composer đang viết cứng, `/meta` không có giá trị rate limit | Viết cứng trong `caseLabels.ts`; đổi nếu backend đổi `RATE_LIMIT_CASE` |
 
 ---
 
@@ -995,6 +1113,7 @@ Lý do có `outline`: corpus không có đơn vị gốc cho từng văn bản (
 ---
 
 ## Phụ lục B — Nhãn tiếng Việt (`lib/labels.ts`)
+### B.1 Chung
 Chép từ `contract/API_CONTRACT.md`: mục 4.4 (stage), mục 6 (mọi enum), mục 5.3 (câu lý do GraphRAG). Bổ sung:
 | Khoá | Nhãn |
 |---|---|
@@ -1007,9 +1126,31 @@ Chép từ `contract/API_CONTRACT.md`: mục 4.4 (stage), mục 6 (mọi enum), 
 | `check.failed` | Không đạt |
 | `theme.light` / `theme.dark` / `theme.system` | Sáng / Tối / Theo hệ thống |
 
+### B.2 Chế độ tình huống (`lib/caseLabels.ts` — chép đúng)
+| Nhóm | Nhãn |
+|---|---|
+| `CaseLabel` | `violation` "Có dấu hiệu vi phạm" · `no_violation` "Không vi phạm" · `obligation_required` "Phải thực hiện nghĩa vụ" · `needs_more_info` "Cần thêm thông tin" · `out_of_scope` "Ngoài phạm vi văn bản" · `no_conclusion` "Chưa tự kết luận (trích căn cứ)" |
+| `ApplicationVerdict` | `met` "Đáp ứng" · `not_met` "Không đáp ứng" · `unclear` "Chưa rõ" |
+| `CaseRole` | `controller` "Bên kiểm soát dữ liệu" · `processor` "Bên xử lý dữ liệu" · `third_party` "Bên thứ ba" · `state_agency` "Cơ quan nhà nước" · `data_subject` "Chủ thể dữ liệu" · `unknown` "Chưa rõ" |
+| `CaseDomain` | `general` "Chung" · `advertising` "Quảng cáo" · `employment` "Lao động" · `recruitment` "Tuyển dụng" · `health_insurance` "Sức khoẻ, bảo hiểm" · `banking_finance` "Tài chính, ngân hàng" · `social_media` "Mạng xã hội" · `cloud_computing` "Điện toán đám mây" · `children` "Trẻ em" · `other` "Khác" |
+| `CaseDataType` | `basic` "Dữ liệu cá nhân cơ bản" · `sensitive` "Dữ liệu cá nhân nhạy cảm" · `children` "Dữ liệu của trẻ em" · `biometric` "Dữ liệu sinh trắc học" · `location` "Dữ liệu vị trí" · `unknown` "Chưa rõ" |
+| `CaseAction` | `collection` "Thu thập" · `sharing_disclosure` "Chia sẻ, cung cấp" · `trading` "Mua bán" · `cross_border_transfer` "Chuyển dữ liệu ra nước ngoài" · `breach` "Lộ, lọt dữ liệu" · `advertising` "Quảng cáo" · `deletion` "Xoá, huỷ" · `request_refusal` "Từ chối yêu cầu của chủ thể" · `monitoring` "Giám sát" · `storage` "Lưu trữ" · `consent_withdrawal` "Rút lại sự đồng ý" · `credit_scoring` "Chấm điểm tín dụng" · `document_verification` "Xác thực giấy tờ" · `public_disclosure` "Công khai" |
+| `CaseConsent` | `given` "Có đồng ý" · `not_given` "Không đồng ý" · `silence` "Im lặng (không trả lời)" · `withdrawn` "Đã rút lại" · `unknown` "Chưa rõ" |
+| `paid` | `true` "Có thu tiền" · `false` "Không thu tiền" · `null` (không hiện) |
+| `facts.source` | `llm` "Mô hình" · `rule` "Quy tắc" |
+| `FormatIssueCode` | `F1` "Thiếu mục" · `F2` "Nhãn không hợp lệ" · `F3` "Dòng Quy định không có mã căn cứ" · `F4` "Dòng Áp dụng sai dạng" · `LLM` "Lỗi gọi mô hình" |
+| `CheckIssueCode` (thêm) | `KL1` "Kết luận chắc chắn trong khi mọi tình tiết đều chưa rõ" |
+| `CaseSection` | `rules` "Quy định" · `application` "Áp dụng" · `conclusion` "Kết luận" |
+| Stage (chế độ tình huống) | `extracting_facts` "Đang trích tình tiết…" · `generating` "Đang phân tích theo IRAC…" · `regenerating` "Phân tích chưa đạt kiểm tra, đang soạn lại…" · `fallback` "Chuyển sang khung đối chiếu…" (các stage còn lại dùng nhãn tra cứu) |
+| Status (chế độ tình huống) | `fallback` "Khung đối chiếu" (thay "Trích nguyên văn") |
+| Công tắc | "Tra cứu" · "Phân tích tình huống" · "Thử nghiệm" |
+| Câu cố định | chân thẻ (FD23) · hộp giải thích (9.5.5) · placeholder và gợi ý composer (9.6) · toast FD24 · BUSY có ETA (10.6) |
+
 ---
 
 ## Phụ lục C — Tác động lên PRD backend (`docs/PRD.md` v2.0) — cho nhóm, không phải việc của Claude Code ở nhánh frontend
+**Trạng thái (11/11/2026)**: PRD backend v2.1 đã áp dụng các mục dưới (D21, session SA, bảng `users`). Ghi chú thêm cho v1.3: mock backend (`docs/PRD.md` 10.1) chưa có kịch bản `case_disabled`, `case_rate_limited` ⇒ nếu cần E2E đích backend cho E21 thì nhánh backend bổ sung.
+
 Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0 (FS0) thì làm ngay.
 
 | Mục PRD backend | Đổi thành |
@@ -1032,6 +1173,7 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.3 | 2026-11-11 | **Chế độ "Phân tích tình huống"** (Ch.20B, IRAC, thử nghiệm) theo `docs/PRD.md` v2.1 phụ lục B (contract v2.1.0): FD21–FD26 (công tắc không persist, thẻ IRAC từ `case_analysis`, nhãn "Thử nghiệm", ẩn khi tắt / `MODE_UNAVAILABLE`, giới hạn chờ theo chế độ, bộ sinh `extractive` ⇒ khung đối chiếu); 9.5.5 `CaseAnalysisCard`; `StageProgress` 6 bước; `ModeToggle`; phần tình huống trong panel kỹ thuật; 2 thẻ mẫu tình huống (lưới 6 thẻ); lỗi `MODE_UNAVAILABLE`, `BUSY` có ETA; MSW `case_*`; E18–E22; phiên **FS6b**, mốc cứng dời sang sau FS6b; phụ lục B.2 nhãn |
 | 1.2 | 2026-11-07 | **Chốt giao diện "Thư viện luật" tông đỏ đô** (FD19): thay toàn bộ token 8.1 (thêm nhóm "da bọc sách", teal cho GraphRAG thay cam), kiểu chữ 8.2 (Cormorant Garamond + EB Garamond + IBM Plex Mono, khung viền kép, `Ornament`, góc vuông), logo 8.5; **trang chủ công khai `/`** (FD20, 9.11, E0, FS 3.5) và chuyển chat sang `/chat`, `/chat/:id`; `LeftNav` nền da, `ThemeToggle` lên `TopBar`; bỏ mục "Cài đặt" của mockup; nguồn thiết kế = trang canvas "Thư viện luật" + `LegalQA-ThuVienLuat.zip` |
 | 1.1 | 2026-11-06 | **Làm giao diện trước**: FS1–FS6 không cần backend, mock bằng MSW (FD17, FD18, mục 10.9); bỏ Prism; thêm scripts `dev:mock`, `gen:mock-corpus`, `test:e2e:backend`, `check:no-msw`; kịch bản mock `drop`, `rate_limited`, `not_ready`; một bộ E2E chạy 2 đích (MSW / backend); FS7 thành phiên ghép nối; mốc cứng sau FS6; PRD backend v2.1 (phụ lục C) hoãn tới sau FS6. Contract v2.0.0 (FS0) vẫn làm đầu tiên |
 | 1.0 | 2026-11-06 | Bản đầu |

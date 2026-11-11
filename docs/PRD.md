@@ -2,68 +2,87 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.0 (viết lại, chỉ tập trung vào repo app) |
-| Ngày | 2026-11-06 |
-| Trạng thái | Sẵn sàng triển khai S0 |
-| Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend có đặc tả riêng |
+| Phiên bản | 2.1 |
+| Ngày | 2026-11-11 (2.0: 2026-11-06) |
+| Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
+| Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
+| Contract đích | **v2.1.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
 | Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
 | Người đọc | Claude Code + nhóm phát triển |
 
 > Mọi session phải đọc `CLAUDE.md` và mục 13 trước khi viết code. Repo này **không import, không gọi, không phụ thuộc** bất kỳ repo nào khác; mọi thứ bên ngoài đi vào qua các đầu vào ở mục 3.
 
+**Thay đổi so với 2.0** (chi tiết: phụ lục C):
+1. Người dùng cuối có **tài khoản tối giản** (tên đăng nhập + mật khẩu, JWT), thay cho định danh ẩn danh `X-Client-Id`.
+2. Thêm chế độ **phân tích tình huống** (IRAC) bên cạnh chế độ tra cứu. Chế độ tra cứu và engine đã đóng băng **không đổi**.
+3. Hàng đợi chặn theo thời gian chờ ước lượng; rate limit riêng cho câu tình huống.
+
 ---
 
 ## 1. Sản phẩm
 
-Backend HTTP phục vụ hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15**, **Luật An ninh mạng 116/2025/QH15** và các văn bản hướng dẫn (corpus cố định, mốc 13/09/2026). Mỗi câu hỏi đi qua một **engine đã đóng băng**: phân tích câu hỏi → truy hồi tầng 1 RRF(BM25 + PhoBERT F1-D2-s42) → mở rộng theo đồ thị tri thức (GraphRAG) → sinh câu trả lời bằng Qwen3.5-4B (Ollama) → kiểm tra trích dẫn → sinh lại một lần hoặc trích nguyên văn. Backend bọc engine đó thành dịch vụ nhiều người dùng, lưu trữ bằng cơ sở dữ liệu thật, theo đúng API contract.
+Backend HTTP phục vụ hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15**, **Luật An ninh mạng 116/2025/QH15** và các văn bản hướng dẫn (corpus cố định, mốc 13/09/2026). Có hai chế độ trả lời:
+
+- **Tra cứu** (`lookup`, mặc định) — **engine đã đóng băng**: phân tích câu hỏi → truy hồi tầng 1 RRF(BM25 + PhoBERT F1-D2-s42) → mở rộng theo đồ thị tri thức (GraphRAG) → sinh câu trả lời bằng Qwen3.5-4B (Ollama) → kiểm tra trích dẫn → sinh lại một lần hoặc trích nguyên văn.
+- **Phân tích tình huống** (`case_analysis`, thử nghiệm, người dùng tự bật) — người dùng kể một vụ việc: trích tình tiết có cấu trúc → truy hồi theo từng vấn đề (dùng lại tầng 1 + đồ thị của engine) → LLM phân tích theo khung **IRAC** (Vấn đề – Quy định – Áp dụng – Kết luận) kèm nhãn kết luận sơ bộ → kiểm tra định dạng + trích dẫn → sinh lại một lần hoặc **khung dự phòng** không tự kết luận.
+
+Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài khoản, lưu trữ bằng cơ sở dữ liệu thật, theo đúng API contract.
 
 ### 1.1 Mục tiêu
 | ID | Mục tiêu | Đo bằng |
 |---|---|---|
-| G1 | API đúng `contract/openapi.yaml` v1.1.0 | Test hợp đồng pass; CI xanh |
-| G2 | Dữ liệu trong cơ sở dữ liệu thật: PostgreSQL + pgvector (vector, hội thoại, phản hồi, nhật ký) và Neo4j (đồ thị) | Lúc chạy không đọc file `faiss.index` |
-| G3 | **Câu trả lời trùng engine đã đóng băng** — đổi hạ tầng không được đổi kết quả | Parity 50/50 câu (mục 12.2) |
-| G4 | Phục vụ nhiều người dùng có kiểm soát: hàng đợi, cache, rate limit, báo bận | Load test có p50/p95 (mục 12.4) |
-| G5 | Quyền riêng tư: không tài khoản người dùng, không lưu IP, che PII trước khi ghi | Unit test `privacy`; rà schema DB |
+| G1 | API đúng `contract/openapi.yaml` v2.1.0 | Test hợp đồng pass; CI xanh |
+| G2 | Dữ liệu trong cơ sở dữ liệu thật: PostgreSQL + pgvector (người dùng, vector, hội thoại, phản hồi, nhật ký) và Neo4j (đồ thị) | Lúc chạy không đọc file `faiss.index` |
+| G3 | **Chế độ tra cứu trùng engine đã đóng băng** — đổi hạ tầng và thêm nhánh tình huống không được đổi kết quả tra cứu | Parity 50/50 câu (mục 12.2), chạy lại sau khi thêm nhánh tình huống |
+| G4 | Phục vụ nhiều người dùng có kiểm soát: hàng đợi có ETA, cache, rate limit, báo bận | Load test có p50/p95 (mục 12.4) |
+| G5 | Quyền riêng tư: tài khoản chỉ gồm tên đăng nhập + hash mật khẩu, không email, không lưu IP vào DB/log, che PII trước khi ghi, không lưu lời kể tự do của tình huống | Unit test `privacy`; rà schema DB |
+| G6 | Nhánh tình huống chạy ổn định và **luôn có đường lui**: LLM tắt / lỗi / đầu ra không qua kiểm tra ⇒ khung dự phòng, không bao giờ trả 500 | Test integration (mục 12.1) |
 
 ### 1.2 Không phải mục tiêu
-- Không cải thiện độ chính xác, không train lại, không đổi tham số truy hồi, prompt, model.
-- Không viết frontend trong các session S0–S4.
+- Không cải thiện độ chính xác, không train lại, không đổi tham số truy hồi, prompt, model của chế độ tra cứu.
+- Không **đánh giá chất lượng** nhánh tình huống trong repo này (chỉ kiểm chạy không lỗi và đúng schema).
+- Không viết frontend.
 - Không triển khai cloud; đích chạy là **máy demo** (mục 11.4).
 
 ### 1.3 Use case
 | UC | Mô tả |
 |---|---|
-| UC1 | Frontend sinh `client_id` (UUID v4) → tạo hội thoại |
-| UC2 | Gửi câu hỏi → nhận tiến trình qua SSE (kể cả vị trí và thời gian chờ khi xếp hàng) → nhận câu trả lời **đã qua kiểm tra trích dẫn** + danh sách căn cứ |
-| UC3 | Bấm căn cứ → xem nguyên văn Điều/Khoản/Điểm, văn bản nguồn, hiệu lực |
-| UC4 | Đặt / bỏ 👍👎 kèm ghi chú |
-| UC5 | Xem lại, đổi tên, xoá hội thoại của mình; lấy lại câu trả lời khi rớt mạng |
-| UC6 | Chọn bộ sinh `llm` hoặc `extractive` (không cần GPU) |
-| UC7 | Bật chế độ gỡ lỗi: ngữ cảnh, lý do GraphRAG kéo đoạn vào, kết quả kiểm tra, bản nháp đầu, token, thời gian |
-| UC8 | Admin đăng nhập → xem phản hồi và thống kê vận hành |
+| UC1 | Đăng ký (tên đăng nhập + mật khẩu) / đăng nhập (có "ghi nhớ") → nhận JWT |
+| UC2 | Gửi câu hỏi tra cứu → nhận tiến trình qua SSE (kể cả vị trí và thời gian chờ) → nhận câu trả lời **đã qua kiểm tra trích dẫn** + căn cứ |
+| UC3 | Bật chế độ phân tích tình huống, kể vụ việc → nhận phân tích IRAC có cấu trúc + nhãn kết luận + câu hỏi cần làm rõ |
+| UC4 | Bấm căn cứ → xem nguyên văn Điều/Khoản/Điểm; duyệt mục lục từng văn bản |
+| UC5 | Đặt / bỏ 👍👎 kèm ghi chú |
+| UC6 | Xem lại, đổi tên, xoá hội thoại của mình; lấy lại câu trả lời khi rớt mạng |
+| UC7 | Chọn bộ sinh `llm` hoặc `extractive` (không cần GPU) |
+| UC8 | Bật chế độ gỡ lỗi: ngữ cảnh, lý do GraphRAG, kết quả kiểm tra, bản nháp đầu, token, thời gian |
+| UC9 | Admin đăng nhập → xem phản hồi và thống kê vận hành |
 
 ---
 
 ## 2. Phạm vi
 
 ### 2.1 Trong phạm vi
-- 18 endpoint theo contract: hệ thống (`/health`, `/meta`), văn bản (`/documents`, `/units/{id}`), hội thoại, tin nhắn (SSE + JSON, lấy lại một tin nhắn), phản hồi, admin chỉ đọc (đăng nhập, phản hồi, thống kê).
-- Engine: port 12 module đã đóng băng vào `backend/app/engine/` (mục 8).
+- Endpoint theo contract v2.1.0: hệ thống (`/health`, `/meta`), xác thực (`/auth/register`, `/auth/login`, `/auth/me`), văn bản (`/documents`, `/documents/{doc_id}/outline`, `/units/{id}`), hội thoại, tin nhắn (SSE + JSON, lấy lại một tin nhắn, tham số `mode`), phản hồi, admin chỉ đọc.
+- Engine tra cứu: port 12 module đã đóng băng (mục 8.1–8.6).
+- Engine tình huống: port 4 module của Ch.20B **bản đã tích hợp** ở repo nghiên cứu (mục 8.7).
 - Hạ tầng: PostgreSQL + pgvector, Neo4j, Redis (cache + rate limit), Ollama native.
-- Script: kiểm đầu vào, chuyển vector vào pgvector, nạp đồ thị, parity, tạo hash mật khẩu admin, xoá nhật ký hết hạn.
-- Test: unit, api, hợp đồng, integration, parity, load.
+- Script: kiểm đầu vào, chuyển vector vào pgvector, nạp đồ thị, parity, hash mật khẩu admin, xoá nhật ký hết hạn.
+- Test: unit, api, hợp đồng, integration, parity, smoke tình huống, load.
 
 ### 2.2 Ngoài phạm vi
 | Hạng mục | Lý do |
 |---|---|
-| OCR / hỏi trên tài liệu người dùng tải lên | Cần index tức thời + cập nhật đồ thị; vượt thiết kế corpus cố định |
-| Hội thoại nhiều lượt (viết lại câu hỏi theo ngữ cảnh) | Engine là single-turn; lịch sử chỉ để lưu và hiển thị |
-| Tài khoản người dùng cuối | Người dùng ẩn danh; chỉ admin đăng nhập |
+| OCR / hỏi trên tài liệu người dùng tải lên | Vượt thiết kế corpus cố định |
+| Hội thoại nhiều lượt (viết lại câu hỏi theo ngữ cảnh) | Cả hai nhánh là single-turn; lịch sử chỉ để lưu và hiển thị |
+| Email, quên mật khẩu, đăng nhập mạng xã hội, đổi mật khẩu, xoá tài khoản | Tài khoản tối giản |
 | Semantic cache | Câu gần nghĩa có thể khác mức phạt → chỉ exact cache |
 | Cập nhật corpus | Corpus cố định |
-| Lọc mã trích dẫn thừa, reranker, mọi "cải tiến" engine | Làm câu trả lời khác engine đã đóng băng (D20) |
-| Độ tin cậy câu trả lời (`confidence`) | Chờ quyết định, dự kiến contract v1.2.0 |
+| Lọc mã trích dẫn thừa, reranker, mọi "cải tiến" engine tra cứu | Làm câu trả lời khác engine đã đóng băng (D20) |
+| **Định tuyến tự động** tra cứu / tình huống (`mode = auto`) | Router regex nhầm 24% trên qa_dev; người dùng tự chọn (D23) |
+| **Công tắc LLM pilot** (đổi model khi chạy) | Chỉ để thử nghiệm ở bản Streamlit; 6 GB VRAM; đổi model phải nạp lại (D26) |
+| Thống kê admin tách theo chế độ, khối `debug.case` | Cắt vì thời gian (mục 13) |
+| Đánh giá chất lượng nhánh tình huống | Chưa có bộ đánh giá cho corpus 12 văn bản; làm ở repo nghiên cứu nếu có |
+| Độ tin cậy câu trả lời (`confidence`) | Chờ quyết định |
 
 ---
 
@@ -71,17 +90,21 @@ Backend HTTP phục vụ hệ thống hỏi đáp pháp luật về **Luật B�
 
 | Đầu vào | Vị trí trong repo | Cần từ | Trong git? | Cách kiểm |
 |---|---|---|---|---|
-| API contract v1.1.0 | `contract/` | S0 | Có | `python contract/validate_examples.py .` |
+| API contract | `contract/` | S0 | Có | `python contract/validate_examples.py .` |
+| PRD frontend (để đọc phụ lục A — contract v2.0.0) | `docs/PRD_FRONTEND.md` | SA | Có | có phụ lục A |
 | Corpus | `data/corpus/units.jsonl`, `documents.json` | S1 | Có | `data/CHECKSUMS.sha256` |
 | Đồ thị | `data/graph/nodes.csv`, `edges.csv` (giữ nguyên CRLF) | S1 | Có | `data/CHECKSUMS.sha256` |
 | Tham số truy hồi đóng băng | `data/config/retrieval.json` | S1 | Có | `data/CHECKSUMS.sha256` |
-| Danh sách checksum dữ liệu | `data/CHECKSUMS.sha256` (định dạng `sha256sum`) | S1 | Có | nhóm tạo từ bản đóng băng |
-| Mã nguồn engine đóng băng | 12 file + `load_neo4j.py`, chép nguyên văn vào `backend/app/engine/` thành **một commit riêng** `chore(engine): vendor frozen engine source` | S1 | Có | so diff với commit đó |
-| Trọng số PhoBERT F1-D2-s42 | `artifacts/models/F1-D2-s42/` | S1 | Không | `artifacts/manifest.json` |
+| Danh sách checksum dữ liệu | `data/CHECKSUMS.sha256` | S1 | Có | nhóm tạo từ bản đóng băng |
+| Mã nguồn engine tra cứu đóng băng | 12 file + `load_neo4j.py` → `backend/app/engine/`, **một commit riêng** `chore(engine): vendor frozen engine source` | S1 | Có | so diff với commit đó |
+| Trọng số PhoBERT F1-D2-s42 (Kaggle notebook2 **Version 1**) | `artifacts/models/F1-D2-s42/` | S1 | Không | `artifacts/manifest.json` |
 | Chỉ mục FAISS + metadata | `artifacts/index/F1-D2-s42/faiss.index`, `meta.json` | S1 (chỉ để chuyển vào pgvector) | Không | `artifacts/manifest.json` |
 | Bộ câu hỏi parity | `backend/tests/parity/qa_dev.jsonl` (50 câu) | S1 | Có | 50 dòng |
-| Kết quả tham chiếu parity | `backend/tests/parity/reference_dev50.jsonl` (đặc tả ở 12.2) | S1 | Có | 50 dòng, đủ trường |
-| Ollama + model | Ollama **0.40.6** native, `qwen3.5:4b` digest **d8b0f5e9760c** | S2 | — | `ollama --version`, `ollama list` |
+| Kết quả tham chiếu parity | `backend/tests/parity/reference_dev50.jsonl` (12.2) | S1 | Có | 50 dòng, đủ trường |
+| **Mã nguồn nhánh tình huống** (bản đã tích hợp ở repo nghiên cứu, commit `166e5ee` trở về sau; **không** dùng bản gốc trong `Chuong20B.zip`) | `case_facts.py`, `case_query.py`, `irac.py`, `case_pipeline.py` + phần "Ch.20B - ADAPTER" của `llm_backends.py` + `tests/test_case.py` → `backend/app/engine/case/`, **một commit riêng** `chore(engine): vendor case-reasoning source (Ch.20B)` | C2 | Có | so diff với commit đó |
+| **Bộ tình huống mẫu** (chỉ smoke test) | `backend/tests/case/cases_mau.jsonl` (16 câu), `mock_llm.jsonl` | C2 | Có | 16 dòng |
+| **Kết quả chạy thật nhánh tình huống** (S5 ở repo nghiên cứu, Ollama thật) | `contract/examples/assistant_message_case_answered.json`, `sse_case_answered.txt` + số đo thời gian, token, độ dài prompt | C1 (ví dụ), C3 (ETA) | Có | — |
+| Ollama + model | Ollama native, `qwen3.5:4b` digest **d8b0f5e9760c** | S2 | — | `ollama --version`, `ollama list` (Q5) |
 
 Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo thay thế, không lấy dữ liệu từ nơi khác.
 **Cấm tuyệt đối:** đọc, tạo, chép bất kỳ file `qa_test*` nào.
@@ -93,25 +116,35 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | ID | Quyết định | Lý do |
 |---|---|---|
 | D1 | Repo app độc lập; engine được chép vào (vendored), không import từ ngoài | Repo sạch, tự chạy được |
-| D2 | **PostgreSQL + pgvector** thay FAISS; tìm **exact** (không tạo index HNSW/IVFFlat) | FAISS gốc là `IndexFlatIP` (exact); 4.056 vector quét toàn bộ vẫn nhanh; giữ đúng kết quả |
-| D3 | **Neo4j** cho đồ thị; giữ `networkx` làm cấu hình dự phòng (`GRAPH_BACKEND`) | Truy vấn nhiều bước; dự phòng khi Neo4j chậm/lệch |
+| D2 | **PostgreSQL + pgvector** thay FAISS; tìm **exact** (không tạo index HNSW/IVFFlat) | FAISS gốc là `IndexFlatIP` (exact); giữ đúng kết quả |
+| D3 | **Neo4j** cho đồ thị; `networkx` là cấu hình dự phòng (`GRAPH_BACKEND`) | Truy vấn nhiều bước; dự phòng khi Neo4j chậm/lệch |
 | D4 | **Single-turn**; lịch sử chỉ để lưu và hiển thị | Đúng hành vi engine |
 | D5 | Không OCR | Mục 2.2 |
-| D6 | **Ollama native trên Windows**; Docker chỉ cho postgres / neo4j / redis (api tuỳ chọn) | Giữ đúng phiên bản + digest đã kiểm; tránh GPU passthrough WSL2 |
+| D6 | **Ollama native trên Windows**; Docker chỉ cho postgres / neo4j / redis (api tuỳ chọn) | Giữ đúng phiên bản + digest; tránh GPU passthrough WSL2 |
 | D7 | Port engine **không đổi logic**, kiểm bằng parity | G3 |
 | D8 | Monorepo `backend/` + `frontend/`, chung `docker-compose.yml` | Demo một lệnh |
 | D9 | Code + JSON API tiếng Anh; nội dung cho người đọc tiếng Việt | Contract |
-| D10 | Artifacts nặng không vào git; có `artifacts/manifest.json` + sha256 | Repo nhẹ, tái lập được |
+| D10 | Artifacts nặng không vào git; `artifacts/manifest.json` + sha256 | Repo nhẹ, tái lập được |
 | D11 | Tooling: uv, ruff, pre-commit, pytest, GitHub Actions | Chuẩn hoá môi trường |
-| D12 | Phần hiệu lực văn bản còn sót trong engine (`valid_at`, `effective_note`, lỗi E3) **giữ nguyên khi port**; quyết định giữ/xoá sau parity lần 1 (Q2) | Không trộn port với đổi hành vi |
-| D13 | **Không stream token thô** của LLM; câu trả lời gửi một lần **sau** kiểm tra trích dẫn | Không lộ bản nháp chưa kiểm chứng |
+| D12 | Phần hiệu lực văn bản còn sót trong engine (`valid_at`, `effective_note`, lỗi E3) **giữ nguyên khi port**; quyết định sau parity lần 1 (Q2) | Không trộn port với đổi hành vi |
+| D13 | **Không stream token thô** của LLM; câu trả lời gửi một lần **sau** kiểm tra | Không lộ bản nháp chưa kiểm chứng |
 | D14 | Contract-first: `contract/openapi.yaml` là nguồn chuẩn; S0 hiện thực + mock | Frontend làm song song |
 | D15 | SSE: `POST` trả stream trực tiếp; rớt mạng thì `GET /conversations/{id}/messages/{mid}` | Không phải giữ job phía server |
-| D16 | Admin chỉ đọc: tài khoản trong `.env` (`ADMIN_ACCOUNTS`, hash argon2), JWT 8 giờ | Người dùng cuối vẫn ẩn danh |
+| D16 | Admin chỉ đọc: tài khoản trong `.env` (`ADMIN_ACCOUNTS`, hash argon2), JWT riêng 8 giờ | Tách hẳn khỏi tài khoản người dùng |
 | D17 | Enum API tiếng Anh; `check` có `refused` / `partial_refusal` / `self_written_refusal`; cảnh báo hệ thống tên `system_warnings` | Contract |
 | D18 | Tin nhắn trả lời có `state` `pending` / `completed` / `failed`, tạo ngay khi bắt đầu xử lý | Khôi phục khi rớt mạng |
 | D19 | Frontend sinh type từ `openapi.yaml` | Lệch contract lộ ra lúc build |
-| D20 | Không tự lọc mã trích dẫn thừa hay sửa câu trả lời của engine | G3 |
+| D20 | Không tự lọc mã trích dẫn thừa hay sửa câu trả lời tra cứu của engine | G3 |
+| **D21** | **Tài khoản người dùng tối giản**: tên đăng nhập (`^[a-z0-9._]{3,32}$`, trim + lowercase) + mật khẩu (8–128 ký tự, argon2); JWT HS256 ký bằng `USER_JWT_SECRET` (**khác** `ADMIN_JWT_SECRET`); hạn 12 giờ, "ghi nhớ" 30 ngày; không endpoint đăng xuất (client xoá token) | PRD frontend FD4; contract v2.0.0 |
+| **D22** | Nhánh tình huống là **phần thêm bên cạnh** engine tra cứu: không sửa file engine tra cứu nào ngoài **thêm** vào `llm_client` (json_mode, max_tokens theo lần gọi, usage theo lần gọi, `LLMError`). Request tra cứu gửi tới Ollama **giữ nguyên từng byte** | G3 |
+| **D23** | `mode` trong API chỉ có `lookup` (mặc định) và `case_analysis`; **không có `auto`** | Router nhầm 24%; người dùng tự chọn |
+| **D24** | Kiểm tra IRAC theo **phương án A**: `check()` của engine (không sửa) chạy trên từng dòng QUY ĐỊNH, **chỉ phần "Điều kiện + mã"** của dòng ÁP DỤNG, và KẾT LUẬN; dòng ÁP DỤNG sai dạng ⇒ F4 và kiểm cả dòng; khung dự phòng chỉ giữ E1/E2/E3; cảnh báo **KL1** | Phần "Tình tiết" là lời kể, kiểm cả dòng báo nhầm E6/E7 |
+| **D25** | **Không lưu, không trả qua API** các trường chữ tự do của tình tiết (`su_kien`, `cau_hoi_phap_ly`, `thong_tin_con_thieu`) và đầu ra thô của LLM; chỉ giữ các trường có tập giá trị đóng | Thu thập tối thiểu (Luật 91/2025) |
+| **D26** | Không công tắc LLM pilot ở backend | Mục 2.2 |
+| **D27** | `content` của câu tình huống là **văn bản thuần** do lớp service dựng từ kết quả IRAC đã parse (mục 8.7.6); **không** dùng `render_irac()` (markdown) | Frontend không render HTML/markdown |
+| **D28** | Hàng đợi **chặn theo thời gian chờ ước lượng**: `eta_seconds` > `QA_MAX_WAIT_SECONDS` (150) hoặc đã đủ `QA_MAX_QUEUE` (8) ⇒ 503 `BUSY`; ETA tính **riêng theo chế độ** | Câu tình huống chậm gấp 2–3 lần; frontend chỉ chờ khôi phục có giới hạn |
+| **D29** | Rate limit theo `user_id`: tra cứu 10 câu/phút, tình huống 3 câu/phút; `/auth/login` theo username, `/auth/register` theo IP (chỉ bộ đếm Redis TTL 60 giây, không ghi IP vào DB/log) | Một câu tình huống tốn GPU gấp 2–3 lần |
+| **D30** | Nhánh tình huống bật/tắt bằng `CASE_ANALYSIS_ENABLED`; `/meta.case_analysis.enabled` báo cho frontend; tắt ⇒ `mode = case_analysis` trả 409 `MODE_UNAVAILABLE` | Tắt nhanh tính năng thử nghiệm khi demo có sự cố |
 
 ---
 
@@ -120,11 +153,11 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 ### 5.1 Tổng quan
 ```
 Frontend (frontend/)
-     │  HTTP JSON  +  SSE (fetch streaming)
+     │  HTTP JSON  +  SSE (fetch streaming)  +  Authorization: Bearer <JWT>
      ▼
 FastAPI (backend/app)
-  api/v1 → services → repositories / engine
-     │          │             ├──► PostgreSQL + pgvector  (conversations, messages, feedback, passages vector(768))
+  api/v1 → services → repositories / engine (lookup | case)
+     │          │             ├──► PostgreSQL + pgvector  (users, conversations, messages, feedback, passages vector(768))
      │          │             └──► Neo4j                  (đồ thị tri thức)
      │          ├──► Redis   (exact cache, rate limit)
      │          └──► Ollama native trên máy (qwen3.5:4b)  localhost / host.docker.internal
@@ -132,14 +165,18 @@ FastAPI (backend/app)
 
 ### 5.2 Luồng một câu hỏi
 ```
-POST /conversations/{id}/messages
- → validate (rỗng? > 1000 ký tự?) → rate limit (Redis, theo X-Client-Id)
- → lưu tin nhắn user (đã che PII) + tạo tin nhắn assistant state=pending → SSE message.created
- → tra cache (Redis)
-     ├─ hit : điền kết quả cache vào tin nhắn assistant (cache_hit = true)
-     └─ miss: vào hàng đợi (semaphore) — đầy → 503 BUSY (trước khi mở stream)
+POST /conversations/{id}/messages  {content, generator, mode, debug}
+ → xác thực JWT → validate (rỗng? > 1000 ký tự? mode hợp lệ & đang bật?) → rate limit theo user_id + mode
+ → tra cache (Redis, key có mode)
+ → (miss) ước lượng eta theo mode; vượt QA_MAX_WAIT_SECONDS hoặc đủ QA_MAX_QUEUE → 503 BUSY (TRƯỚC khi mở stream)
+ → lưu tin nhắn user (đã che PII) + tạo tin nhắn assistant state=pending, mode → SSE message.created
+     ├─ cache hit : điền kết quả cache (cache_hit = true)
+     └─ cache miss: vào hàng đợi (semaphore chung cho cả hai chế độ)
               ├─ khi chờ: SSE status queued {queue_position, eta_seconds}, heartbeat ": ping" 15 s
-              └─ engine.answer() trong worker thread; on_stage → SSE status
+              └─ worker thread:
+                   lookup        → engine.answer(question, generator, today, on_stage)
+                   case_analysis → case_engine.answer_case(question, llm, today, on_stage)
+                 on_stage → SSE status
  → cập nhật assistant state=completed (hoặc failed + error) → set cache (nếu đủ điều kiện)
  → SSE answer → done        (chi tiết: contract/API_CONTRACT.md mục 4)
 ```
@@ -153,7 +190,7 @@ Client ngắt kết nối ở bất kỳ bước nào: xử lý vẫn chạy xon
 | Services | `app/services` | api | viết SQL / Cypher |
 | Repositories | `app/repositories` | services, engine (vector) | chứa logic nghiệp vụ |
 | DB (ORM) | `app/db` | repositories | — |
-| Engine | `app/engine` | services | biết về HTTP, FastAPI, Redis, DB phiên làm việc |
+| Engine | `app/engine` (tra cứu), `app/engine/case` (tình huống) | services | biết về HTTP, FastAPI, Redis, DB phiên làm việc, người dùng |
 | Core | `app/core` | mọi lớp | import ngược các lớp trên |
 
 ---
@@ -162,26 +199,26 @@ Client ngắt kết nối ở bất kỳ bước nào: xử lý vẫn chạy xon
 
 **Chính sách version**
 - Nhóm *engine* (ảnh hưởng kết quả): **pin đúng** như bảng dưới.
-- Nhóm *serving / tooling*: `uv add` lấy bản ổn định mới nhất **tại S0**; `uv.lock` cố định lại.
+- Nhóm *serving / tooling*: `uv add` lấy bản ổn định mới nhất **tại lúc thêm**; `uv.lock` cố định lại.
 - **Không tự bịa version.** Tag Docker image và version GitHub Action phải kiểm trên Docker Hub / GitHub trước khi ghi.
 
 | Lớp | Công nghệ | Version |
 |---|---|---|
 | Ngôn ngữ | Python | 3.13 |
 | Engine | torch 2.9.1 · transformers 5.16.1 · sentence-transformers 5.7.0 · numpy 2.5.3 · rank-bm25 0.2.2 · pyvi 0.1.1 · networkx 3.7 · neo4j 6.4.1 | **pin cứng** |
-| Web | FastAPI, Uvicorn, sse-starlette | uv chọn ở S0 |
-| Config / validation | Pydantic v2, pydantic-settings | uv chọn ở S0 |
-| DB | SQLAlchemy 2.x (async) + asyncpg, Alembic, pgvector (gói Python) | uv chọn ở S0 |
-| Cache / rate limit | redis (`redis.asyncio`), slowapi | uv chọn ở S0 |
-| Admin | argon2-cffi, PyJWT | uv chọn ở S0 |
-| HTTP client (Ollama) | httpx | uv chọn ở S0 |
-| Test | pytest, pytest-asyncio, httpx, jsonschema, pyyaml, rfc3339-validator; Locust (nhóm `loadtest`) | uv chọn ở S0 |
-| Lint / format | ruff, pre-commit | uv chọn ở S0 |
+| Web | FastAPI, Uvicorn, sse-starlette | uv chọn |
+| Config / validation | Pydantic v2, pydantic-settings | uv chọn |
+| DB | SQLAlchemy 2.x (async) + asyncpg, Alembic, pgvector (gói Python) | uv chọn |
+| Cache / rate limit | redis (`redis.asyncio`), slowapi | uv chọn |
+| Xác thực | argon2-cffi, PyJWT | uv chọn |
+| HTTP client (Ollama) | httpx | uv chọn |
+| Test | pytest, pytest-asyncio, httpx, jsonschema, pyyaml, rfc3339-validator; Locust (nhóm `loadtest`) | uv chọn |
+| Lint / format | ruff, pre-commit | uv chọn |
 | Chỉ cho script chuyển vector | faiss-cpu 1.15.1 (nhóm `migrate`, không vào runtime) | pin cứng |
 | Hạ tầng | PostgreSQL + pgvector (image `pgvector/pgvector`), Neo4j Community, Redis | tag kiểm ở S1 |
-| LLM | Ollama 0.40.6, `qwen3.5:4b`, digest d8b0f5e9760c | cố định |
+| LLM | Ollama (phiên bản: Q5), `qwen3.5:4b`, digest d8b0f5e9760c | cố định |
 
-Nhóm dependency trong `pyproject.toml`: runtime, `dev`, `loadtest`, `migrate`.
+Nhánh tình huống **không thêm thư viện** ngoài bảng trên.
 
 ---
 
@@ -189,37 +226,35 @@ Nhóm dependency trong `pyproject.toml`: runtime, `dev`, `loadtest`, `migrate`.
 
 ```
 graphrag-phobert-legalqa-app/
-├── CLAUDE.md                     # quy trình làm việc cho Claude Code
+├── CLAUDE.md
 ├── README.md
 ├── contract/                     # API contract — nguồn chuẩn (openapi.yaml, API_CONTRACT.md, examples/, validate_examples.py)
 ├── docs/
 │   ├── PRD.md                    # tài liệu này
-│   ├── SESSION_LOG.md            # nhật ký + sign-off từng session
-│   ├── parity/                   # báo cáo parity (S1)
-│   ├── loadtest/                 # báo cáo load test (S4)
-│   └── ops/                      # truy vấn SQL vận hành, hướng dẫn xử lý sự cố
+│   ├── PRD_FRONTEND.md
+│   ├── SESSION_LOG.md
+│   ├── parity/  loadtest/  ops/
 ├── backend/
 │   ├── pyproject.toml, uv.lock
 │   ├── alembic.ini, alembic/versions/
 │   ├── app/
 │   │   ├── main.py               # create_app(), lifespan: nạp engine một lần, kiểm toàn vẹn
-│   │   ├── core/                 # config.py, errors.py, logging.py, privacy.py, integrity.py
-│   │   ├── api/v1/               # router.py, system.py, documents.py, conversations.py, messages.py, feedback.py, admin.py
-│   │   ├── schemas/              # khớp contract: system.py, document.py, conversation.py, message.py, feedback.py, admin.py, events.py, error.py
+│   │   ├── core/                 # config.py, errors.py, logging.py, privacy.py, integrity.py, security.py (JWT, argon2)
+│   │   ├── api/v1/               # router.py, system.py, auth.py, documents.py, conversations.py, messages.py, feedback.py, admin.py
+│   │   ├── schemas/              # khớp contract: system, auth, document, conversation, message, case, feedback, admin, events, error
 │   │   ├── db/                   # base.py, session.py, models.py   (ORM — không phải model ML)
-│   │   ├── repositories/         # conversation_repo.py, message_repo.py, feedback_repo.py, vector_store.py
-│   │   ├── services/             # qa_service.py, queue.py, cache_service.py, rate_limit.py, mock_engine.py, admin_auth.py, stats_service.py
-│   │   └── engine/               # engine đã port (mục 8)
-│   ├── scripts/                  # verify_inputs.py, migrate_vectors.py, load_graph.py, parity_check.py, hash_password.py, purge_logs.py
+│   │   ├── repositories/         # user_repo, conversation_repo, message_repo, feedback_repo, vector_store
+│   │   ├── services/             # auth_service, qa_service, queue, cache_service, rate_limit, mock_engine, admin_auth, stats_service, case_mapper
+│   │   └── engine/               # engine tra cứu đã port (mục 8.1–8.6)
+│   │       └── case/             # nhánh tình huống đã port (mục 8.7)
+│   ├── scripts/                  # verify_inputs, migrate_vectors, load_graph, parity_check, hash_password, purge_logs
 │   ├── tests/
 │   │   ├── unit/  api/  contract/  integration/
-│   │   └── parity/               # qa_dev.jsonl, reference_dev50.jsonl (đầu vào, mục 3)
+│   │   ├── parity/               # qa_dev.jsonl, reference_dev50.jsonl
+│   │   └── case/                 # cases_mau.jsonl, mock_llm.jsonl, test port từ test_case.py
 │   └── loadtest/locustfile.py
-├── data/                         # nhỏ, trong git; CHECKSUMS.sha256
-├── artifacts/                    # KHÔNG vào git (trừ manifest.json, README.md)
-├── frontend/
+├── data/  artifacts/  frontend/
 ├── docker-compose.yml
-├── init_dirs.ps1  init_dirs.sh
 ├── .env.example  .gitignore  .gitattributes  .editorconfig  .pre-commit-config.yaml
 └── .github/workflows/ci.yml
 ```
@@ -228,59 +263,126 @@ graphrag-phobert-legalqa-app/
 
 ## 8. Engine
 
-### 8.1 Module
+### 8.1–8.6 Engine tra cứu (không đổi so với 2.0)
+
+**8.1 Module**
 | File gốc (đã đóng băng) | Sau Pha B (`app/engine/`) | Ghi chú |
 |---|---|---|
 | `pipeline.py` | `pipeline.py` (`LegalQA`) | bỏ ghi log ra file, bỏ `sys.path` hack |
-| `retrievers.py` | `retrieval.py` | chỉ giữ `BM25Retriever`, `DenseRetriever`, `rrf`; bỏ TF-IDF/LSA |
+| `retrievers.py` | `retrieval.py` | chỉ giữ `BM25Retriever`, `DenseRetriever`, `rrf` |
 | `build_index.py` | thay bằng `repositories/vector_store.py` (`PgVectorIndex`) | cùng chữ ký `.search(qvec, k)` |
 | `graph_api.py` | `graph_store.py` (`NxGraph`, `Neo4jGraph`) | |
 | `graph_retrieval.py` | `graph_retrieval.py` | |
 | `query_preprocess.py` | `query_analysis.py` | |
-| `ner_rules.py` | `ner_rules.py` | bỏ phần `__main__` ghi file |
+| `ner_rules.py` | `ner_rules.py` | bỏ `__main__` |
 | `text_norm.py` | `text_norm.py` | chỉ giữ nhánh pyvi |
 | `passages.py` | `passages.py` | |
-| `answer_gen.py` | `generation.py` | giữ `PROMPT_VERSION = "v2"`, prompt nguyên văn |
+| `answer_gen.py` | `generation.py` | `PROMPT_VERSION = "v2"`, prompt nguyên văn |
 | `citation_check.py` | `citation_check.py` | |
-| `llm_backends.py` | `llm_client.py` | **chỉ Ollama**, `httpx.Client` đồng bộ (chạy trong worker thread) |
-| `load_neo4j.py` | `scripts/load_graph.py` | script, không thuộc engine |
+| `llm_backends.py` | `llm_client.py` | chỉ Ollama, `httpx.Client` đồng bộ; phần thêm cho nhánh tình huống: 8.7.3 |
+| `load_neo4j.py` | `scripts/load_graph.py` | |
 
-Logic còn giá trị của bản demo cũ (che PII, fallback khi Ollama tắt, giới hạn 1.000 ký tự) viết lại trong `core/privacy.py` và `services/qa_service.py`.
+**8.2 Port hai pha** — Pha A (verbatim + đường dẫn qua `Settings`, import tương đối, `PgVectorIndex`, giao diện 8.3) → parity lần 1; Pha B (tên tiếng Anh, xoá code chết, type hint; không đổi thuật toán/hằng số/prompt/regex) → parity lần 2. Thiếu thời gian: dừng ở Pha A, ánh xạ tên ở `schemas`.
 
-### 8.2 Port hai pha
-- **Pha A (verbatim)**: từ commit vendored, chỉ sửa: đường dẫn → `Settings`; import tương đối; FAISS → `PgVectorIndex`; thay đổi giao diện ở 8.3. → **Parity lần 1**.
-- **Pha B (clean)**: đổi tên file/hàm/biến sang tiếng Anh, xoá code chết, thêm type hint/docstring. **Không đổi thuật toán, hằng số, prompt, regex.** → **Parity lần 2**. Mỗi pha là commit riêng.
-- Thiếu thời gian: dừng ở Pha A, ánh xạ tên ở lớp `schemas` (`contract/API_CONTRACT.md` mục 9).
+**8.3 Thay đổi giao diện được phép**
+1. `answer(question, *, generator, today=None, on_stage=None)`; `generator` là tham số theo request; `on_stage` gọi tại `analyzing`, `retrieving`, `expanding_graph`, `generating`, `verifying`, `regenerating`, `fallback`.
+2. `LegalQA` **chỉ đọc** sau khởi tạo; cache dùng chung an toàn đa luồng.
+3. Đường dẫn, URL đọc từ `Settings`.
+4. Trả thêm dữ liệu cho contract (ngữ cảnh kèm `ly_do`, bản nháp đầu, token theo lần gọi) không đổi kết quả.
 
-### 8.3 Thay đổi giao diện được phép (không đổi kết quả)
-1. `answer(question, *, generator: Literal["llm","extractive"], today: date | None = None, on_stage: Callable[[str], None] | None = None)`
-   - `generator` là **tham số**, không đọc từ cấu hình dùng chung (tránh request này đổi bộ sinh của request khác).
-   - `today` truyền xuống phân tích câu hỏi (mặc định hôm nay) để parity tái lập được.
-   - `on_stage` gọi tại `analyzing`, `retrieving`, `expanding_graph` (trong `build_context`, trước khi mở rộng đồ thị), `generating`, `verifying`, `regenerating`, `fallback`.
-2. `LegalQA` sau khi khởi tạo là **chỉ đọc**; trạng thái theo request nằm trong biến cục bộ; cache dùng chung (vd `_status_t`) phải an toàn đa luồng.
-3. Mọi đường dẫn và URL đọc từ `Settings`.
-4. Trả thêm dữ liệu cần cho contract mà không đổi kết quả: ngữ cảnh kèm `ly_do`, bản nháp đầu + kết quả kiểm tra, token theo từng lần gọi.
+**8.4 Bị cấm** — đổi tham số truy hồi, prompt, regex, ngưỡng, thứ tự, logic kiểm tra / sinh lại / dự phòng; thêm reranker hay bước lọc; đổi model.
 
-### 8.4 Thay đổi bị cấm
-Đổi tham số truy hồi, prompt, regex, ngưỡng, thứ tự xử lý, logic kiểm tra trích dẫn / sinh lại / dự phòng; "tối ưu" thuật toán; thêm reranker hay bước lọc; đổi model.
-
-### 8.5 Cấu hình đóng băng
+**8.5 Cấu hình đóng băng**
 | Tham số | Giá trị |
 |---|---|
-| Tầng 1 | RRF(BM25, PhoBERT F1-D2-s42): `rrf_k=10`, `rrf_n=50`, `rrf_w=2.0` (trọng số phía vector) |
+| Tầng 1 | RRF(BM25, PhoBERT F1-D2-s42): `rrf_k=10`, `rrf_n=50`, `rrf_w=2.0` |
 | BM25 | `k1=0.9`, `b=0.3` |
-| Dense | F1-D2-s42, dim 768, `max_seq_length=256`, tách từ pyvi trước khi encode, chuẩn hoá L2, **chạy trên CPU** |
-| Ngữ cảnh | `m=5` đoạn tầng 1 + tối đa `e=3` đoạn mở rộng đồ thị, `n_seed=3` |
+| Dense | F1-D2-s42, dim 768, `max_seq_length=256`, tách từ pyvi, chuẩn hoá L2, **CPU** |
+| Ngữ cảnh | `m=5` + tối đa `e=3` đoạn đồ thị, `n_seed=3` |
 | Lọc hiệu lực | `only_valid=True` |
 | Sinh lại | tối đa 2 lần gọi LLM, sau đó trích nguyên văn |
 | LLM | `qwen3.5:4b`, `temperature=0`, `seed=42`, `num_ctx=8192`, `think=false`, `presence_penalty=0`, `frequency_penalty=0`, `repeat_penalty=1.0`, `num_predict=600`, prompt v2 |
-| `prompt_sha` / `config_version` | `b1907aa72cee` / `b4c24a0975c8` (công thức: contract mục 8.6) |
-| `keep_alive` | `30m` khi phục vụ; `0` khi chạy parity nhánh LLM (12.2) |
-| Giới hạn câu hỏi | 1.000 ký tự |
-| Corpus | 4.487 đơn vị → 4.056 đoạn; 16 văn bản = 12 đang hiệu lực + 4 lịch sử (chỉ metadata) |
+| `prompt_sha` / `config_version` | `b1907aa72cee` / `b4c24a0975c8` (contract 8.6) |
+| `keep_alive` | `30m` khi phục vụ; `0` khi chạy parity nhánh LLM |
+| Corpus | 4.487 đơn vị → 4.056 đoạn; 16 văn bản = 12 đang hiệu lực + 4 lịch sử |
 
-### 8.6 Artifacts
-`scripts/verify_inputs.py`: kiểm `data/` theo `data/CHECKSUMS.sha256`, kiểm `artifacts/` theo `artifacts/manifest.json` (`--write` để tạo manifest lần đầu), kiểm có đủ file đầu vào parity. Lúc khởi động app chạy bản kiểm nhanh (tồn tại + kích thước); thiếu ⇒ dừng với thông báo nêu rõ file nào.
+**8.6 Artifacts** — `scripts/verify_inputs.py` kiểm `data/` theo `CHECKSUMS.sha256`, `artifacts/` theo `manifest.json` (`--write` lần đầu), file parity và (từ C2) file nhánh tình huống. Khởi động app chạy bản kiểm nhanh; thiếu ⇒ dừng, nêu rõ file.
+
+### 8.7 Engine tình huống (Ch.20B)
+
+#### 8.7.1 Luồng
+```
+câu hỏi
+ ▼ analyze() của engine (không đổi)            → text_truy_hoi, refs, as_of           [on_stage: analyzing]
+ ▼ B1 trích tình tiết  case_facts.extract       → quy tắc regex + LLM json_mode (500)   [extracting_facts]
+      hợp nhất theo TỪNG TRƯỜNG: LLM trả giá trị hợp lệ thì dùng LLM, không thì quy tắc; ghi nguồn từng trường
+ ▼ B2 truy hồi theo vấn đề  case_query          → build_queries + case_context          [retrieving, expanding_graph]
+      truy vấn đầu luôn là câu gốc (text_truy_hoi); mỗi hành vi / lĩnh vực / sự đồng ý / chế tài thêm 1 truy vấn;
+      tầng 1 + expand đồ thị của engine; lọc hiệu lực status_at(as_of)
+ ▼ B3 IRAC  irac.build_prompt_irac → llm (1200) → parse_irac → validate_irac (D24)    [generating, verifying]
+      không đạt → sinh lại đúng 1 lần (thêm chuỗi STRICT nêu mã lỗi)                    [regenerating, verifying]
+      vẫn không đạt / LLM tắt / lỗi → irac_khung (khung dự phòng, nhãn no_conclusion)   [fallback]
+      ngữ cảnh rỗng → nhãn out_of_scope, câu từ chối chuẩn REFUSAL_CASE
+```
+
+#### 8.7.2 Module (`app/engine/case/`)
+| File nguồn (bản tích hợp) | Sau Pha B | Ghi chú |
+|---|---|---|
+| `case_facts.py` | `facts.py` | `SCHEMA`, `extract_rules`, `extract_llm`, `extract`, `is_case` (giữ, chỉ dùng cho test/thống kê, **không** định tuyến) |
+| `case_query.py` | `issue_retrieval.py` | `build_queries`, `case_context`, `children_map`, `expand_ids`; bỏ `context_recall` (chỉ dùng đánh giá) |
+| `irac.py` | `irac.py` | `SYSTEM_IRAC`, `build_prompt_irac`, `parse_irac`, `validate_irac` (phương án A), `irac_khung`; **không dùng** `render_irac` ở runtime (D27) |
+| `case_pipeline.py` | `case_engine.py` (`CaseEngine`) | xem 8.7.4 |
+| `llm_backends.py` phần "Ch.20B - ADAPTER" | hợp nhất vào `app/engine/llm_client.py` | xem 8.7.3 |
+
+Không vendor: `eval_cases.py`, `data/cases/make_*.py`, notebook, `chatbot.py`, `app.py`.
+
+#### 8.7.3 `llm_client` — chỉ THÊM (D22)
+- `generate(system, user, *, json_mode=False, max_tokens=None) -> LLMResult{text, prompt_tokens, completion_tokens, ms, json_mode}`.
+- `json_mode=True` ⇒ body thêm `"format": "json"`. `json_mode=False` (mặc định) ⇒ **không** gửi khoá `format`; request tra cứu giống hệt trước (test so body).
+- `max_tokens` ⇒ `num_predict` cho lần gọi đó (trích tình tiết 500, IRAC 1200); không truyền ⇒ 600 như đã chốt.
+- Mất kết nối, timeout, HTTP lỗi ⇒ ném `LLMError` (nhánh tình huống bắt để rơi về khung dự phòng).
+- Giữ nguyên: `think=false`, `temperature 0`, `seed 42`, `num_ctx 8192`, `presence_penalty 0`, `frequency_penalty 0`, `repeat_penalty 1.0`, model `qwen3.5:4b`.
+- Có `strip_think`, `parse_json` như bản tích hợp. `MockLLM` chỉ nằm trong `tests/`.
+
+#### 8.7.4 `CaseEngine` — đa luồng (sửa vi phạm của bản Streamlit)
+- **Không kế thừa để ghi đè** `LegalQA`: `CaseEngine` **nhận** một thể hiện `LegalQA` đã nạp và dùng các thành phần chỉ đọc của nó: `first_stage(q, k)`, `g`, `ids`, `status` / `status_at(as_of)`, `vt` (văn bản đối chiếu), `raw`, `text`, `docs`, `short`, `valid_at`, `cfg["only_valid"]`; hàm `analyze`, `expand`, `rrf`, `check`, `CITE`, `unit_texts`, `load_units`, `vi_tri`, `DISCLAIMER`.
+- Chữ ký: `answer_case(question, *, llm: LLMClient | None, today: date | None = None, on_stage: Callable[[str], None] | None = None) -> dict`. `llm = None` ⇒ khung dự phòng (bộ sinh `extractive`).
+- Không có `set_llm`, không đọc/ghi `cfg["che_do"]`, không ghi log ra file. `kids` (children_map) dựng **một lần** lúc khởi tạo, chỉ đọc.
+- Không có `route()` ở runtime (D23).
+
+#### 8.7.5 Cấu hình đóng băng nhánh tình huống
+| Tham số | Giá trị |
+|---|---|
+| Ngữ cảnh | `m_case=5`, `e_case=3`, `n_seed_case=4`, `k=30`, `per_query=2`, `only_valid=True` |
+| LLM | trích tình tiết `json_mode=True`, `max_tokens=500`; IRAC `max_tokens=1200`; tối đa 2 lần sinh IRAC ⇒ **tối đa 3 lần gọi LLM** mỗi câu |
+| Prompt | `SYSTEM_FACTS` sha1[:12] = `c5671abff418`; `SYSTEM_IRAC` sha1[:12] = `232b4aa72927` |
+| `case_config_version` | 12 hex đầu của `sha256(config_version + "\n" + sha_facts + "\n" + sha_irac)` — tính lúc khởi động, kiểm cùng `core/integrity.py` |
+| Kiểm tra | D24; `validate_irac` gọi `check()` **không** truyền `hieu_luc`, `cau_hoi` (hành vi đã test ở repo nghiên cứu, đổi phải hỏi nhóm) |
+
+#### 8.7.6 Ánh xạ sang contract (`services/case_mapper.py`)
+- Enum tiếng Việt → tiếng Anh: **phụ lục B.3** (đầy đủ). Giá trị lạ ⇒ lỗi lập trình (test bắt), không đoán.
+- `status`: nhãn `out_of_scope` ⇒ `refused`; khung dự phòng (`p["khung"] = True`) ⇒ `fallback`; còn lại ⇒ `answered`. `partial_refusal = false`; `effective_note = ""`.
+- `generator`: `llm` khi có gọi LLM IRAC; `extractive` khi không có LLM (khung dự phòng từ quy tắc).
+- `citations`: cùng schema `Citation` với tra cứu (source / reason như tra cứu).
+- `content` (D27) — văn bản thuần, giữ mã `[...]` để frontend dựng chip:
+  ```
+  Vấn đề: {issue}
+
+  Quy định:
+  - {rule 1}
+  - ...
+
+  Áp dụng:
+  - {line 1}
+  - ...
+
+  Kết luận: {conclusion}
+  Cần hỏi thêm: {q1}; {q2}        ← chỉ khi có follow_up_questions
+
+  {DISCLAIMER}                     ← không có khi refused
+  ```
+- `usage.llm_calls` = số lần gọi LLM thật (0–3); token cộng dồn mọi lần gọi.
+- `debug` (khi yêu cầu): `analysis`, `context` (ContextItem như tra cứu), `check = null`, `first_draft = null`, `tries` (số lần sinh IRAC 0–2), `fallback`. Kết quả kiểm tra IRAC nằm ở `case_analysis.check`.
 
 ---
 
@@ -288,13 +390,18 @@ Logic còn giá trị của bản demo cũ (che PII, fallback khi Ollama tắt, 
 
 ### 9.1 PostgreSQL
 ```
+users
+  id             uuid PK default gen_random_uuid()
+  username       text NOT NULL UNIQUE      -- đã trim + lowercase
+  password_hash  text NOT NULL             -- argon2
+  created_at     timestamptz default now()
+
 conversations
   id            uuid PK default gen_random_uuid()
-  client_id     uuid NOT NULL, INDEX
-  title         text NULL       -- 60 ký tự đầu của câu hỏi đầu tiên (đã che PII)
-  created_at    timestamptz default now()
-  updated_at    timestamptz default now()
-  deleted_at    timestamptz NULL -- xoá mềm; purge_logs.py xoá cứng
+  user_id       uuid NOT NULL FK → users ON DELETE CASCADE, INDEX
+  title         text NULL
+  created_at, updated_at  timestamptz default now()
+  deleted_at    timestamptz NULL
 
 messages
   id                uuid PK
@@ -303,19 +410,21 @@ messages
   content           text NULL     -- đã che PII; NULL khi assistant chưa completed
   reply_to          uuid FK → messages NULL
   -- chỉ assistant:
+  mode              text NULL CHECK (mode IN ('lookup','case_analysis'))
   state             text CHECK (state IN ('pending','completed','failed'))
   status            text NULL CHECK (status IN ('answered','fallback','refused'))
   generator         text NULL CHECK (generator IN ('llm','extractive'))
-  citations         jsonb         -- [Citation]
-  check_result      jsonb NULL    -- CitationCheck
-  context           jsonb NULL    -- [ContextItem]
-  analysis          jsonb NULL    -- QuestionAnalysis
-  first_draft       jsonb NULL    -- DraftCheck
-  system_warnings   jsonb         -- [SystemWarning]
+  citations         jsonb
+  check_result      jsonb NULL    -- CitationCheck (tra cứu)
+  case_analysis     jsonb NULL    -- CaseAnalysis (tình huống) — KHÔNG có trường chữ tự do (D25)
+  context           jsonb NULL
+  analysis          jsonb NULL
+  first_draft       jsonb NULL
+  system_warnings   jsonb
   effective_note    text
   partial_refusal   boolean
   as_of             date NULL
-  error             jsonb NULL    -- MessageError khi failed
+  error             jsonb NULL
   tries             smallint NULL
   fallback          boolean NULL
   cache_hit         boolean
@@ -323,98 +432,88 @@ messages
   prompt_tokens     integer NULL
   completion_tokens integer NULL
   llm_calls         smallint NULL
-  ms_queue_wait     real NULL
-  ms_retrieval      real NULL
-  ms_total          real NULL
-  config_version    text
+  ms_queue_wait, ms_retrieval, ms_total   real NULL
+  ms_facts          real NULL     -- chỉ tình huống: thời gian trích tình tiết
+  config_version    text          -- tra cứu: config_version; tình huống: case_config_version
   created_at        timestamptz default now()
   completed_at      timestamptz NULL
 
-feedback
-  message_id   uuid PK FK → messages ON DELETE CASCADE   -- 1 phản hồi / câu trả lời
-  score        smallint CHECK (score IN (-1, 1))
-  note         text NULL       -- đã che PII
-  created_at   timestamptz default now()
-  updated_at   timestamptz default now()
-
-passages
-  id         text PK           -- vd L91_2025.D23.K1
-  ordinal    integer UNIQUE    -- vị trí trong meta.json["ids"] (phá hoà điểm giống FAISS)
-  doc_id     text INDEX
-  status     text
-  embedding  vector(768) NOT NULL
-  -- KHÔNG tạo index ANN: exact search
+feedback          (như 2.0)
+passages          (như 2.0 — exact search, cột ordinal)
 ```
-Truy vấn vector: `SELECT id, -(embedding <#> :q) AS score FROM passages ORDER BY embedding <#> :q, ordinal LIMIT :k` (vector đã chuẩn hoá ⇒ inner product = cosine). `PgVectorIndex.search` **không lọc hiệu lực** (engine tự lọc).
+- Nếu S0/S2 đã tạo bảng theo 2.0 (`client_id`): **migration mới**, không sửa migration cũ. Dữ liệu `client_id` cũ là dữ liệu thử ⇒ xoá (`DELETE`) trong migration, ghi rõ trong SESSION_LOG.
+- Không lưu: IP, email, tên thật, user agent, đầu ra thô của LLM, trường chữ tự do của tình tiết.
 
-Không lưu: IP, user agent, tên, email. `client_id` là UUID ngẫu nhiên do frontend sinh.
-
-### 9.2 Neo4j
-- Nạp `data/graph/nodes.csv`, `edges.csv` bằng `scripts/load_graph.py` (batch UNWIND/MERGE, idempotent, `--dry-run`, `--wipe`, constraints).
-- Sau khi nạp: số node / cạnh theo nhãn khớp CSV.
+### 9.2 Neo4j — như 2.0.
 
 ### 9.3 Redis
 | Key | Giá trị | TTL |
 |---|---|---|
-| `qa:{config_version}:{generator}:{sha256(normalized_question)}` | JSON phần nội dung câu trả lời (không gồm id, thời điểm, feedback) | 7 ngày |
-| rate limit câu hỏi | bộ đếm theo `X-Client-Id` | 60 giây |
-| rate limit đăng nhập admin | bộ đếm theo username | 60 giây |
+| `qa:{mode}:{version}:{generator}:{sha256(normalized_question)}` (`version` = `config_version` hoặc `case_config_version`) | JSON phần nội dung câu trả lời | 7 ngày |
+| rate limit câu hỏi | bộ đếm theo `user_id` + `mode` | 60 giây |
+| rate limit `/auth/login` | bộ đếm theo username | 60 giây |
+| rate limit `/auth/register` | bộ đếm theo IP (chỉ trong Redis) | 60 giây |
+| rate limit `/admin/login` | bộ đếm theo username | 60 giây |
+| lịch sử thời gian | 20 giá trị `ms_total` gần nhất theo mode (cho ETA) | — |
 
-`normalized_question` = kết quả chuẩn hoá của engine (`text_norm`). Không cache khi `state = failed` hoặc có `system_warnings`. Redis tắt ⇒ chạy không cache, `/health` báo `degraded`.
+Không cache khi: `state = failed`; có `system_warnings`; tình huống rơi về khung dự phòng **do lỗi LLM** (khung dự phòng do trượt kiểm tra thì được cache). Redis tắt ⇒ chạy không cache, ETA dùng giá trị mặc định, `/health` báo `degraded`.
 
 ---
 
 ## 10. API
 
-**Nguồn chuẩn: `contract/openapi.yaml` v1.1.0.** Hướng dẫn, luồng SSE, quy tắc backend (mục 8 của nó), ánh xạ tên engine → API (mục 9 của nó): `contract/API_CONTRACT.md`. Ví dụ đã kiểm: `contract/examples/`. **Khi khác nhau, contract thắng.**
+**Nguồn chuẩn: `contract/openapi.yaml` v2.1.0.** Hướng dẫn: `contract/API_CONTRACT.md`. **Khi khác nhau, contract thắng.**
 
-| Nhóm | Endpoint |
-|---|---|
-| Hệ thống | `GET /health`, `GET /meta` |
-| Văn bản | `GET /documents`, `GET /units/{unit_id}` |
-| Hội thoại (`X-Client-Id`) | `POST /conversations`, `GET /conversations`, `GET` / `PATCH` / `DELETE /conversations/{id}` |
-| Tin nhắn (`X-Client-Id`) | `GET` / `POST /conversations/{id}/messages`, `GET /conversations/{id}/messages/{mid}` |
-| Phản hồi (`X-Client-Id`) | `PUT` / `DELETE /messages/{mid}/feedback` |
-| Admin (Bearer JWT) | `POST /admin/login`, `GET /admin/me`, `GET /admin/feedback`, `GET /admin/stats` |
+| Nhóm | Endpoint | Xác thực |
+|---|---|---|
+| Hệ thống | `GET /health`, `GET /meta` | — |
+| Xác thực | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | — / — / User |
+| Văn bản | `GET /documents`, `GET /documents/{doc_id}/outline`, `GET /units/{unit_id}` | User |
+| Hội thoại | `POST /conversations`, `GET /conversations`, `GET` / `PATCH` / `DELETE /conversations/{id}` | User |
+| Tin nhắn | `GET` / `POST /conversations/{id}/messages` (`mode`), `GET /conversations/{id}/messages/{mid}` | User |
+| Phản hồi | `PUT` / `DELETE /messages/{mid}/feedback` | User |
+| Admin | `POST /admin/login`, `GET /admin/me`, `GET /admin/feedback`, `GET /admin/stats` | — / Admin |
+
+Quy tắc hành vi của tài khoản (contract v2.0.0, `docs/PRD_FRONTEND.md` A.5): tài nguyên thuộc `user_id` trong token, của người khác ⇒ 404; token người dùng gọi `/admin/*` ⇒ 401 (và ngược lại); mật khẩu không bao giờ trả về; `USERNAME_TAKEN` 409; `INVALID_CREDENTIALS` 401 không nói rõ sai tên hay sai mật khẩu.
+
+`/documents/{doc_id}/outline`: cây Chương → Mục → Điều (dừng ở Điều), dựng một lần lúc khởi động từ `units.jsonl`; văn bản `has_full_text = false` ⇒ 404.
 
 ### 10.1 Chế độ mock
-`QA_MODE=mock` ⇒ không nạp model, không cần Postgres/Neo4j/Redis/Ollama; `mock_engine.py` trả câu trả lời từ `contract/examples/assistant_message_*.json`, độ trễ giả 1–3 giây, phát đủ sự kiện SSE như `contract/examples/sse_*.txt`; hội thoại/tin nhắn lưu in-memory. Dùng cho frontend và test trong CI.
+`QA_MODE=mock` ⇒ không nạp model, không cần Postgres/Neo4j/Redis/Ollama; **tài khoản thật nhưng lưu in-memory**; câu trả lời từ `contract/examples/assistant_message_*.json`, SSE như `contract/examples/sse_*.txt`.
 
-**Chọn kịch bản (chỉ khi `APP_ENV=dev` và `QA_MODE=mock`)**: header `X-Mock-Scenario` hoặc biến `MOCK_SCENARIO` ∈ `answered` · `fallback` · `refused` · `partial_refusal` · `llm_unavailable` · `failed` · `busy` (503 `BUSY`) · `queued` (2 sự kiện `queued` kèm `eta_seconds` rồi chạy) · `random` (mặc định). Header này **không có trong contract**: đọc bằng middleware, **không** khai báo làm tham số endpoint (để `/openapi.json` khớp contract); `APP_ENV=dev` thì thêm vào CORS allow-headers; `APP_ENV=demo` ⇒ bỏ qua.
+**Chọn kịch bản (chỉ khi `APP_ENV=dev` và `QA_MODE=mock`)**: header `X-Mock-Scenario` hoặc biến `MOCK_SCENARIO` ∈ `answered` · `fallback` · `refused` · `partial_refusal` · `llm_unavailable` · `failed` · `busy` · `queued` · `case_answered` · `case_fallback` · `case_out_of_scope` · `random`. Kịch bản `case_*` chỉ áp dụng khi request có `mode = case_analysis`; request `case_analysis` không chỉ định kịch bản ⇒ `case_answered` (chưa có ví dụ thật ⇒ `case_fallback`). Header **không có trong contract**: đọc bằng middleware, không khai báo tham số endpoint; `APP_ENV=dev` thì thêm vào CORS allow-headers; `APP_ENV=demo` ⇒ bỏ qua.
 
 ### 10.2 Admin
-- `ADMIN_ACCOUNTS` trong `.env`: `username:argon2_hash` cách nhau bằng dấu phẩy (username không phải email); `scripts/hash_password.py` tạo hash (nhập mật khẩu không hiện trên màn hình).
-- JWT HS256 ký bằng `ADMIN_JWT_SECRET`, hết hạn `ADMIN_TOKEN_TTL_HOURS` (8); `/admin/login` giới hạn `ADMIN_LOGIN_RATE_LIMIT` (5/phút).
-- Admin chỉ đọc; không bao giờ trả `client_id`.
+Như 2.0: `ADMIN_ACCOUNTS` (`username:argon2_hash`), `scripts/hash_password.py`, JWT `ADMIN_JWT_SECRET` 8 giờ, `/admin/login` 5 lần/phút, chỉ đọc, không trả `user_id` hay `username` của người dùng trong `/admin/feedback`. `/admin/stats` **không** tách theo chế độ (cắt), nhưng đếm cả hai chế độ.
 
 ---
 
 ## 11. Yêu cầu phi chức năng
 
 ### 11.1 Quyền riêng tư
-- Che email, số điện thoại, số CCCD/CMND **trước khi ghi** (không che số hiệu văn bản và số tiền); unit test cả hai chiều.
-- Không lưu IP; log ứng dụng không in nội dung câu hỏi ở mức INFO.
-- `LOG_RETENTION_UNTIL=2026-12-31`; `scripts/purge_logs.py` xoá cứng hội thoại/tin nhắn/phản hồi sau mốc và bản ghi đã xoá mềm.
+- Che email, số điện thoại, số CCCD/CMND **trước khi ghi** (không che số hiệu văn bản và số tiền); unit test hai chiều.
+- D25: tình tiết chỉ lưu và trả các trường giá trị đóng; không lưu đầu ra thô của LLM; câu tình huống đi vào LLM **local** (không gửi ra ngoài).
+- Không lưu IP vào DB hay log (bộ đếm rate limit đăng ký chỉ ở Redis, TTL 60 giây). Log ứng dụng không in câu hỏi, mật khẩu, token.
+- `LOG_RETENTION_UNTIL=2026-12-31`; `purge_logs.py` xoá cứng hội thoại/tin nhắn/phản hồi sau mốc và bản ghi đã xoá mềm. Tài khoản người dùng không tự xoá.
 
 ### 11.2 Đồng thời và hiệu năng
-- Máy demo: Windows 11, RTX 4050 Laptop 6 GB VRAM ⇒ LLM xử lý **một câu tại một thời điểm** (`OLLAMA_NUM_PARALLEL=1`).
-- `QA_MAX_CONCURRENCY=1`, `QA_MAX_QUEUE=8`; vượt ⇒ 503 `BUSY` + `Retry-After`. "Nhiều người dùng" = hàng đợi + cache + từ chối sớm, **không** phải sinh song song.
-- PhoBERT chạy CPU; engine nạp một lần trong lifespan; `/health` báo `engine: loading` tới khi xong (khi đó gửi câu hỏi ⇒ 503 `ENGINE_NOT_READY`).
-- Thời gian tham khảo đo trước đây (GPU T4, `keep_alive=0`): trung bình 14,2 s, p95 29,7 s, ~1.617 token/câu; truy hồi < 50 ms. Không có SLA; số thật đo ở S4.
+- Máy demo: Windows 11, RTX 4050 Laptop 6 GB ⇒ LLM xử lý **một lần gọi tại một thời điểm** (`OLLAMA_NUM_PARALLEL=1`); hai chế độ dùng **chung** semaphore.
+- D28: nhận vào hàng đợi khi `eta_seconds ≤ QA_MAX_WAIT_SECONDS` (150) **và** số câu đang chờ < `QA_MAX_QUEUE` (8); ngược lại 503 `BUSY` + `Retry-After` + `details {queue_size, eta_seconds}`.
+- ETA (contract 8.9, mở rộng): `eta_seconds = ceil(Σ thời gian ước lượng của các câu đứng trước / 1000)`, mỗi câu ước lượng bằng trung bình `ms_total` 20 câu không cache gần nhất **của chế độ đó**; chưa có lịch sử ⇒ 15 giây (tra cứu), `CASE_DEFAULT_ETA_SECONDS` (mặc định 45, **giả định**, đặt lại theo số đo S5).
+- D29: rate limit theo `user_id`: `RATE_LIMIT_LOOKUP=10/minute`, `RATE_LIMIT_CASE=3/minute`.
+- PhoBERT chạy CPU; engine (cả `CaseEngine`) nạp một lần trong lifespan; `/health` báo `engine: loading` tới khi xong (gửi câu hỏi lúc đó ⇒ 503 `ENGINE_NOT_READY`).
+- `OLLAMA_TIMEOUT` (600 s) đủ cho `num_predict` 1200; kiểm ở C3.
+- Tham khảo đo trước đây (tra cứu, GPU T4, `keep_alive=0`): TB 14,2 s, p95 29,7 s, ~1.617 token/câu. Tình huống: **chưa đo** (S5), ước 30–60 s.
 
 ### 11.3 Tính tái lập
-- `keep_alive=30m` khi phục vụ nhanh hơn nhưng Ollama dùng lại bộ nhớ đệm prompt nên câu trả lời LLM có thể khác lần chạy `keep_alive=0`; parity nhánh LLM luôn chạy với `0`.
-- `config_version` lưu kèm mỗi câu trả lời và nằm trong cache key; kiểm `prompt_sha` / `config_version` lúc khởi động (`core/integrity.py`), lệch ⇒ log WARNING nêu rõ.
+- `keep_alive=30m` khi phục vụ; parity nhánh LLM luôn `0`.
+- Kiểm `prompt_sha`, `config_version`, `case_config_version` lúc khởi động (`core/integrity.py`); lệch ⇒ WARNING nêu rõ.
 
 ### 11.4 Môi trường chạy
-- Docker Desktop (WSL2) cho postgres / neo4j / redis; Neo4j giới hạn heap (~1 GB).
-- Phát triển: `uv run uvicorn app.main:app --reload`; demo: profile `app` trong compose (tuỳ chọn).
-- `OLLAMA_BASE_URL` = `http://localhost:11434` (native) hoặc `http://host.docker.internal:11434` (trong container).
-- Code dùng `pathlib`, không giả định shell Unix; xuống dòng LF (trừ `data/**` giữ nguyên byte).
+Như 2.0 (Docker Desktop WSL2 cho postgres/neo4j/redis; `uv run uvicorn …`; `OLLAMA_BASE_URL`; `pathlib`; LF trừ `data/**`).
 
 ### 11.5 Quan sát
-- Log JSON có `request_id` (header `X-Request-Id`, tự sinh nếu thiếu).
-- Token, thời gian, số lần gọi LLM lưu theo từng câu trả lời; truy vấn mẫu trong `docs/ops/queries.sql`.
+Log JSON có `request_id`; không log `user_id` kèm nội dung. Token, thời gian, số lần gọi LLM, chế độ lưu theo từng câu trả lời; truy vấn mẫu `docs/ops/queries.sql` (có tách theo `mode`).
 
 ---
 
@@ -423,105 +522,94 @@ Không lưu: IP, user agent, tên, email. `client_id` là UUID ngẫu nhiên do 
 ### 12.1 Mức test
 | Loại | Phạm vi | CI? |
 |---|---|---|
-| unit | privacy, ánh xạ schema, cache key, rate limit, `rrf`, `PgVectorIndex` với vector giả, công thức `eta_seconds` / `config_version` | Có |
-| api | mọi endpoint ở `QA_MODE=mock`, mọi kịch bản mock, mã lỗi | Có |
-| contract | `/openapi.json` khớp `contract/openapi.yaml` (path, method, tên schema, trường bắt buộc, enum, nullable); `contract/validate_examples.py`; mọi response trong test api được validate bằng schema contract | Có |
-| integration (`-m integration`) | Postgres / Neo4j / Redis thật qua compose | Không |
-| parity (`-m parity`) | 12.2 | Không (cần artifacts) |
+| unit | privacy; JWT (hai secret, hết hạn, sai chữ ký); argon2; quy tắc username; ánh xạ schema; **case_mapper** (mọi enum phụ lục B.3, `content` 8.7.6, `status`); cache key (có mode); rate limit; ETA (theo mode, chặn 150 s); `rrf`; `PgVectorIndex`; `llm_client` (`json_mode=False` không có khoá `format`, `LLMError`); test port từ `test_case.py` (router chỉ test hàm, trích tình tiết, `build_queries`, `case_context`, parse/validate IRAC, 8 test phương án A, KL1, khung dự phòng không bị giả mạo cờ `khung`, giới hạn E5) | Có |
+| api | mọi endpoint ở `QA_MODE=mock`, mọi kịch bản mock (kể cả `case_*`), mã lỗi (`UNAUTHORIZED`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `MODE_UNAVAILABLE`, `BUSY` có `eta_seconds`) | Có |
+| contract | `/openapi.json` khớp `contract/openapi.yaml` v2.1.0; `validate_examples.py`; mọi response trong test api được validate | Có |
+| hồi quy tra cứu | request không có `mode` và `mode = lookup` ⇒ kết quả **giống hệt** khi chưa có nhánh tình huống (tương đương `test_tra_cuu_giong_het_legalqa`) | Có (với engine mock) / `-m parity` |
+| integration (`-m integration`) | Postgres / Neo4j / Redis thật; Ollama tắt ⇒ tình huống ra khung dự phòng + `LLM_UNAVAILABLE`, không 500; LLM timeout giữa chừng ⇒ `LLM_FAILED`; 2 request đồng thời (1 tra cứu `llm`, 1 tình huống `extractive`) không ảnh hưởng nhau | Không |
+| parity (`-m parity`) | 12.2 | Không |
+| smoke tình huống (`-m case_smoke`) | 16 câu `cases_mau.jsonl` với Ollama thật: chỉ kiểm không lỗi + đúng schema; **không** dùng làm số liệu chất lượng | Không |
 | load | 12.4 | Không |
 
-### 12.2 Parity (cổng bắt buộc của S1)
-**Đầu vào tham chiếu** `backend/tests/parity/reference_dev50.jsonl` (nhóm cung cấp, mục 3), sinh bằng engine đóng băng gốc **trên máy demo**, encode trên **CPU**, `today = 2026-11-03`, `generator = extractive`, 50 câu `qa_dev.jsonl`. Mỗi dòng:
-```
-{qid, analysis, first_stage_top50: [[id, score], ...], context: [{id, nguon, ly_do}], answer, trang_thai, citations_ids, check}
-```
-
-**Cổng (đạt cả 50/50 câu)**:
-| Cổng | Điều kiện |
-|---|---|
-| P1 | `analysis` trùng hoàn toàn |
-| P2 | top-50 tầng 1 trùng id và thứ tự; chỉ chấp nhận đổi chỗ giữa các mục chênh điểm < 1e-5, phải liệt kê ra |
-| P3 | `context` (id, thứ tự, nguồn, lý do) trùng hoàn toàn |
-| P4 | `answer`, trạng thái, mã trích dẫn, `check` trùng hoàn toàn |
-
-**Phụ (ghi nhận, không chặn)**: nhánh LLM với `keep_alive=0` — tỉ lệ trùng trạng thái và tập trích dẫn; latency truy hồi `NxGraph` vs `Neo4jGraph`.
-Chạy 2 lần (cuối Pha A, cuối Pha B), với `GRAPH_BACKEND=neo4j` và `networkx`. Fail ⇒ không sang session sau. Báo cáo vào `docs/parity/`.
+### 12.2 Parity (cổng bắt buộc của S1 **và** C2)
+Như 2.0: tham chiếu `reference_dev50.jsonl` (engine gốc, máy demo, CPU, `today = 2026-11-03`, `extractive`); cổng P1–P4 50/50; phụ: nhánh LLM `keep_alive=0`, latency NxGraph vs Neo4j; chạy với cả hai `GRAPH_BACKEND`. **Chạy lại sau C2** (đã thêm nhánh tình huống + mở rộng `llm_client`). Fail ⇒ không sang session sau.
 
 ### 12.3 Dữ liệu test
-Chỉ dùng `qa_dev.jsonl` (50 câu) và fixture tự tạo. **Không bao giờ dùng `qa_test`.**
+Chỉ `qa_dev.jsonl`, `cases_mau.jsonl`, `mock_llm.jsonl` và fixture tự tạo. **Không bao giờ dùng `qa_test`.** `mock_llm.jsonl` là câu trả lời viết tay (4 tình huống), chỉ dùng cho unit test; với RRF + PhoBERT ngữ cảnh có thể khác bản BM25 ⇒ kiểm lại kỳ vọng khi port.
 
 ### 12.4 Load test (S4)
-- Locust trên máy demo, Ollama thật.
-- 1 / 3 / 5 / 10 user ảo; hai bộ câu: (a) câu DEV không trùng (cache miss), (b) 50% câu lặp (cache hit).
-- Đo: p50/p95 thời gian ra câu trả lời, throughput (câu/phút), tỉ lệ 429/503, cache hit rate, VRAM đỉnh, độ lệch `eta_seconds` so với thời gian chờ thật.
-- Kết quả: `docs/loadtest/REPORT.md`.
+Locust trên máy demo, Ollama thật; mỗi user ảo **đăng ký một tài khoản** trước khi hỏi. 1 / 3 / 5 / 10 user; bộ (a) câu DEV không trùng, (b) 50% câu lặp, (c) 80% tra cứu + 20% tình huống. Đo: p50/p95 theo chế độ, throughput, tỉ lệ 429/503, cache hit, VRAM đỉnh, độ lệch `eta_seconds`. Kết quả: `docs/loadtest/REPORT.md`.
 
 ---
 
 ## 13. Kế hoạch session
 
-**Quy tắc chung**: đầu session liệt kê việc và chờ xác nhận; cuối session chạy `ruff check`, `ruff format --check`, `pytest` → ghi `docs/SESSION_LOG.md` → liệt kê DoD đạt/chưa → **dừng, chờ sign-off**. Không làm trước việc của session sau.
+**Quy tắc chung**: đầu session liệt kê việc và chờ xác nhận; cuối session chạy `ruff check`, `ruff format --check`, `pytest` → ghi `docs/SESSION_LOG.md` → liệt kê DoD đạt/chưa → **dừng, chờ sign-off**.
 
-### S0 — Nền móng + contract (mock)
+**Thứ tự**: `S0 → SA → S1 → S2 → C1 → C2 → C3 → S3 → S4`.
+Session đã sign-off theo PRD 2.0 không làm lại, **trừ** phần tài khoản (SA). S0 chưa làm ⇒ làm S0 rồi SA liền nhau (hoặc gộp, ghi rõ trong SESSION_LOG).
+
+### S0 — Nền móng + contract (mock) — như 2.0 (0.1–0.7)
+Nếu contract lúc đó đã là v2.0.0 trở lên thì làm theo contract đó luôn và **bỏ qua SA**.
+
+### SA — Tài khoản người dùng (contract v2.0.0)
 | # | Việc |
 |---|---|
-| 0.1 | `backend/`: `uv init`, Python 3.13, nhóm dependency (mục 6), pin engine deps |
-| 0.2 | ruff (line-length 120, rules E,F,I,UP,B,SIM), pre-commit (hook local `uv run ruff`), `.github/workflows/ci.yml` (ruff + pytest trừ integration/parity) |
-| 0.3 | Skeleton mục 7; `core/config.py` (Settings đọc `.env`); `core/errors.py` (`ErrorResponse` cho mọi lỗi, kể cả lỗi validate/404/405 mặc định); middleware `X-Request-Id`; CORS (contract 8.5) |
-| 0.4 | `schemas/` khớp `contract/openapi.yaml` — đủ trường, `null` thay vì bỏ trường |
-| 0.5 | Router đủ 18 endpoint ở `QA_MODE=mock` + SSE theo contract mục 4 (heartbeat, `queued` + `eta_seconds`) + kịch bản mock (10.1) |
-| 0.6 | Admin thật: `hash_password.py`, đọc `ADMIN_ACCOUNTS`, `admin_auth.py` (JWT), rate limit đăng nhập (in-memory ở mock), `/admin/me`; `/admin/feedback`, `/admin/stats` trả mock từ `contract/examples/` |
-| 0.7 | Test api + contract (12.1); README phần chạy mock |
+| A.1 | Kiểm `contract/openapi.yaml`: `info.version` < 2.0.0 ⇒ **dừng, báo nhóm** (contract v2.0.0 do nhánh frontend làm ở FS0; không tự sửa contract trong session này) |
+| A.2 | `core/security.py`: argon2, JWT người dùng (`USER_JWT_SECRET`, `USER_TOKEN_TTL_HOURS`, `USER_TOKEN_TTL_REMEMBER_DAYS`), tách hẳn JWT admin |
+| A.3 | Bỏ `X-Client-Id` khỏi middleware, CORS, schema, test; dependency `current_user` |
+| A.4 | `/auth/register`, `/auth/login`, `/auth/me`; rate limit login/register (in-memory ở mock) |
+| A.5 | Mock: user in-memory; mọi tài nguyên lọc theo `user_id`; `/documents/{doc_id}/outline` (dựng từ `data/corpus/units.jsonl`, không có ⇒ dùng ví dụ contract) |
+| A.6 | Nếu đã có migration theo 2.0: migration mới (9.1), xoá dữ liệu `client_id` thử |
+| A.7 | Test unit + api + contract cho toàn bộ trên |
 
-**DoD**: `uv run uvicorn app.main:app` chạy; `/docs` đủ 18 endpoint; test contract pass; SSE mock khớp `sse_answered.txt` / `sse_fallback.txt` / `sse_error.txt`; mọi kịch bản mock chạy; admin: đúng mật khẩu → token, sai → 401 `INVALID_CREDENTIALS`, hết hạn → 401 `UNAUTHORIZED`; CI xanh.
+**DoD**: test contract pass với v2.0.0; đăng ký → đăng nhập → hỏi → xem lịch sử chạy ở mock; token người dùng gọi `/admin/*` ⇒ 401; tài nguyên của user khác ⇒ 404; `X-Client-Id` không còn trong code.
 
-### S1 — Hạ tầng + engine + parity
+### S1 — Hạ tầng + engine tra cứu + parity — như 2.0 (1.1–1.8), bảng `users` có trong migration đầu (hoặc migration A.6).
+
+### S2 — Dịch vụ hỏi đáp thật (tra cứu) — như 2.0 (2.1–2.7), thêm:
+- 2.3: hàng đợi theo **D28** (chặn theo ETA) và ETA theo chế độ (lúc này mới có tra cứu).
+- 2.5: tài nguyên lọc theo `user_id`; repository `user_repo`.
+
+### C1 — Contract v2.1.0 (nhánh tình huống)
 | # | Việc |
 |---|---|
-| 1.1 | `scripts/verify_inputs.py` (8.6); chạy, báo đầu vào thiếu/lệch (mục 3) — thiếu thì dừng |
-| 1.2 | `docker-compose.yml` (postgres+pgvector, neo4j, redis; healthcheck; volume; profile `app`); hoàn thiện `.env.example` |
-| 1.3 | `db/models.py` (9.1) + Alembic migration đầu tiên (`CREATE EXTENSION vector`) |
-| 1.4 | `migrate_vectors.py`: `faiss.index` + `meta.json` → `passages` (đủ 4.056 dòng, `ordinal` khớp thứ tự, dim 768) |
-| 1.5 | `load_graph.py`: nạp Neo4j, kiểm số node/cạnh |
-| 1.6 | Port **Pha A** (từ commit vendored) + `PgVectorIndex` + thay đổi giao diện 8.3 |
-| 1.7 | `parity_check.py` → **Parity lần 1** (neo4j + networkx) → báo cáo `docs/parity/` |
-| 1.8 | Port **Pha B** → **Parity lần 2** (hoặc ghi quyết định dừng ở Pha A) |
+| C1.1 | Áp dụng **phụ lục B** vào `contract/openapi.yaml` |
+| C1.2 | Ví dụ: `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (dựng bằng khung dự phòng **không cần LLM**, chạy trên engine thật ở máy nhóm), `assistant_message_case_answered.json` + `sse_case_answered.txt` (**từ lần chạy thật S5**; chưa có ⇒ để trống, ghi TODO trong SESSION_LOG, **không** viết tay) |
+| C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 6 (enum mới), 8 (quy tắc 12–15 ở B.6), 12 (dòng v2.1.0) |
+| C1.4 | `openapi-spec-validator` + `validate_examples.py` |
 
-**DoD**: P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND`; có số latency NxGraph vs Neo4j; báo cáo parity đã commit.
+**DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.0.0; mục 12 ghi rõ thay đổi `Usage.llm_calls` (max 3) và `DebugInfo.check` (nullable).
 
-### S2 — Dịch vụ hỏi đáp thật
+### C2 — Vendor + port engine tình huống
 | # | Việc |
 |---|---|
-| 2.1 | Repositories (conversation, message, feedback) + test integration |
-| 2.2 | `qa_service`: lifespan nạp engine; worker thread; cầu nối `on_stage` → SSE (`asyncio.Queue` + `loop.call_soon_threadsafe`); fallback extractive khi Ollama tắt/lỗi (`system_warnings` `LLM_UNAVAILABLE` / `LLM_FAILED`) |
-| 2.3 | `services/queue.py`: semaphore + giới hạn hàng đợi + 503 `BUSY`; sự kiện `queued` với `queue_position` + `eta_seconds` (contract 8.9) mỗi khi vị trí đổi; heartbeat 15 s; đo `queue_wait` |
-| 2.4 | Vòng đời tin nhắn: tạo assistant `pending` trước `message.created` → `completed` / `failed` (lưu `error`); client ngắt vẫn chạy xong và lưu; `GET /conversations/{id}/messages/{mid}` (`include_debug`) |
-| 2.5 | Endpoint hội thoại/tin nhắn/phản hồi thật: tiêu đề tự đặt (60 ký tự đầu, đã che PII), xoá mềm, phân trang cursor (trang đầu = mới nhất, `next_cursor` = cũ hơn), `PUT`/`DELETE` feedback (409 `INVALID_STATE` khi chưa `completed`), 404 khi khác `client_id` |
-| 2.6 | `core/privacy.py` + test; mọi chỗ ghi DB đi qua che PII |
-| 2.7 | `/documents`, `/units/{id}` (ghép đơn vị con, contract 8.7), `/health` (quy tắc `ok`/`degraded`/`down`), `/meta` + `core/integrity.py` (contract 8.6) |
+| C2.1 | Commit vendor (mục 3) → `app/engine/case/` |
+| C2.2 | `llm_client`: phần thêm 8.7.3 + test body tra cứu không đổi |
+| C2.3 | Pha A: đường dẫn qua `Settings`, import tương đối, `CaseEngine` theo 8.7.4 (nhận `LegalQA`, chữ ký theo request, `on_stage`), `case_config_version` |
+| C2.4 | Port test `test_case.py` → `tests/unit/case/`; chỉnh kỳ vọng cho ngữ cảnh RRF + PhoBERT (12.3) |
+| C2.5 | **Chạy lại parity 12.2** (hai `GRAPH_BACKEND`) |
+| C2.6 | Pha B nhánh tình huống (tên tiếng Anh) — tuỳ thời gian |
 
-**DoD**: hỏi end-to-end với Postgres + Neo4j + Ollama thật; 2 request đồng thời (1 `llm`, 1 `extractive`) ra đúng bộ sinh của từng request; ngắt client rồi `GET` tin nhắn → `completed`; hàng đợi đầy → 503 `BUSY` + `Retry-After`; câu chờ nhận `queued` có `eta_seconds`; `/meta` trả `prompt_sha = b1907aa72cee`, `config_version = b4c24a0975c8`; mọi response thật qua validate schema contract.
+**DoD**: parity P1–P4 50/50; test tình huống pass; diff `app/engine/` ngoài `case/` chỉ có phần **thêm** ở `llm_client.py`.
 
-### S3 — Cache, rate limit, admin, vận hành
+### C3 — Service + API + DB cho tình huống
 | # | Việc |
 |---|---|
-| 3.1 | `cache_service` (key 9.3; không cache khi `failed` / có `system_warnings`; Redis tắt ⇒ bỏ qua) |
-| 3.2 | Rate limit câu hỏi theo `X-Client-Id` (429 `RATE_LIMITED` + `Retry-After`); rate limit đăng nhập admin chuyển sang Redis |
-| 3.3 | `stats_service`: `/admin/feedback` (lọc `score`, cursor, đã che PII, không `client_id`); `/admin/stats` bằng SQL theo `from`/`to`: `questions`, `generator`, `feedback`, `graph` (contract 8.10), `tokens` (TB, p95), `latency_ms` (p50/p95 bằng `percentile_cont`, bỏ câu cache), `llm_calls_avg`, `check_issues` |
-| 3.4 | Log JSON + `request_id`; `purge_logs.py`; `docs/ops/queries.sql` |
+| C3.1 | Migration: cột `mode`, `case_analysis`, `ms_facts` (9.1); tin nhắn assistant đã có đặt `mode = 'lookup'` |
+| C3.2 | `qa_service` rẽ nhánh theo `mode`; `case_mapper` (8.7.6, phụ lục B.3); `CASE_ANALYSIS_ENABLED` + 409 `MODE_UNAVAILABLE`; `/meta.case_analysis` |
+| C3.3 | SSE stage `extracting_facts`; ETA theo chế độ (`CASE_DEFAULT_ETA_SECONDS`); rate limit `RATE_LIMIT_CASE`; cache key có `mode` (9.3) |
+| C3.4 | Privacy D25; fallback `LLM_UNAVAILABLE` / `LLM_FAILED` cho nhánh tình huống |
+| C3.5 | Mock: kịch bản `case_*` |
+| C3.6 | Test api + contract + integration (12.1); smoke 16 tình huống |
 
-**DoD**: câu lặp lại trả từ cache (`cache_hit=true`, < 100 ms phía server); 429 đúng; `/admin/stats` và `/admin/feedback` khớp đếm tay trên fixture có đủ `answered` / `fallback` / `refused` / có đoạn đồ thị; mẫu số 0 ⇒ `null`; test pass.
+**DoD**: hỏi end-to-end `mode = case_analysis` với Ollama thật; request không `mode` ⇒ giống v2.0.0; 2 request đồng thời khác chế độ không ảnh hưởng nhau; Ollama tắt ⇒ khung dự phòng, không 500; DB không có trường chữ tự do của tình tiết; smoke 16/16 không lỗi.
 
-### S4 — Load test + tài liệu
-| # | Việc |
-|---|---|
-| 4.1 | `loadtest/locustfile.py` theo 12.4; chạy trên máy demo |
-| 4.2 | `docs/loadtest/REPORT.md` |
-| 4.3 | README hoàn chỉnh (cài đặt, chạy mock/thật, demo, xử lý sự cố) + `docs/ops/` |
+### S3 — Cache, rate limit, admin, vận hành — như 2.0 (3.1–3.4); cache và rate limit theo 9.3 / D29 (đã có `mode`).
 
-**DoD**: bảng p50/p95, throughput, 429/503, cache hit, độ lệch ETA cho 1-3-5-10 user.
+### S4 — Load test + tài liệu — như 2.0, kịch bản 12.4 (có tài khoản, có tỉ lệ tình huống).
 
-**Thứ tự cắt nếu thiếu thời gian**: S4 rút gọn → Pha B → phần `/admin/stats` nâng cao. **Không cắt** parity S1.
+**Thứ tự cắt nếu thiếu thời gian**: S4 rút gọn (bỏ bộ c) → C2.6 → Pha B tra cứu → `/admin/stats` nâng cao → **toàn bộ C1–C3** (khi đó `CASE_ANALYSIS_ENABLED=false`, nhánh tình huống chỉ demo trên Streamlit). **Không cắt**: SA, parity S1 và C2 (nếu làm C2), S2.
 
 ---
 
@@ -529,19 +617,131 @@ Chỉ dùng `qa_dev.jsonl` (50 câu) và fixture tự tạo. **Không bao giờ 
 
 | Rủi ro | Ảnh hưởng | Giảm thiểu |
 |---|---|---|
-| Đầu vào (mục 3) thiếu hoặc lệch checksum | Không chạy được S1 / parity sai | `verify_inputs.py` chạy đầu S1; thiếu thì dừng |
-| `Neo4jGraph` khác hành vi hoặc chậm hơn `NxGraph` | Parity fail / latency cao | Parity riêng từng backend; dự phòng `GRAPH_BACKEND=networkx` |
-| Sai số float pgvector vs FAISS làm đổi thứ tự | P2/P3 fail | Cột `ordinal`; dung sai 1e-5; liệt kê ca khác |
-| Port làm đổi hành vi ngầm (import, ngày mặc định, cache dùng chung) | Kết quả lệch | Tham số `today`; parity 2 lần; `LegalQA` chỉ đọc |
-| 6 GB VRAM, LLM tuần tự | Chờ lâu khi đông | Hàng đợi + ETA + cache + 503 |
-| SSE bị proxy/tunnel cắt khi im lặng lâu | Mất tiến trình | Heartbeat 15 s; khôi phục bằng `GET` tin nhắn |
-| Thời gian ít | Trễ | Chỉ làm việc trong PRD; thứ tự cắt ở mục 13 |
+| Đầu vào (mục 3) thiếu hoặc lệch | Không chạy được | `verify_inputs.py`; thiếu thì dừng |
+| Contract v2.0.0 chưa có khi đến SA | Chặn SA | A.1 dừng và báo; nhánh frontend làm FS0 |
+| Thêm nhánh tình huống làm lệch tra cứu | Mất G3 | D22; test body `llm_client`; hồi quy; parity lại ở C2 |
+| Bản Streamlit dùng trạng thái chung (`set_llm`, `cfg`) | Request lẫn nhau | 8.7.4; test đồng thời |
+| Câu tình huống chậm (30–60 s, chưa đo) | Chờ lâu, frontend bỏ khôi phục | D28 chặn theo ETA 150 s; ETA theo chế độ; rate limit 3/phút |
+| Prompt IRAC + 8 đoạn + 1200 token ra vượt `num_ctx` 8192 | Cắt ngữ cảnh, sai | Đo ở S5; C3 kiểm `prompt_tokens + 1200 < 8192`, vượt ⇒ log WARNING |
+| E5 báo nhầm khi LLM diễn đạt lại điều kiện | Dự phòng nhiều hơn cần | Chấp nhận; quyết định sau số đo S5 (Q7) |
+| Nhánh tình huống chưa đánh giá | Bị hỏi khi bảo vệ | `/meta.case_analysis.experimental = true`; UI ghi "thử nghiệm"; không đưa số liệu |
+| Lời kể tình huống chứa dữ liệu cá nhân | Vi phạm G5 | D25; che PII câu hỏi; LLM local |
+| Thời gian ít | Trễ | Thứ tự cắt mục 13 |
 
 ---
 
-## 15. Câu hỏi mở (không chặn S0)
+## 15. Câu hỏi mở (không chặn S0–S2)
 | ID | Câu hỏi | Mặc định |
 |---|---|---|
-| Q2 | Sau parity lần 1: giữ hay xoá phần hiệu lực còn sót (`effective_note`, E3, lọc theo ngày)? | Giữ nguyên |
+| Q2 | Sau parity lần 1: giữ hay xoá phần hiệu lực còn sót? | Giữ |
 | Q3 | Tên repo GitHub, public hay private? | `graphrag-phobert-legalqa-app`, private |
-| Q4 | Nơi lưu artifacts cố định? | Drive nhóm |
+| Q4 | Nơi lưu artifacts? | Drive nhóm |
+| Q5 | Phiên bản Ollama trên máy demo (Kaggle 0.40.6; tài liệu Ch.20 ghi máy demo 0.40.9)? | Ghi đúng `ollama --version` vào SESSION_LOG ở S2; không ảnh hưởng parity (extractive) |
+| Q6 | S5 (chạy nhánh tình huống với Ollama thật) xong khi nào? | Chặn ví dụ `case_answered` (C1) và ETA (C3) |
+| Q7 | Xử lý E5 báo nhầm trong nhánh tình huống? | Giữ hành vi hiện tại |
+| Q8 | Giới hạn 1.000 ký tự có đủ cho lời kể tình huống? | Giữ 1.000 |
+
+---
+
+## Phụ lục A — Contract v2.0.0 (tài khoản)
+Nguồn: `docs/PRD_FRONTEND.md` **phụ lục A** (A.1–A.6). Backend hiện thực đúng phần đó ở session SA. Tóm tắt: bỏ `X-Client-Id` / `CLIENT_ID_REQUIRED`; thêm `UserBearer`; thêm `/auth/register`, `/auth/login`, `/auth/me`, `/documents/{doc_id}/outline`; schema `User`, `RegisterRequest`, `LoginRequest` (`remember`), `AuthToken`, `DocumentOutline`, `OutlineNode`; mã lỗi `USERNAME_TAKEN` (409); `/documents*`, `/units/*` cần đăng nhập; `/meta`, `/health` công khai.
+
+## Phụ lục B — Contract v2.1.0 (nhánh tình huống) — chỉ THÊM, tương thích ngược
+
+### B.1 Request
+`SendMessageRequest` thêm `mode: AnswerMode` (mặc định `lookup`). `AnswerMode` = `lookup | case_analysis`.
+
+### B.2 Schema
+```yaml
+AssistantMessage:            # thêm 2 trường (required, có thể null như các trường khác)
+  mode:          { $ref: AnswerMode }                     # chế độ đã xử lý; có ngay từ lúc pending
+  case_analysis: { anyOf: [ { $ref: CaseAnalysis }, { type: "null" } ] }   # null khi mode = lookup hoặc chưa completed
+
+CaseAnalysis:
+  required: [label, facts, issue, rules, application, conclusion, follow_up_questions, is_fallback_frame, check]
+  properties:
+    label:               { $ref: CaseLabel }
+    facts:               { $ref: CaseFacts }
+    issue:               { type: string }
+    rules:               { type: array, items: { type: string } }        # giữ mã [..] trong chuỗi
+    application:         { type: array, items: { $ref: ApplicationItem } }
+    conclusion:          { type: string }                                # đã tách phần "Cần hỏi thêm"
+    follow_up_questions: { type: array, items: { type: string } }
+    is_fallback_frame:   { type: boolean }
+    check:               { $ref: CaseCheck }
+
+ApplicationItem:
+  required: [line, fact, condition, verdict, citation_ids]
+  properties:
+    line:         { type: string }                                   # nguyên dòng ÁP DỤNG
+    fact:         { type: [string, "null"] }
+    condition:    { type: [string, "null"] }
+    verdict:      { anyOf: [ { $ref: ApplicationVerdict }, { type: "null" } ] }   # null khi dòng sai dạng (F4)
+    citation_ids: { type: array, items: { $ref: UnitIdString } }
+
+CaseFacts:                    # CHỈ trường giá trị đóng (D25)
+  required: [role, domain, data_type, actions, consent, paid, source]
+  properties:
+    role:      { $ref: CaseRole }
+    domain:    { $ref: CaseDomain }
+    data_type: { $ref: CaseDataType }
+    actions:   { type: array, items: { $ref: CaseAction } }
+    consent:   { $ref: CaseConsent }
+    paid:      { type: [boolean, "null"] }
+    source:                    # trường nào lấy từ LLM, trường nào từ quy tắc
+      type: object
+      propertyNames: { enum: [role, domain, data_type, actions, consent, paid] }
+      additionalProperties: { type: string, enum: [llm, rule] }
+
+CaseCheck:
+  required: [passed, refused, format_issues, errors, warnings, cited_ids, last_llm_attempt]
+  properties:
+    passed:           { type: boolean }
+    refused:          { type: boolean }
+    format_issues:    { type: array, items: { $ref: FormatIssue } }
+    errors:           { type: array, items: { $ref: CaseCheckIssue } }
+    warnings:         { type: array, items: { $ref: CaseCheckIssue } }
+    cited_ids:        { type: array, items: { $ref: UnitIdString } }
+    last_llm_attempt: { anyOf: [ { $ref: CaseCheck }, { type: "null" } ] }   # kiểm tra lần sinh LLM cuối khi rơi về khung dự phòng
+
+FormatIssue:    { required: [code, section, message], properties: { code: FormatIssueCode, section: CaseSection|null, message: string } }
+CaseCheckIssue: { required: [code, section, sentence_index, target, score, message] }   # = CheckIssue + section
+```
+
+### B.3 Enum (đầy đủ, kèm ánh xạ từ engine)
+| Enum | Giá trị contract ← engine |
+|---|---|
+| `AnswerMode` | `lookup`, `case_analysis` |
+| `CaseLabel` | `violation` ← vi_pham · `no_violation` ← khong_vi_pham · `obligation_required` ← phai_thuc_hien · `needs_more_info` ← can_them_thong_tin · `out_of_scope` ← ngoai_pham_vi · `no_conclusion` ← khong_ket_luan (chỉ khung dự phòng) |
+| `ApplicationVerdict` | `met` ← ĐÁP ỨNG · `not_met` ← KHÔNG ĐÁP ỨNG · `unclear` ← CHƯA RÕ |
+| `CaseRole` | `controller` ← ben_kiem_soat · `processor` ← ben_xu_ly · `third_party` ← ben_thu_ba · `state_agency` ← co_quan_nha_nuoc · `data_subject` ← chu_the_du_lieu · `unknown` ← khong_ro |
+| `CaseDomain` | `general` ← chung · `advertising` ← quang_cao · `employment` ← lao_dong · `recruitment` ← tuyen_dung · `health_insurance` ← suc_khoe_bao_hiem · `banking_finance` ← tai_chinh_ngan_hang · `social_media` ← mang_xa_hoi · `cloud_computing` ← dien_toan_dam_may · `children` ← tre_em · `other` ← khac |
+| `CaseDataType` | `basic` ← co_ban · `sensitive` ← nhay_cam · `children` ← tre_em · `biometric` ← sinh_trac_hoc · `location` ← vi_tri · `unknown` ← khong_ro |
+| `CaseAction` | `collection` ← thu_thap · `sharing_disclosure` ← chia_se_cung_cap · `trading` ← mua_ban · `cross_border_transfer` ← chuyen_xuyen_bien_gioi · `breach` ← lo_lot · `advertising` ← quang_cao · `deletion` ← xoa_huy · `request_refusal` ← tu_choi_yeu_cau · `monitoring` ← giam_sat · `storage` ← luu_tru · `consent_withdrawal` ← rut_lai_dong_y · `credit_scoring` ← cham_diem_tin_dung · `document_verification` ← xac_thuc_giay_to · `public_disclosure` ← cong_khai |
+| `CaseConsent` | `given` ← co · `not_given` ← khong · `silence` ← im_lang · `withdrawn` ← rut_lai · `unknown` ← khong_ro |
+| `FormatIssueCode` | `F1` thiếu mục · `F2` nhãn không hợp lệ · `F3` dòng QUY ĐỊNH không có mã · `F4` dòng ÁP DỤNG sai dạng / thiếu đánh giá · `LLM` lỗi gọi LLM |
+| `CaseSection` | `rules`, `application`, `conclusion` |
+| `CheckIssueCode` | thêm `KL1` (cảnh báo: kết luận chắc chắn trong khi mọi dòng áp dụng đều chưa rõ) |
+| `Stage` | thêm `extracting_facts` |
+| `ErrorCode` | thêm `MODE_UNAVAILABLE` (409) |
+
+### B.4 Sửa nhỏ (không phá vỡ với client tra cứu)
+- `Usage.llm_calls`: `maximum` 2 → **3**.
+- `DebugInfo.check`: `CitationCheck` → `CitationCheck | null` (null ở chế độ tình huống; kiểm tra nằm ở `case_analysis.check`).
+- `BUSY` `details`: thêm `eta_seconds`.
+
+### B.5 `/meta`
+Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: "c5671abff418", prompt_sha_irac: "232b4aa72927", config_version: string, default_eta_seconds: integer }`. `texts` thêm `case_refusal` (REFUSAL_CASE).
+
+### B.6 Quy tắc thêm vào `API_CONTRACT.md` mục 8
+12. `mode` không gửi ⇒ `lookup`; hành vi giống hệt v2.0.0.
+13. Ánh xạ `status` của tình huống theo 8.7.6 PRD backend; `content` là văn bản thuần theo khuôn 8.7.6.
+14. `case_analysis` không bao giờ chứa lời kể tự do của người dùng.
+15. Hàng đợi chặn theo ETA (D28); ETA theo chế độ.
+
+## Phụ lục C — Lịch sử thay đổi PRD
+| Version | Ngày | Thay đổi |
+|---|---|---|
+| 2.1 | 2026-11-11 | Tài khoản người dùng (D21, session SA, bảng `users`, phụ lục A); nhánh phân tích tình huống Ch.20B (D22–D30, mục 8.7, session C1–C3, phụ lục B) theo báo cáo bàn giao ngày 11/11 kèm 7 điểm sửa: contract v2.1.0 thay v1.2.0; `content` văn bản thuần; `llm_calls` max 3; hàng đợi chặn theo ETA 150 s; rate limit riêng 3/phút; bỏ `auto` / `mode_requested`; không lưu đầu ra thô và trường chữ tự do; bỏ pilot, `debug.case`, thống kê theo chế độ |
+| 2.0 | 2026-11-06 | Viết lại chỉ cho repo app; mục 3 đầu vào |
+| 1.x | 2026-11-03 → 05 | Bản đầu, contract v1.0.0 → v1.1.0 |
