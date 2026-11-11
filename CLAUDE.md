@@ -1,6 +1,6 @@
 # CLAUDE.md — Luật làm việc cho Claude Code
 
-Repo app GraphRAG-PhoBERT-LegalQA; việc của Claude Code là phần `backend/`. Đặc tả: `docs/PRD.md` (v2.0). API: `contract/openapi.yaml`.
+Repo app GraphRAG-PhoBERT-LegalQA; việc của Claude Code là phần `backend/`. Đặc tả: `docs/PRD.md` (v2.1). API: `contract/openapi.yaml`.
 Engine trong `backend/app/engine/` là **bản đóng băng**: câu trả lời phải trùng kết quả tham chiếu (parity, PRD 12.2). Repo không import hay gọi repo nào khác; dữ liệu bên ngoài chỉ vào qua các đầu vào ở PRD mục 3 — thiếu thì dừng và báo, không tự tạo thay thế.
 
 ## Trước khi làm bất cứ việc gì
