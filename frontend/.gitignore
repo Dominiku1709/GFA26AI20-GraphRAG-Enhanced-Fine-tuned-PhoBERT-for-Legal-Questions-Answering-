@@ -26,3 +26,8 @@ dist-ssr
 # Playwright
 test-results
 playwright-report
+
+# Built by npm run gen:mock-corpus from ../data/corpus
+src/mocks/fixtures/corpus.json
+# Only VITE_API_MOCK=msw for npm run dev:mock, no secrets
+!.env.mock
