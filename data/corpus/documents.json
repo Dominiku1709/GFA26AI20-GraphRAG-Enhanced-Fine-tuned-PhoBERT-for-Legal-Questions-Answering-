@@ -1,0 +1,879 @@
+[
+  {
+    "doc_id": "L91_2025",
+    "title": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15",
+    "short_title": "Luật BVDLCN 2025",
+    "number": "91/2025/QH15",
+    "type": "Luật",
+    "issuer": "Quốc hội",
+    "issued": "2025-06-26",
+    "effective_from": "2026-01-01",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [],
+    "guided_by": [
+      "ND356_2025",
+      "ND330_2026"
+    ],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/7/91qh.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Luat-Bao-ve-du-lieu-ca-nhan-2025-so-91-2025-QH15-625628.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "9e1441434751da6cefa1f9d0178c5a4210806835007763a07f9d2042104a908b",
+    "expected_articles": 39,
+    "notes": "Lĩnh vực: Bảo vệ dữ liệu cá nhân; URL, định dạng và lớp chữ theo mục 5.6 của thầy; check_pdf.py (2026-10-05): PDF quét 23 trang, không có lớp chữ; URL bản text suy từ tên file 91_2025_QH15_m_625628.docx; bản text đã đối chiếu PDF bản quét (Chương 6, docs/ch06/doi_chieu_L91_2025.md); 39 Điều đã đếm khi parse bản text; Bản .docx nhóm lưu trên Drive (91_2025_QH15_625628.docx): https://docs.google.com/document/d/1HUjUpBTynzodpx2udx3krMABkavYnzeK/edit?usp=sharing&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Hiến pháp nước Cộng hòa xã hội chủ nghĩa Việt Nam đã được sửa đổi, bổ sung một số điều theo Nghị quyết số 203/2025/QH15;"
+    ],
+    "closing": [
+      "Luật này được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam khóa XV, kỳ họp thứ 9 thông qua ngày 26 tháng 6 năm 2025.",
+      "| CHỦ TỊCH QUỐC HỘI Trần Thanh Mẫn"
+    ],
+    "can_cu": [],
+    "kiem_tra_pdf": {
+      "file": "data/raw/L91_2025.pdf",
+      "so_trang": 23,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 625628 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 454,
+      "ket_luan": {
+        "trinh_bay": 14,
+        "ocr_sai": 440
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0121,
+      "bien_ban": "docs/ch06/doi_chieu_L91_2025.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "L116_2025",
+    "title": "Luật An ninh mạng số 116/2025/QH15",
+    "short_title": "Luật ANM 2025",
+    "number": "116/2025/QH15",
+    "type": "Luật",
+    "issuer": "Quốc hội",
+    "issued": "2025-12-10",
+    "effective_from": "2026-07-01",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [
+      "L86_2015",
+      "L24_2018"
+    ],
+    "replaced_by": [],
+    "guides": [],
+    "guided_by": [
+      "ND330_2026",
+      "ND333_2026",
+      "ND331_2026",
+      "ND332_2026",
+      "ND329_2026",
+      "ND341_2026",
+      "ND343_2026",
+      "ND327_2026",
+      "TT47_2026"
+    ],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/01/luat116-2025.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Luat-An-ninh-mang-2025-so-116-2025-QH15-666020.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "7f87b589e76bbdc30a0744e428df5308c1644895997f8f6c34ebdb5abb0f2df2",
+    "expected_articles": 45,
+    "notes": "Lĩnh vực: An ninh mạng; Lược đồ còn liệt kê NĐ 328/2026 và NĐ 174/2026 là văn bản hướng dẫn (chưa xác minh, chưa đưa vào bảng); 45 Điều (Điều 44 Hiệu lực thi hành, Điều 45 Điều khoản chuyển tiếp); Điều 43 sửa đổi, bổ sung một số luật khác; Bản .docx nhóm lưu trên Drive (116_2025_QH15_666020.docx): https://docs.google.com/document/d/1ziqldYMlWqXGjEu-PiKBpiK9XW6lYpeZ/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Hiến pháp nước Cộng hòa xã hội chủ nghĩa Việt Nam đã được sửa đổi, bổ sung một số điều theo Nghị quyết số 203/2025/QH15;"
+    ],
+    "closing": [
+      "Luật này được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam khóa XV, Kỳ họp thứ 10 thông qua ngày 10 tháng 12 năm 2025.",
+      "| CHỦ TỊCH QUỐC HỘI Trần Thanh Mẫn"
+    ],
+    "can_cu": [],
+    "kiem_tra_pdf": {
+      "file": "data/raw/L116_2025.pdf",
+      "so_trang": 37,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 666020 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 612,
+      "ket_luan": {
+        "trinh_bay": 20,
+        "ocr_sai": 589,
+        "text_sai": 3
+      },
+      "loi_ban_text_da_sua": 3,
+      "cer_ocr": 0.0091,
+      "bien_ban": "docs/ch06/doi_chieu_L116_2025.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND356_2025",
+    "title": "Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân",
+    "short_title": "NĐ 356/2025",
+    "number": "356/2025/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2025-12-31",
+    "effective_from": "2026-01-01",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [
+      "ND13_2023"
+    ],
+    "replaced_by": [],
+    "guides": [
+      "L91_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/01/356-nd.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Nghi-dinh-356-2025-ND-CP-huong-dan-Luat-Bao-ve-du-lieu-ca-nhan-687428.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "3036ff1bf38c7a58529678ff2312a7dc346ce4f8e11073773bd593b60d884872",
+    "expected_articles": 42,
+    "notes": "Lĩnh vực: Bảo vệ dữ liệu cá nhân; 42 Điều (khớp số ghi trước đây); có Phụ lục mẫu biểu (không đưa vào corpus); Bản .docx nhóm lưu trên Drive (356_2025_ND-CP_m_687428.docx): https://docs.google.com/document/d/12huHP13bXItdTLfQF91RGa5NcMW0HiJO/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15;",
+      "Căn cứ Luật Dữ liệu số 60/2024/QH15;",
+      "Căn cứ Luật sửa đổi, bổ sung một số điều của Luật Đấu thầu, Luật Đầu tư theo phương thức đối tác công tư, Luật Hải quan, Luật Thuế giá trị gia tăng, Luật Thuế xuất khẩu, thuế nhập khẩu, Luật Đầu tư, Luật Đầu tư công, Luật quản lý sử dụng tài sản công số 90/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ, cơ quan thuộc Chính phủ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, TGĐ Cổng TTĐT, các Vụ, Cục, đơn vị trực thuộc, Công báo; - Lưu: VT, KSTT (02b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Nguyễn Hòa Bình"
+    ],
+    "can_cu": [
+      "L91_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND356_2025.pdf",
+      "so_trang": 71,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 687428 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 531,
+      "ket_luan": {
+        "trinh_bay": 19,
+        "ocr_sai": 512
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0119,
+      "bien_ban": "docs/ch06/doi_chieu_ND356_2025.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND330_2026",
+    "title": "Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân",
+    "short_title": "NĐ 330/2026",
+    "number": "330/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L91_2025",
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/330_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-330-2026-ND-CP-xu-phat-vi-pham-hanh-chinh-linh-vuc-an-ninh-mang-711716.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "f9629af9ed404e4be3ee760394ae2ecae2caf065aa98d9e19168702ead1d883c",
+    "expected_articles": 82,
+    "notes": "Lĩnh vực: Cả hai; Bản .docx nhóm lưu trên Drive (330_2026_ND-CP_m_711716.docx): https://docs.google.com/document/d/1aIol3aIIgjHfJ9KyOWx2IenGd6fD9_sZ/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật Tổ chức chính quyền địa phương số 72/2025/QH15;",
+      "Căn cứ Luật Ban hành văn bản quy phạm pháp luật số 64/2025/QH15 được sửa đổi, bổ sung bởi Luật số 87/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;",
+      "Căn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15;",
+      "Căn cứ Luật Xử lý vi phạm hành chính số 15/2012/QH13 được sửa đổi, bổ sung bởi Luật số 54/2014/QH13, Luật số 18/2017/QH14, Luật số 67/2020/QH14, Luật số 09/2022/QH15, Luật số 11/2022/QH15, Luật số 56/2024/QH15, Luật số 88/2025/QH15, Luật số 116/2025/QH15 và Luật số 120/2025/QH15;",
+      "Căn cứ Luật Chuyển đổi số số 148/2025/QH15;",
+      "Căn cứ Luật Giao dịch điện tử số 20/2023/QH15;",
+      "Căn cứ Luật Thương mại điện tử số 122/2025/QH15;",
+      "Căn cứ Luật Công nghiệp công nghệ số số 71/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng Chính phủ, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (02). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc"
+    ],
+    "can_cu": [
+      "L116_2025",
+      "L91_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND330_2026.pdf",
+      "so_trang": 104,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 711716 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 1693,
+      "ket_luan": {
+        "trinh_bay": 40,
+        "ocr_sai": 1653
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0114,
+      "bien_ban": "docs/ch06/doi_chieu_ND330_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND333_2026",
+    "title": "Nghị định số 333/2026/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật An ninh mạng",
+    "short_title": "NĐ 333/2026",
+    "number": "333/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/333_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-333-2026-ND-CP-huong-dan-Luat-An-ninh-mang-721117.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "b5dda15c8422f61dd9d023c6dce7a1b8abe444fbe6329820314b3079229338fb",
+    "expected_articles": 32,
+    "notes": "Lĩnh vực: An ninh mạng; Bản .docx nhóm lưu trên Drive (333_2026_ND-CP_m_721117.docx): https://docs.google.com/document/d/1_roIBng8L70Pj_OOeRk1PZbFuNBpGFtV/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh quốc gia số 32/2004/QH11;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND333_2026.pdf",
+      "so_trang": 39,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 721117 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 500,
+      "ket_luan": {
+        "trinh_bay": 13,
+        "ocr_sai": 487
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0082,
+      "bien_ban": "docs/ch06/doi_chieu_ND333_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND331_2026",
+    "title": "Nghị định số 331/2026/NĐ-CP về bảo vệ an ninh mạng đối với hệ thống thông tin",
+    "short_title": "NĐ 331/2026",
+    "number": "331/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "chinh",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/331_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-331-2026-ND-CP-bao-ve-an-ninh-mang-doi-voi-he-thong-thong-tin-721115.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "a28395613f104c6498cff22ce0f1c1d59fd69e699a8ca44d84868e3f64c61e2e",
+    "expected_articles": 40,
+    "notes": "Lĩnh vực: An ninh mạng; Bản .docx nhóm lưu trên Drive (331_2026_ND-CP_m_721115.docx): https://docs.google.com/document/d/14pR_WHZdT9twp92Jwo-X4fmrXXXKJ6wG/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND331_2026.pdf",
+      "so_trang": 44,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 721115 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 371,
+      "ket_luan": {
+        "trinh_bay": 9,
+        "ocr_sai": 362
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0081,
+      "bien_ban": "docs/ch06/doi_chieu_ND331_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND332_2026",
+    "title": "Nghị định số 332/2026/NĐ-CP quy định về hoạt động kinh doanh sản phẩm, dịch vụ an ninh mạng",
+    "short_title": "NĐ 332/2026",
+    "number": "332/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/332_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-332-2026-ND-CP-kinh-doanh-san-pham-dich-vu-an-ninh-mang-721056.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "888be89a90aef0586eb5dcfd5471e30bbb69639a07d6ee27c742bdb368f772d4",
+    "expected_articles": 22,
+    "notes": "Lĩnh vực: An ninh mạng; ngày ban hành và hiệu lực đã đối chiếu điều khoản hiệu lực của văn bản; chưa xem lược đồ riêng; Phụ lục II là danh mục sản phẩm (báo GVHD); Bản .docx nhóm lưu trên Drive (332_2026_ND-CP_721056.docx): https://docs.google.com/document/d/1T6C6MCALoN0WROlTroKwoAKiWqUydVBH/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;",
+      "Căn cứ Luật Đầu tư số 143/2025/QH15;",
+      "Căn cứ Luật Quản lý ngoại thương số 05/2017/QH14;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc",
+      "PHỤ LỤC I",
+      "MẪU ĐƠN ĐỀ NGHỊ CẤP PHÉP, MẪU GIẤY PHÉP VÀ CÁC TÀI LIỆU",
+      "(Kèm theo Nghị định số 332/2026/NĐ-CP ngày 19 tháng 8 năm 2026 của Chính phủ)",
+      "Mẫu số 01 | Giấy phép kinh doanh sản phẩm, dịch vụ an ninh mạng"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND332_2026.pdf",
+      "so_trang": 53,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 721056 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 183,
+      "ket_luan": {
+        "trinh_bay": 10,
+        "ocr_sai": 173
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0071,
+      "bien_ban": "docs/ch06/doi_chieu_ND332_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND329_2026",
+    "title": "Nghị định số 329/2026/NĐ-CP quy định về lực lượng bảo vệ an ninh mạng",
+    "short_title": "NĐ 329/2026",
+    "number": "329/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/329_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-329-2026-ND-CP-quy-dinh-luc-luong-bao-ve-an-ninh-mang-720888.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "bc09b773478c24f1e73c5a577e089c9f91d34085cefe5145a504cdadd315d5d8",
+    "expected_articles": 21,
+    "notes": "Lĩnh vực: An ninh mạng; ngày ban hành và hiệu lực đã đối chiếu điều khoản hiệu lực của văn bản; chưa xem lược đồ riêng; Bản .docx nhóm lưu trên Drive (329_2026_ND-CP_720888.docx): https://docs.google.com/document/d/1pHjc24damgNdLBCEjxKNUL2XRTfIOR61/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, TCCV (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND329_2026.pdf",
+      "so_trang": 20,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 720888 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 422,
+      "ket_luan": {
+        "trinh_bay": 9,
+        "ocr_sai": 413
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0125,
+      "bien_ban": "docs/ch06/doi_chieu_ND329_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND341_2026",
+    "title": "Nghị định số 341/2026/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật An ninh mạng về hoạt động mật mã dân sự",
+    "short_title": "NĐ 341/2026",
+    "number": "341/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-09-01",
+    "effective_from": "2026-09-01",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/9/341_2026_nd-cp_01092026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-341-2026-ND-CP-huong-dan-Luat-An-ninh-mang-ve-hoat-dong-mat-ma-dan-su-723218.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "8e53a49751f73857f1d78836278104169d50c7f1022808e615554e047253f099",
+    "expected_articles": 19,
+    "notes": "Lĩnh vực: An ninh mạng; Phụ lục I, II là danh mục sản phẩm, dịch vụ mật mã dân sự (báo GVHD); Phụ lục III là mẫu biểu (không đưa vào corpus); Bản .docx nhóm lưu trên Drive (341_2026_ND-CP_723218.docx): https://docs.google.com/document/d/1dqcYkKrsP0fcxyu4OUteTD2X0SfNThKm/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - Ban Cơ yếu Chính phủ; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, NC (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phan Văn Giang",
+      "PHỤ LỤC I",
+      "DANH MỤC SẢN PHẨM, DỊCH VỤ MẬT MÃ DÂN SỰ",
+      "(Kèm theo Nghị định số 341/2026/NĐ-CP ngày 01 tháng 9 năm 2026 của Chính phủ)",
+      "I. DANH MỤC SẢN PHẨM MẬT MÃ DÂN SỰ"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND341_2026.pdf",
+      "so_trang": 35,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 723218 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 146,
+      "ket_luan": {
+        "trinh_bay": 4,
+        "ocr_sai": 142
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0077,
+      "bien_ban": "docs/ch06/doi_chieu_ND341_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND343_2026",
+    "title": "Nghị định số 343/2026/NĐ-CP quy định chi tiết một số điều của Luật An ninh mạng thuộc phạm vi quản lý của Bộ Quốc phòng và ngăn chặn xung đột thông tin trên không gian mạng",
+    "short_title": "NĐ 343/2026",
+    "number": "343/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-09-03",
+    "effective_from": "2026-09-03",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [
+      "ND142_2016"
+    ],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/9/343_2026_nd-cp_03092026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-343-2026-ND-CP-huong-dan-Luat-An-ninh-mang-723674.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "6482f80c0f813370c7b059a2145a00e7cf6c74da49e32c2a1030ca4b749ff2af",
+    "expected_articles": 50,
+    "notes": "Lĩnh vực: An ninh mạng; chưa xem lược đồ riêng; Bản .docx nhóm lưu trên Drive (343_2026_ND-CP_723674.docx): https://docs.google.com/document/d/1UVo-yD0YOfEvgkWLw5CRbDis2KXrqP2a/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh quốc gia số 32/2004/QH11;",
+      "Căn cứ Luật Quốc phòng số 22/2018/QH14;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (2b). | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phan Văn Giang"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND343_2026.pdf",
+      "so_trang": 29,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 723674 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 392,
+      "ket_luan": {
+        "trinh_bay": 16,
+        "ocr_sai": 375,
+        "text_sai": 1
+      },
+      "loi_ban_text_da_sua": 1,
+      "cer_ocr": 0.0084,
+      "bien_ban": "docs/ch06/doi_chieu_ND343_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "ND327_2026",
+    "title": "Nghị định số 327/2026/NĐ-CP quy định về phòng ngừa, xử lý thông tin và hành vi sử dụng công nghệ thông tin, mạng máy tính, mạng viễn thông, phương tiện điện tử xâm phạm an ninh quốc gia, trật tự, an toàn xã hội trên không gian mạng",
+    "short_title": "NĐ 327/2026",
+    "number": "327/2026/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2026-08-19",
+    "effective_from": "2026-08-19",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/8/327_2026_nd-cp_19082026-signed.signed.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-327-2026-ND-CP-phong-ngua-phuong-tien-dien-tu-xam-pham-an-ninh-quoc-gia-721110.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "khong",
+    "sha256": "a243b858abb6218eff14c594bfa41eb923a150d3226abbfc2689c2be11d3ca61",
+    "expected_articles": 16,
+    "notes": "Lĩnh vực: An ninh mạng; tên văn bản lấy nguyên văn ở đầu văn bản; chưa xem lược đồ riêng; Bản .docx nhóm lưu trên Drive (327_2026_ND-CP_721110.docx): https://docs.google.com/document/d/1zRGuDSHVejLAXXs6kjRH3VQFIPq-qGKl/edit?usp=drive_link&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tổ chức Chính phủ số 63/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;"
+    ],
+    "closing": [
+      "Nơi nhận: - Ban Bí thư Trung ương Đảng; - Thủ tướng, các Phó Thủ tướng Chính phủ; - Các bộ, cơ quan ngang bộ; - HĐND, UBND các tỉnh, thành phố trực thuộc trung ương; - Văn phòng Trung ương và các Ban của Đảng; - Văn phòng Tổng Bí thư; - Văn phòng Chủ tịch nước; - Hội đồng Dân tộc và các Ủy ban của Quốc hội; - Văn phòng Quốc hội; - Tòa án nhân dân tối cao; - Viện kiểm sát nhân dân tối cao; - Kiểm toán nhà nước; - Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam; - Cơ quan trung ương của các tổ chức chính trị - xã hội; - VPCP: BTCN, các PCN, Trợ lý TTg, các Vụ, Cục, Công báo; - Lưu: VT, CĐS (02) | TM. CHÍNH PHỦ KT. THỦ TƯỚNG PHÓ THỦ TƯỚNG Phạm Gia Túc"
+    ],
+    "can_cu": [
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/ND327_2026.pdf",
+      "so_trang": 20,
+      "co_lop_chu": "khong",
+      "trang_co_chu": 0,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 721110 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 271,
+      "ket_luan": {
+        "trinh_bay": 10,
+        "ocr_sai": 261
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.0084,
+      "bien_ban": "docs/ch06/doi_chieu_ND327_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "TT47_2026",
+    "title": "Thông tư số 47/2026/TT-BCA ban hành quy chuẩn kỹ thuật quốc gia về an ninh mạng cho hệ thống thông tin lưu trữ tài liệu điện tử trong các cơ quan Đảng, Nhà nước",
+    "short_title": "TT 47/2026 BCA",
+    "number": "47/2026/TT-BCA",
+    "type": "Thông tư",
+    "issuer": "Bộ Công an",
+    "issued": "2026-05-12",
+    "effective_from": "2026-07-01",
+    "effective_to": null,
+    "status": "con_hieu_luc",
+    "layer": "tuy_chon",
+    "replaces": [],
+    "replaced_by": [],
+    "guides": [
+      "L116_2025"
+    ],
+    "guided_by": [],
+    "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/4/47-bca.pdf",
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Thong-tu-47-2026-TT-BCA-Quy-chuan-quoc-gia-an-ninh-mang-cho-he-thong-luu-tru-tai-lieu-dien-tu-705214.aspx",
+    "source_format": "pdf",
+    "has_text_layer": "mot_phan",
+    "sha256": "0dd0e4da259ce63e5fc526a725929240b62138cc0befc6d17a6d17c7c884dafb",
+    "expected_articles": 3,
+    "notes": "Lĩnh vực: An ninh mạng; ưu tiên thấp (quy chuẩn kỹ thuật); phần QCVN 12:2026/BCA kèm theo không chia theo Điều nên không vào corpus (báo GVHD); quan hệ: hướng dẫn Luật 116 (khoản 5 Điều 27 Luật 116 giao Bộ trưởng Bộ Công an ban hành QCVN về an ninh mạng); Luật 91 chỉ là căn cứ ban hành (documents.json: can_cu); Bản .docx nhóm lưu trên Drive (47_2026_TT-BCA_705214.docx): https://docs.google.com/document/d/1N_vpMzhf1Zot-DFHknMcvqZgRwywikVA/edit?usp=sharing&ouid=103225343452588146902&rtpof=true&sd=true",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [
+      "Căn cứ Luật Tiêu chuẩn và quy chuẩn kỹ thuật số 68/2006/QH11 được sửa đổi, bổ sung bởi Luật số 35/2018/QH14 và Luật số 70/2025/QH15;",
+      "Căn cứ Luật Lưu trữ số 33/2024/QH15;",
+      "Căn cứ Luật Dữ liệu số 60/2024/QH15;",
+      "Căn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15;",
+      "Căn cứ Luật An ninh mạng số 116/2025/QH15;",
+      "Căn cứ Nghị định số 22/2026/NĐ-CP ngày 16 tháng 01 năm 2026 của Chính phủ quy định chi tiết một số điều và biện pháp để tổ chức, hướng dẫn thi hành Luật Tiêu chuẩn và quy chuẩn kỹ thuật;",
+      "Căn cứ Nghị định số 02/2025/NĐ-CP ngày 18 tháng 02 năm 2025 của Chính phủ quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Bộ Công an được sửa đổi, bổ sung bởi Nghị định số 11/2025/NĐ-CP;"
+    ],
+    "closing": [
+      "Nơi nhận: - Các đồng chí Thứ trưởng Bộ Công an; - Văn phòng Chính phủ; - Các Bộ, cơ quan ngang Bộ, cơ quan thuộc Chính phủ; - UBND các tỉnh, thành phố; - Cục Kiểm tra văn bản và Tổ chức thi hành pháp luật Bộ Tư pháp; - Các đơn vị thuộc cơ quan Bộ Công an; - Công an các tỉnh, thành phố; - Công báo; - Cổng TTĐT Chính phủ; - Cổng TTĐT Bộ Công an; - Lưu: VT, A05. | BỘ TRƯỞNG Đại tướng Lương Tam Quang",
+      "QCVN 12:2026/BCA",
+      "QUY CHUẨN KỸ THUẬT QUỐC GIA VỀ AN NINH MẠNG CHO HỆ THỐNG THÔNG TIN LƯU TRỮ TÀI LIỆU ĐIỆN TỬ TRONG CÁC CƠ QUAN ĐẢNG, NHÀ NƯỚC",
+      "National technical regulation on Cybersecurity for Electronic document storage information systems in party and state agencies",
+      "Lời nói đầu"
+    ],
+    "can_cu": [
+      "L91_2025",
+      "L116_2025"
+    ],
+    "kiem_tra_pdf": {
+      "file": "data/raw/TT47_2026.pdf",
+      "so_trang": 47,
+      "co_lop_chu": "mot_phan",
+      "trang_co_chu": 28,
+      "ngay_kiem": "2026-10-05",
+      "nguon_pdf": "PDF bản quét văn bản gốc do nhóm tải (tên file là mã văn bản 705214 của thuvienphapluat.vn); chưa phải PDF ký số trên Cổng TTĐT Chính phủ"
+    },
+    "doi_chieu_pdf": {
+      "trang_thai": "da_doi_chieu",
+      "so_cho_lech": 5,
+      "ket_luan": {
+        "trinh_bay": 1,
+        "ocr_sai": 4
+      },
+      "loi_ban_text_da_sua": 0,
+      "cer_ocr": 0.013,
+      "bien_ban": "docs/ch06/doi_chieu_TT47_2026.md",
+      "nguoi_kiem_tra_lai": null
+    }
+  },
+  {
+    "doc_id": "L24_2018",
+    "title": "Luật An ninh mạng số 24/2018/QH14",
+    "short_title": "Luật ANM 2018",
+    "number": "24/2018/QH14",
+    "type": "Luật",
+    "issuer": "Quốc hội",
+    "issued": "2018-06-12",
+    "effective_from": "2019-01-01",
+    "effective_to": "2026-07-01",
+    "status": "het_hieu_luc",
+    "layer": "lich_su",
+    "replaces": [],
+    "replaced_by": [
+      "L116_2025"
+    ],
+    "guides": [],
+    "guided_by": [],
+    "source_url": null,
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Luat-an-ninh-mang-2018-351416.aspx",
+    "source_format": null,
+    "has_text_layer": null,
+    "sha256": null,
+    "expected_articles": null,
+    "notes": "Lớp lịch sử: CHỈ CÓ METADATA, không đưa toàn văn vào corpus (văn bản đã hết hiệu lực – nhóm quyết định 2026-10-05); không có file trong data/raw, không có đơn vị trong units.jsonl. Dùng cho cạnh THAY_THE trong đồ thị và lọc hiệu lực (RQ4). Thêm theo góp ý rà soát corpus 2026-10-05",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [],
+    "closing": [],
+    "can_cu": [],
+    "kiem_tra_pdf": null,
+    "doi_chieu_pdf": null
+  },
+  {
+    "doc_id": "L86_2015",
+    "title": "Luật An toàn thông tin mạng số 86/2015/QH13",
+    "short_title": "Luật ATTTM 2015",
+    "number": "86/2015/QH13",
+    "type": "Luật",
+    "issuer": "Quốc hội",
+    "issued": "2015-11-19",
+    "effective_from": "2016-07-01",
+    "effective_to": "2026-07-01",
+    "status": "het_hieu_luc",
+    "layer": "lich_su",
+    "replaces": [],
+    "replaced_by": [
+      "L116_2025"
+    ],
+    "guides": [],
+    "guided_by": [],
+    "source_url": null,
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/cong-nghe-thong-tin/Luat-an-toan-thong-tin-mang-2015-298365.aspx",
+    "source_format": null,
+    "has_text_layer": null,
+    "sha256": null,
+    "expected_articles": null,
+    "notes": "Lớp lịch sử: CHỈ CÓ METADATA, không đưa toàn văn vào corpus (văn bản đã hết hiệu lực – nhóm quyết định 2026-10-05); không có file trong data/raw, không có đơn vị trong units.jsonl. Dùng cho cạnh THAY_THE trong đồ thị và lọc hiệu lực (RQ4). Thêm theo góp ý rà soát corpus 2026-10-05",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [],
+    "closing": [],
+    "can_cu": [],
+    "kiem_tra_pdf": null,
+    "doi_chieu_pdf": null
+  },
+  {
+    "doc_id": "ND13_2023",
+    "title": "Nghị định số 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân",
+    "short_title": "NĐ 13/2023",
+    "number": "13/2023/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2023-04-17",
+    "effective_from": "2023-07-01",
+    "effective_to": "2026-01-01",
+    "status": "het_hieu_luc",
+    "layer": "lich_su",
+    "replaces": [],
+    "replaced_by": [
+      "ND356_2025"
+    ],
+    "guides": [],
+    "guided_by": [],
+    "source_url": null,
+    "text_source_url": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Nghi-dinh-13-2023-ND-CP-bao-ve-du-lieu-ca-nhan-465185.aspx",
+    "source_format": null,
+    "has_text_layer": null,
+    "sha256": null,
+    "expected_articles": null,
+    "notes": "Lớp lịch sử: CHỈ CÓ METADATA, không đưa toàn văn vào corpus (văn bản đã hết hiệu lực – nhóm quyết định 2026-10-05); không có file trong data/raw, không có đơn vị trong units.jsonl. Dùng cho cạnh THAY_THE trong đồ thị và lọc hiệu lực (RQ4). Thêm theo góp ý rà soát corpus 2026-10-05",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [],
+    "closing": [],
+    "can_cu": [],
+    "kiem_tra_pdf": null,
+    "doi_chieu_pdf": null
+  },
+  {
+    "doc_id": "ND142_2016",
+    "title": "Nghị định số 142/2016/NĐ-CP quy định về ngăn chặn xung đột thông tin trên mạng",
+    "short_title": "NĐ 142/2016",
+    "number": "142/2016/NĐ-CP",
+    "type": "Nghị định",
+    "issuer": "Chính phủ",
+    "issued": "2016-10-14",
+    "effective_from": "2016-12-01",
+    "effective_to": "2026-09-03",
+    "status": "het_hieu_luc",
+    "layer": "lich_su",
+    "replaces": [],
+    "replaced_by": [
+      "ND343_2026"
+    ],
+    "guides": [],
+    "guided_by": [],
+    "source_url": null,
+    "text_source_url": "https://caselaw.vn/van-ban-phap-luat/116372-nghi-dinh-142-2016-nd-cp-ve-ngan-chan-xung-dot-thong-tin-tren-mang",
+    "source_format": null,
+    "has_text_layer": null,
+    "sha256": null,
+    "expected_articles": null,
+    "notes": "Lớp lịch sử: CHỈ CÓ METADATA, không đưa toàn văn vào corpus (văn bản đã hết hiệu lực – nhóm quyết định 2026-10-05); không có file trong data/raw, không có đơn vị trong units.jsonl. Dùng cho cạnh THAY_THE trong đồ thị và lọc hiệu lực (RQ4). Thêm theo góp ý rà soát corpus 2026-10-05",
+    "downloaded_by": null,
+    "downloaded_at": null,
+    "preamble_bases": [],
+    "closing": [],
+    "can_cu": [],
+    "kiem_tra_pdf": null,
+    "doi_chieu_pdf": null
+  }
+]
