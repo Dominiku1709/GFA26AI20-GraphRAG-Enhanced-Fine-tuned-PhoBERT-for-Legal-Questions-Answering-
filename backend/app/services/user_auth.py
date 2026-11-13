@@ -7,7 +7,8 @@ from uuid import UUID
 
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Passwords, invalid_credentials, issue_token, rate_limited, read_token, unauthorized
-from app.repositories.memory import InMemoryRepository, UserRecord
+from app.repositories import Repository
+from app.repositories.records import UserRecord
 from app.schemas.auth import AuthToken, LoginRequest, RegisterRequest, User
 from app.services.rate_limit import InMemoryRateLimiter
 
@@ -23,7 +24,7 @@ def to_user(record: UserRecord) -> User:
 class UserAuth:
     def __init__(
         self,
-        repo: InMemoryRepository,
+        repo: Repository,
         secret: str,
         ttl: timedelta,
         remember_ttl: timedelta,

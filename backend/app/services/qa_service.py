@@ -16,7 +16,8 @@ from pydantic import BaseModel
 from app.core.config import Settings
 from app.core.errors import ApiError, ErrorCode, not_found
 from app.core.privacy import mask_pii
-from app.repositories.memory import ConversationRecord, InMemoryRepository, MessageRecord
+from app.repositories import Repository
+from app.repositories.records import ConversationRecord, MessageRecord
 from app.schemas.events import SseDone, SseError, SseMessageCreated, SseStatus, Stage
 from app.schemas.message import AssistantMessage, SendMessageRequest, UserMessage
 from app.services.conversation_service import MSG_CONVERSATION_NOT_FOUND, utcnow
@@ -43,7 +44,7 @@ class Submission:
 
 
 class QaService:
-    def __init__(self, settings: Settings, repo: InMemoryRepository, engine: MockEngine) -> None:
+    def __init__(self, settings: Settings, repo: Repository, engine: MockEngine) -> None:
         self._settings = settings
         self._repo = repo
         self._engine = engine

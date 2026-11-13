@@ -5,7 +5,8 @@ from uuid import UUID
 
 from app.core.errors import ApiError, ErrorCode, not_found
 from app.core.privacy import mask_optional, mask_pii
-from app.repositories.memory import ConversationRecord, InMemoryRepository, MessageRecord
+from app.repositories import Repository
+from app.repositories.records import ConversationRecord, MessageRecord
 from app.schemas.conversation import Conversation, ConversationPage
 from app.schemas.feedback import Feedback, FeedbackRequest
 from app.schemas.message import Message, MessagePage
@@ -22,7 +23,7 @@ def utcnow() -> datetime:
 
 
 class ConversationService:
-    def __init__(self, repo: InMemoryRepository) -> None:
+    def __init__(self, repo: Repository) -> None:
         self._repo = repo
 
     async def _conversation(self, user_id: UUID, conversation_id: UUID) -> ConversationRecord:

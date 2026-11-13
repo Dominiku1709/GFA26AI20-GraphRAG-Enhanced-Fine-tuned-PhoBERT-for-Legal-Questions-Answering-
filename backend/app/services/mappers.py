@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from app.repositories.memory import ConversationRecord, FeedbackRecord, MessageRecord
+from app.repositories.records import ConversationRecord, FeedbackRecord, MessageRecord
 from app.schemas.conversation import Conversation
 from app.schemas.feedback import Feedback
 from app.schemas.message import AssistantMessage, DebugInfo, Message, Timings, Usage, UserMessage
