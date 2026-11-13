@@ -11,8 +11,7 @@ Moi don vi mo rong mang "ly_do" (hat giong nao, di qua canh nao, cum chu goc) de
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from retrievers import rrf  # noqa: E402
+from .retrievers import rrf  # noqa: E402
 
 DEFAULT = {"k_first": 50, "n_seed": 5, "loai": ("THAM_CHIEU", "QUY_DINH_CHI_TIET"), "chieu_vao": False,
            "rrf_k": 60, "top": 50, "only_valid": True,
@@ -146,7 +145,8 @@ def graph_retrieve(question, first_stage, g, passage_ids, status=None, refs=(), 
     return out
 
 
-def build_context(question, first_stage, g, passage_ids, status=None, refs=(), m=5, e=3, n_seed=3, cfg=None, entities=()):
+def build_context(question, first_stage, g, passage_ids, status=None, refs=(), m=5, e=3, n_seed=3, cfg=None, entities=(),
+                  on_stage=None):
     """Che do 'dinh kem' (khuyen nghi): GIU NGUYEN thu hang tang 1 cho m passage dau, roi DINH KEM toi da e
     passage mo rong tu n_seed hat giong dau. Tong ngan sach ngu canh = m + e passage.
     entities: thuc the cua cau hoi (Ch.17), chi dung khi cfg khai_niem = True.
@@ -156,6 +156,8 @@ def build_context(question, first_stage, g, passage_ids, status=None, refs=(), m
              if not (status and cfg["only_valid"] and status.get(d) == "het_hieu_luc")]
     direct = [r for r in refs if r in passage_ids]
     top = (direct + [d for d in first if d not in direct])[:m]
+    if on_stage:                                    # Pha A (PRD 8.3): progress event before graph expansion
+        on_stage("expanding_graph")
     ex = [(u, r) for u, r in expand(top[:n_seed], g, passage_ids, cfg, first=[d for d in first if d not in top],
                                     entities=entities)
           if u not in top and not (status and cfg["only_valid"] and status.get(u) == "het_hieu_luc")][:e]

@@ -9,12 +9,14 @@ Moi ham tra ve kieu du lieu Python don gian (list/dict) de hai backend so sanh d
 import csv
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from app.core.config import get_settings
+
 DONVI = {"Chuong", "Muc", "Dieu", "Khoan", "Diem"}
 
 
 class NxGraph:
-    def __init__(self, graph_dir=ROOT / "data" / "graph"):
+    def __init__(self, graph_dir=None):
+        graph_dir = graph_dir or get_settings().data_dir / "graph"   # Pha A: path from Settings
         import networkx as nx
         self.G = nx.MultiDiGraph()
         for r in csv.DictReader(open(Path(graph_dir) / "nodes.csv", encoding="utf-8-sig")):

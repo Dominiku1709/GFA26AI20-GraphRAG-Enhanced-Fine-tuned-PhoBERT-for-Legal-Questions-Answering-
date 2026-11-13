@@ -13,8 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from text_norm import normalize_text, segment  # noqa: E402
+from .text_norm import normalize_text, segment  # noqa: E402
 
 
 def tokens(s, normalize=True):
@@ -86,7 +85,7 @@ class DenseRetriever:
 
     def __init__(self, model_name, segment_input=True, q_prefix="", p_prefix="", max_len=256, batch=32):
         from sentence_transformers import SentenceTransformer
-        self.m = SentenceTransformer(model_name)
+        self.m = SentenceTransformer(model_name, device="cpu")  # Pha A: PhoBERT on CPU (PRD 8.5), as in the reference
         self.m.max_seq_length = max_len
         self.seg, self.qp, self.pp, self.batch = segment_input, q_prefix, p_prefix, batch
 
@@ -113,10 +112,9 @@ class IndexedDenseRetriever:
     """Bi-encoder + chi muc FAISS DUNG SAN (Chuong 16): chi ma hoa CAU HOI, khong ma hoa lai 4.056 doan.
     index_dir do finetune/ch16_rrf_dev.py tao (faiss.index + meta.json, info.encoder = ten mo hinh)."""
 
-    def __init__(self, model_name, index_dir, segment_input=True, max_len=256, only_valid=False):
-        from build_index import VectorIndex
+    def __init__(self, model_name, vector_index, segment_input=True, max_len=256, only_valid=False):
         self.enc = DenseRetriever(model_name, segment_input=segment_input, max_len=max_len)
-        self.vi = VectorIndex.load(index_dir)
+        self.vi = vector_index                # Pha A: build_index.VectorIndex over pgvector instead of a faiss.index dir
         self.only_valid = only_valid      # loc hieu luc lam o pipeline theo ngay ap dung, khong lam o day
 
     def search(self, q, k=50):

@@ -31,6 +31,11 @@ class PgVectorIndex:
     def ntotal(self) -> int:
         return self._execute(select(func.count()).select_from(Passage))[0][0]
 
+    def meta(self) -> dict[str, list[str]]:
+        """`meta.json` of the FAISS index rebuilt from the table: `ids` / `status` in ordinal order."""
+        rows = self._execute(select(Passage.id, Passage.status).order_by(Passage.ordinal))
+        return {"ids": [r.id for r in rows], "status": [r.status for r in rows]}
+
     def search(self, x: Any, k: int) -> tuple[np.ndarray, np.ndarray]:
         queries = np.asarray(x, dtype=np.float32)
         if queries.ndim != 2 or queries.shape[1] != self.d:

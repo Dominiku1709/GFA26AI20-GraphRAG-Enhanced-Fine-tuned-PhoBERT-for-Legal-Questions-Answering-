@@ -21,9 +21,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from answer_gen import DISCLAIMER, REFUSAL  # noqa: E402
-from text_norm import normalize_text  # noqa: E402
+from .answer_gen import DISCLAIMER, REFUSAL  # noqa: E402
+from .text_norm import normalize_text  # noqa: E402
 
 CITE = re.compile(r"\[([A-Za-z0-9_]+(?:\.[A-Za-z0-9]+)+)\]")
 # K1 (19.3, 20/10/2026): Qwen co luc viet nhieu ma trong mot ngoac "[A; B]" (Q179 dev) -> truoc day khong nhan ra ma nao.

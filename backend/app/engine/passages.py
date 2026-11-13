@@ -8,10 +8,11 @@ Hai cach chia:
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from app.core.config import get_settings
 
 
-def load_units(path=ROOT / "data" / "corpus" / "units.jsonl"):
+def load_units(path=None):
+    path = path or get_settings().data_dir / "corpus" / "units.jsonl"   # Pha A: path from Settings
     return [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines()]
 
 

@@ -18,9 +18,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ner_rules import tag  # noqa: E402
-from text_norm import normalize_text  # noqa: E402
+from .ner_rules import tag  # noqa: E402
+from .text_norm import normalize_text  # noqa: E402
 
 ABBR = {  # viet tat thuong gap -> day du (khop ca tu, khong phan biet hoa thuong)
     "dlcn": "dữ liệu cá nhân", "bvdlcn": "bảo vệ dữ liệu cá nhân", "anm": "an ninh mạng",

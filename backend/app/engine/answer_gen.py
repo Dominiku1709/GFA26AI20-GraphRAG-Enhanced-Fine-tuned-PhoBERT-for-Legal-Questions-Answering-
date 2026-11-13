@@ -90,7 +90,7 @@ def build_prompt_closed(question, docs, as_of=None):
 
 def generate_llm(question, context, as_of=None, model="ollama:qwen3.5:4b", max_tokens=600, full=False):
     """Goi LLM voi prompt RAG. model dang '<cong>:<ten>' (xem llm_backends). full=True -> tra ve ca so token/thoi gian."""
-    from llm_backends import call
+    from .llm_backends import call
     system, user = build_prompt(question, context, as_of)
     r = call(model if ":" in model else "anthropic:" + model, system, user, max_tokens)
     return r if full else r["text"]
@@ -103,10 +103,11 @@ def _cay():
     """{id: [muc con truc tiep theo thu tu]} tu data/corpus/units.jsonl (nap 1 lan)."""
     global _CAY
     if _CAY is None:
-        from passages import load_units
-        _CAY = {}
+        from .passages import load_units
+        cay = {}                                         # Pha A (PRD 8.3): publish only a complete tree to other threads
         for u in sorted(load_units(), key=lambda u: u.get("order") or 0):
-            _CAY.setdefault(u.get("parent_id"), []).append(u)
+            cay.setdefault(u.get("parent_id"), []).append(u)
+        _CAY = cay
     return _CAY
 
 

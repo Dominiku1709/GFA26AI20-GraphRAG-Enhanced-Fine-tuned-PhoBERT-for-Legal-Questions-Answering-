@@ -9,7 +9,6 @@ Loc hieu luc (RQ4): lay du ra (k*4) roi bo passage thuoc van ban 'het_hieu_luc'.
 import json
 from pathlib import Path
 
-import faiss
 import numpy as np
 
 
@@ -19,6 +18,7 @@ class VectorIndex:
 
     @classmethod
     def build(cls, vectors, passages, out_dir=None, info=None):
+        import faiss                                # Pha A: offline only (migrate group), not a runtime dependency
         vectors = np.ascontiguousarray(vectors, dtype="float32")
         faiss.normalize_L2(vectors)
         idx = faiss.IndexFlatIP(vectors.shape[1])
@@ -33,12 +33,20 @@ class VectorIndex:
 
     @classmethod
     def load(cls, d):
+        import faiss
         return cls(faiss.read_index(str(Path(d) / "faiss.index")),
                    json.loads(Path(d, "meta.json").read_text(encoding="utf-8")))
 
+    @classmethod
+    def load_pg(cls, bind):
+        """Pha A (PRD D2, 8.1): the same exact inner-product index, served by PostgreSQL + pgvector."""
+        from app.repositories.vector_store import PgVectorIndex
+        index = PgVectorIndex(bind)
+        return cls(index, index.meta())
+
     def search(self, qvec, k=50, only_valid=True):
         q = np.ascontiguousarray(np.atleast_2d(qvec), dtype="float32")
-        faiss.normalize_L2(q)
+        q = q / np.linalg.norm(q, axis=1, keepdims=True)   # Pha A: numpy instead of faiss.normalize_L2
         D, I = self.index.search(q, min(k * 4 if only_valid else k, self.index.ntotal))
         out = []
         for s, i in zip(D[0], I[0]):
