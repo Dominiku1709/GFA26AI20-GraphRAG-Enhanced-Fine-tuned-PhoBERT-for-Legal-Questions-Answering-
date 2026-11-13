@@ -121,7 +121,7 @@ Mỗi session thêm một mục mới ở **cuối file** theo mẫu. Session sa
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-06 | Ghi chú: duyệt S0; cho bắt đầu S1 với 1.1–1.3 trong lúc chờ đầu vào. CI trên GitHub vẫn chưa kiểm (chưa có remote).
 
-## S1 — Hạ tầng + engine + parity (2026-11-06 → …) — ĐANG TẠM DỪNG, chờ đầu vào
+## S1 — Hạ tầng + engine + parity (2026-11-06 → 2026-11-13) — parity lần 1 đạt, chờ quyết Pha B + sign-off
 Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 1.2 yêu cầu "môi trường thật", đã chốt là chạy Docker thật (đúng PRD D6), không cài native.
 ### Đã làm
 - **1.1** `app/core/integrity.py` + `scripts/verify_inputs.py` (`--write` tạo `artifacts/manifest.json`, `--quick` chỉ kiểm tồn tại + kích thước để app dùng lúc khởi động). Script kiểm: `data/` theo `CHECKSUMS.sha256` (đường dẫn ghi tương đối với `data/` hoặc dạng `data/...` đều nhận); 5 file dữ liệu bắt buộc phải có mặt trong file checksum; artifacts theo manifest; `qa_dev.jsonl` đủ 50 câu; `reference_dev50.jsonl` đủ 50 dòng, đủ trường của PRD 12.2, và mọi `qid` đều có trong qa_dev; commit `chore(engine): vendor frozen engine source`; phát hiện file `qa_test*` chỉ qua tên, không mở file. Chạy trên repo hiện tại → **exit 1, thiếu toàn bộ đầu vào** (xem dưới).
@@ -144,11 +144,20 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - **1.4 `scripts/migrate_vectors.py`**: đọc `meta.json` (`ids`, `status` là các danh sách song song) và `faiss.index` (bắt buộc là `IndexFlatIP`). Phần kiểm tra và ghi DB đặt ở `repositories/vector_store.py`: `passage_rows` kiểm độ dài, id trùng, `doc_id` phải có trong `documents.json`, vector đã chuẩn hoá L2; `replace_passages` thay cả bảng trong một transaction nên chạy lại bao nhiêu lần cũng được. `doc_id` lấy từ phần trước dấu chấm đầu tiên của id. **Chạy thật: 4.056 dòng, `ordinal` 0–4055, 12 văn bản; 20 truy vấn mẫu cho top-50 trùng FAISS ở 1000/1000 vị trí, điểm lệch 0.** Test: 6 unit test cho `passage_rows`; `test_infra` xoá tạm bảng trong transaction rollback, vì bảng giờ đã có dữ liệu thật.
 - **Đầu vào — engine vendored** (`360ce79`, đúng tên commit `chore(engine): vendor frozen engine source`): 12 module tra cứu + `load_neo4j.py` lấy từ `src/` của repo nghiên cứu tại `a09a0c2`. Đã kiểm byte của từng file **trong git** trùng bản gốc (13/13); không có secret viết cứng (khoá API đọc từ biến môi trường), không tham chiếu `qa_test`. Commit trước đó (`7d9ac2c`) loại `app/engine` khỏi ruff (`extend-exclude`), vì `ruff --fix` / `ruff format` trong CI và hook pre-commit sẽ tự sửa code đóng băng. Xem lại việc loại trừ này ở Pha B.
 - `verify_inputs.py`: chỉ còn thiếu `reference_dev50.jsonl`.
+- **Đầu vào — tham chiếu parity** (`9f23afd`): viết `docs/parity/export_reference.py` và chạy bằng môi trường conda `legal_rag` của repo nghiên cứu. Code gốc được giữ nguyên; điểm duy nhất được thay là gọi `analyze(question, today=2026-11-03)` (PRD 8.3). Không dùng `answer(as_of=...)`, vì `as_of` ghi đè cả mốc thời gian nằm trong câu hỏi. Các điều kiện còn lại: CPU (đã assert), extractive, `cau_hinh_phan_iv`, networkx. Kết quả 50/50 câu ở trạng thái `du_phong` (đúng với chế độ extractive). **Chạy lần hai cho file trùng từng byte**, tức engine gốc tất định. Nguồn gốc ghi ở `reference_dev50.meta.json` (commit `a09a0c2`, src sạch, version thư viện). Lưu ý: script đánh giá Ch.19 từng dùng `as_of=2026-10-01`, tham chiếu này chỉ dùng cho parity.
+- **1.5 `scripts/load_graph.py`** (`7a04f0c`): port từ `load_neo4j.py`. Đã kiểm bằng code rằng Cypher, whitelist, constraint và cỡ lô trùng bản gốc. Thêm bước kiểm số nút theo nhãn và số cạnh theo loại so với CSV. CSV không có cạnh trùng. **Nạp: 4.594 nút, 10.804 cạnh, khớp CSV**; chạy lại không `--wipe` thì không tạo thêm gì.
+- **1.6 Port Pha A** (`5056ed3`). Diff so với `360ce79` chỉ gồm các mục PRD 8.2/8.3 cho phép: import tương đối và `__init__.py`; đường dẫn lấy từ `Settings`; `cau_hinh_phan_iv` đọc `retrieval.json`; `VectorIndex.load_pg` (bọc `PgVectorIndex`, meta lấy từ `passages`, chuẩn hoá bằng numpy thay `faiss.normalize_L2`); PhoBERT chạy CPU; `answer(question, *, generator, today, on_stage)` với 7 stage (`expanding_graph` phát trong `build_context`); khoá cho `_status_t`; `answer_gen._cay` chỉ công bố cây khi đã dựng xong (bản cũ để lộ dict còn dựng dở cho luồng khác); mặc định không ghi log file; bỏ `load_neo4j.py`. Không đổi thuật toán, hằng số, prompt hay regex.
+- **1.7 Parity lần 1** (`39b384f` thêm `--run`; báo cáo `3cbfb71` ở `docs/parity/phase-a-*.md`): **P1–P4 đạt 50/50 với cả `networkx` và `neo4j`**; file của engine mới **trùng từng byte** với tham chiếu; không có đổi chỗ do hoà điểm.
+- **Latency truy hồi** (gồm mở rộng đồ thị, 50 câu, đã có sẵn câu trả lời): Neo4j trung vị 89,6 ms, p95 582 ms; networkx trung vị 425–637 ms, p95 1.686–2.011 ms (hai lần chạy). Networkx chậm hơn có lẽ vì `NxGraph.refs(direction="in")` duyệt toàn bộ nút để tìm theo tiền tố id, trong khi Neo4j dùng index. Nạp engine: khoảng 19 giây (lần đầu sau khi chép model, đĩa còn lạnh: khoảng 200 giây).
 
-### DoD (PRD mục 13) — chưa đạt, chưa có đầu vào
-- [ ] P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND` (1.4–1.8 chưa làm)
-- [ ] Số latency NxGraph vs Neo4j
-- [ ] Báo cáo parity đã commit
+### DoD (PRD mục 13)
+- [x] P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND` (Pha A)
+- [x] Số latency NxGraph vs Neo4j (ở trên và trong báo cáo)
+- [x] Báo cáo parity đã commit (`docs/parity/phase-a-networkx.md`, `phase-a-neo4j.md`, kèm file kết quả)
+- [ ] 1.8 Pha B + parity lần 2: **chưa làm, chờ người dùng quyết** (PRD cho phép dừng ở Pha A, xem đề xuất)
+
+### Kết quả kiểm tra (2026-11-13, cuối S1 phần Pha A)
+- ruff check + format: pass (`app/engine` không do ruff kiểm, xem `7d9ac2c`) | pytest (như CI): **245 passed / 0 failed** | pytest -m integration: 8 passed | verify_inputs: **ĐỦ đầu vào** | parity lần 1: **ĐẠT 50/50** (networkx, neo4j)
 
 ### Kết quả kiểm tra (2026-11-06, sau phần làm thêm)
 - ruff: pass | pytest (như CI): 195 passed / **15 failed** | pytest -m integration: 8 passed | verify_inputs: exit 1 (thiếu đầu vào)
