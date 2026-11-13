@@ -126,6 +126,6 @@ async def test_fail_pending(repo: PostgresRepository) -> None:
         )
     )
     error = {"code": "INTERNAL", "message": "x"}
-    assert await repo.fail_pending(error, T0) >= 1
+    assert await repo.fail_pending(error) >= 1
     stored = await repo.get_message(pending.id)
     assert stored and (stored.state, stored.error) == ("failed", error)

@@ -290,3 +290,22 @@ def test_pii_masked_before_storage(client: TestClient, headers: dict[str, str], 
     assert history["items"][0]["content"] == masked
     conversation = client.get(f"{API}/conversations/{conversation_id}", headers=headers).json()
     assert conversation["title"] == masked[:60]
+
+
+def test_queue_reports_position_then_refuses(make_client: Callable[..., TestClient]) -> None:
+    client = make_client(validate=False, mock_delay_min=0.6, mock_delay_max=0.6, qa_max_queue=1)
+    headers = auth_headers(client)
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    url = f"{API}/conversations/{conversation_id}/messages"
+    body = {"content": QUESTION}
+    with client.stream("POST", url, json=body, headers={**headers, **SSE}) as running:
+        assert next(running.iter_lines()) == "event: message.created"
+        with client.stream("POST", url, json=body, headers={**headers, **SSE}) as waiting:
+            lines = waiting.iter_lines()
+            frames = parse_sse("\n".join(next(lines) for _ in range(6)) + "\n")
+            assert [event for event, _ in frames] == ["message.created", "status"]
+            assert frames[1][1] == {"stage": "queued", "queue_position": 1, "eta_seconds": 15}
+            refused = client.post(url, json=body, headers=headers)
+            assert refused.status_code == 503
+            assert refused.json()["error"]["details"] == {"queue_size": 1}
+            assert int(refused.headers["Retry-After"]) >= 1

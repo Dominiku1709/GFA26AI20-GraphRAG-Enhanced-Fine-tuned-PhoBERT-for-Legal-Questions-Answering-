@@ -40,6 +40,8 @@ class MockEngineError(RuntimeError):
 
 
 class MockEngine:
+    ready = True
+
     def __init__(
         self, examples: ContractExamples, delay_min: float, delay_max: float, rng: random.Random | None = None
     ) -> None:

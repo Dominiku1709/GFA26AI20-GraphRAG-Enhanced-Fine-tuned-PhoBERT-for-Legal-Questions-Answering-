@@ -27,6 +27,9 @@ class Services:
     users: UserAuth
     stats: MockStatsService
 
+    async def start(self) -> None:
+        await self.qa.start()
+
     async def aclose(self) -> None:
         await self.qa.aclose()
 

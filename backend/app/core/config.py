@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     # --- QA queue ---
     qa_max_concurrency: int = 1
     qa_max_queue: int = 8
+    qa_max_wait_seconds: float = 150  # PRD D28: estimated wait above this => 503 BUSY
     max_question_chars: int = 1000
 
     # --- SSE ---

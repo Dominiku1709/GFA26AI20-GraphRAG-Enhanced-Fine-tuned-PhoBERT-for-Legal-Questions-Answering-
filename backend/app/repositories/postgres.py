@@ -161,12 +161,12 @@ class PostgresRepository:
         async with self._sessions() as session:
             return [float(value) for value in (await session.execute(statement)).scalars()]
 
-    async def fail_pending(self, error: dict[str, Any], now: datetime) -> int:
+    async def fail_pending(self, error: dict[str, Any]) -> int:
         """Answers left `pending` by a stopped server can never complete: mark them failed (PRD D18)."""
         statement = (
             update(Message)
             .where(Message.role == "assistant", Message.state == "pending")
-            .values(state="failed", error=error, completed_at=now)
+            .values(state="failed", error=error)
         )
         async with self._sessions.begin() as session:
             return (await session.execute(statement)).rowcount

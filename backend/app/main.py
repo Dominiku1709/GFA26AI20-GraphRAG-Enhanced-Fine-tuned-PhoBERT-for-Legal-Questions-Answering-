@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise RuntimeError("QA_MODE=real chưa được hiện thực (engine thật làm ở S1/S2). Dùng QA_MODE=mock.")
         services = build_mock_services(settings)
         app.state.services = services
+        await services.start()
         logger.info("API ready (qa_mode=%s, app_env=%s)", settings.qa_mode, settings.app_env)
         try:
             yield
