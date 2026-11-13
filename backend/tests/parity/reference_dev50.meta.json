@@ -1,0 +1,21 @@
+{
+  "research_repo_commit": "a09a0c2ed9413fc0f571dc494666e7ee860ee8e9",
+  "research_repo_src_dirty": false,
+  "today": "2026-11-03",
+  "generator": "extractive",
+  "device": "cpu",
+  "questions": 50,
+  "qa_sha256": "1680327619042d845ba6f3e3602b1f5e0a7150616ce65a41a7b5638040075548",
+  "python": "3.13.17",
+  "versions": {
+    "torch": "2.9.1+cpu",
+    "transformers": "5.16.1",
+    "sentence_transformers": "5.7.0",
+    "faiss": "1.15.1",
+    "numpy": "2.5.3",
+    "rank_bm25": "?",
+    "pyvi": "?",
+    "networkx": "3.7"
+  },
+  "created_at": "2026-11-13T05:17:12+00:00"
+}
