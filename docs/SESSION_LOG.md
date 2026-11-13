@@ -154,7 +154,7 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - [x] P1–P4 đạt 50/50 với cả hai `GRAPH_BACKEND` (Pha A)
 - [x] Số latency NxGraph vs Neo4j (ở trên và trong báo cáo)
 - [x] Báo cáo parity đã commit (`docs/parity/phase-a-networkx.md`, `phase-a-neo4j.md`, kèm file kết quả)
-- [ ] 1.8 Pha B + parity lần 2: **chưa làm, chờ người dùng quyết** (PRD cho phép dừng ở Pha A, xem đề xuất)
+- [ ] 1.8 Pha B + parity lần 2: **tạm bỏ qua** (người dùng quyết 2026-11-13; PRD 8.2 cho phép dừng ở Pha A). Tên tiếng Việt của engine ánh xạ sang tiếng Anh ở lớp `schemas`/mapper (contract mục 9). Người dùng yêu cầu **nhắc lại Pha B** ở các session sau.
 
 ### Kết quả kiểm tra (2026-11-13, cuối S1 phần Pha A)
 - ruff check + format: pass (`app/engine` không do ruff kiểm, xem `7d9ac2c`) | pytest (như CI): **245 passed / 0 failed** | pytest -m integration: 8 passed | verify_inputs: **ĐỦ đầu vào** | parity lần 1: **ĐẠT 50/50** (networkx, neo4j)
@@ -202,7 +202,7 @@ Nhóm cho biết (2026-11-11): sau S4 sẽ host cho khoảng 6 giảng viên dù
 8. **CORS.** Nếu nginx phục vụ cả frontend lẫn API trên cùng một tên miền thì CORS không cần thiết; nếu tách tên miền thì chỉ cần đặt `FRONTEND_ORIGINS`. Không phải sửa code.
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: (S1 chưa xong — sign-off sau parity)
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-13 | Ghi chú: duyệt S1 với parity lần 1 (Pha A) đạt 50/50 cả hai backend; tạm bỏ qua 1.8 Pha B, nhắc lại sau.
 
 ## SA — Tài khoản người dùng (contract v2.0.0) (2026-11-11 → 2026-11-11)
 Theo PRD 2.1 mục 13, thứ tự là S0 → SA → S1. S1 đang tạm dừng vì chờ đầu vào, nên người dùng cho làm SA ngay (2026-11-11). C1–C3 (nhánh tình huống) để quyết sau S2.
@@ -237,6 +237,8 @@ Theo PRD 2.1 mục 13, thứ tự là S0 → SA → S1. S1 đang tạm dừng v�
 - Bật/tắt đăng ký (`REGISTRATION_ENABLED`): xem điểm 4 trong mục "Đề xuất" của S1. Cần thêm mã lỗi vào contract.
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-13 | Ghi chú: duyệt SA.
 
-**Sau SA: quay lại S1 (vẫn chờ 4 đầu vào của nhóm).**
+**Sau SA: quay lại S1 (vẫn chờ 4 đầu vào của nhóm).** _(2026-11-13: S1 đã xong và được duyệt.)_
+
+**Session tiếp theo: S2 — Dịch vụ hỏi đáp thật (tra cứu).** Nhắc: Pha B (1.8) đang tạm bỏ qua.
