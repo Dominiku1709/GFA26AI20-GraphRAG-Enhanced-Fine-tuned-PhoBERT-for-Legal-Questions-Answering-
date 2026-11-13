@@ -158,3 +158,15 @@ def test_engine_vendored_commit(tmp_path: Path) -> None:
     _git(tmp_path, "add", ".")
     _git(tmp_path, "commit", "-q", "-m", ENGINE_COMMIT_SUBJECT)
     assert statuses(verify_engine_vendored(tmp_path, engine))["engine"] == "ok"
+
+
+def test_prompt_sha_and_config_version_of_frozen_inputs() -> None:
+    from app.core.config import get_settings
+    from app.core.integrity import EXPECTED_CONFIG_VERSION, EXPECTED_PROMPT_SHA, config_version, prompt_sha
+    from app.engine.answer_gen import SYSTEM
+
+    sha = prompt_sha(SYSTEM)
+    assert sha == EXPECTED_PROMPT_SHA
+    settings = get_settings()
+    retrieval = settings.data_dir / "config" / "retrieval.json"
+    assert config_version(retrieval, sha, settings.llm_model_digest) == EXPECTED_CONFIG_VERSION

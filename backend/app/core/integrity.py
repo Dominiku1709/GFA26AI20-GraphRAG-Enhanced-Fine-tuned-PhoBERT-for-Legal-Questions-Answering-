@@ -270,3 +270,19 @@ def quick_check(data_dir: Path, artifacts_dir: Path, encoder: str) -> list[Check
     results = [CheckResult("ok" if (data_dir / f).is_file() else "missing", f"data/{f}") for f in REQUIRED_DATA_FILES]
     results += verify_artifacts(artifacts_dir, encoder, hashes=False)
     return [r for r in results if not r.ok]
+
+
+# ---------------------------------------------------------------------- prompt_sha / config_version (contract 8.6)
+EXPECTED_PROMPT_SHA = "b1907aa72cee"
+EXPECTED_CONFIG_VERSION = "b4c24a0975c8"
+
+
+def prompt_sha(system_prompt: str) -> str:
+    """First 12 hex chars of sha1(system prompt, UTF-8): `sha_system` of the Ch.19 / Ch.21 runs."""
+    return hashlib.sha1(system_prompt.encode("utf-8")).hexdigest()[:12]
+
+
+def config_version(retrieval_json: Path, prompt_sha_: str, llm_digest: str) -> str:
+    """First 12 hex chars of sha256(bytes(retrieval.json) + "\n" + prompt_sha + "\n" + LLM digest)."""
+    payload = retrieval_json.read_bytes() + b"\n" + prompt_sha_.encode() + b"\n" + llm_digest.encode()
+    return hashlib.sha256(payload).hexdigest()[:12]

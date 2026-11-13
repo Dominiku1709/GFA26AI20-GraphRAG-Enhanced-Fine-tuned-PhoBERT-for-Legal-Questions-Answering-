@@ -12,8 +12,9 @@ from app.api.openapi import build_openapi
 from app.api.v1.router import api_router
 from app.core.config import API_PREFIX, API_VERSION, Settings, get_settings
 from app.core.errors import install_error_handlers
+from app.core.integrity import quick_check
 from app.core.logging import setup_logging
-from app.services.container import build_mock_services
+from app.services.container import build_mock_services, build_real_services
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +38,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if settings.qa_mode != "mock":
-            raise RuntimeError("QA_MODE=real chưa được hiện thực (engine thật làm ở S1/S2). Dùng QA_MODE=mock.")
-        services = build_mock_services(settings)
+        if settings.qa_mode == "real":
+            missing = quick_check(settings.data_dir, settings.artifacts_dir, settings.dense_model_name)
+            if missing:  # PRD 8.6: stop and name the files, never substitute
+                listing = "; ".join(f"{r.item} ({r.status})" for r in missing)
+                raise RuntimeError(f"Thiếu hoặc lệch đầu vào: {listing}. Chạy scripts/verify_inputs.py.")
+            services = build_real_services(settings)
+        else:
+            services = build_mock_services(settings)
         app.state.services = services
         await services.start()
         logger.info("API ready (qa_mode=%s, app_env=%s)", settings.qa_mode, settings.app_env)
