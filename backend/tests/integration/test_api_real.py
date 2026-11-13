@@ -132,3 +132,31 @@ def test_engine_failure_marks_message_failed(real_client: Callable[..., TestClie
     assert frames[-1][0] == "error" and frames[-1][1]["code"] == "INTERNAL"
     stored = client.get(f"{url}/{frames[-1][1]['assistant_message_id']}", headers=headers).json()
     assert (stored["state"], stored["error"]["code"]) == ("failed", "INTERNAL")
+
+
+def test_health_meta_and_corpus(real_client: Callable[..., TestClient]) -> None:
+    client = real_client()
+    meta = client.get(f"{API}/meta").json()
+    assert (meta["qa_mode"], meta["prompt_sha"], meta["config_version"]) == ("real", "b1907aa72cee", "b4c24a0975c8")
+    assert meta["corpus"] == {
+        "cutoff_date": "2026-09-13",
+        "document_count": 16,
+        "in_force_document_count": 12,
+        "passage_count": 4056,
+    }
+    health = client.get(f"{API}/health").json()
+    components = health["components"]
+    assert {k: components[k]["state"] for k in ("postgres", "neo4j", "redis", "engine")} == dict.fromkeys(
+        ("postgres", "neo4j", "redis", "engine"), "up"
+    )
+    assert health["status"] == ("ok" if components["ollama"]["state"] == "up" else "degraded")
+
+    headers = login(client)
+    assert len(client.get(f"{API}/documents", headers=headers).json()["items"]) == 16
+    assert client.get(f"{API}/units/L116_2025.D1.K2", headers=headers).json()["text"].startswith("Luật này áp dụng")
+    assert client.get(f"{API}/documents/ND332_2026/outline", headers=headers).status_code == 200
+
+
+def test_networkx_backend_disables_neo4j_check(real_client: Callable[..., TestClient]) -> None:
+    health = real_client(graph_backend="networkx").get(f"{API}/health").json()
+    assert health["components"]["neo4j"] == {"state": "disabled", "latency_ms": None, "detail": None}

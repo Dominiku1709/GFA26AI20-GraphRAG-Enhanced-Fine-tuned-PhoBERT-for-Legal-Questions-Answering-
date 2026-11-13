@@ -8,7 +8,7 @@ router = APIRouter(tags=["system"])
 
 @router.get("/health", operation_id="getHealth", summary="Status of the API and its dependencies")
 async def get_health(services: ServicesDep) -> Health:
-    return services.system.health()
+    return await services.system.health()
 
 
 @router.get(

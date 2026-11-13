@@ -16,14 +16,14 @@ from app.repositories.memory import InMemoryRepository
 from app.repositories.postgres import PostgresRepository
 from app.services.admin_auth import AdminAuth, parse_admin_accounts
 from app.services.conversation_service import ConversationService
-from app.services.document_service import MockDocumentService
+from app.services.document_service import CorpusDocumentService, MockDocumentService
 from app.services.examples import ContractExamples
 from app.services.lookup_engine import LookupEngine
 from app.services.mock_engine import MockEngine
 from app.services.qa_service import MSG_PROCESSING_FAILED, AnswerEngine, QaService
 from app.services.rate_limit import InMemoryRateLimiter
 from app.services.stats_service import MockStatsService
-from app.services.system_service import MockSystemService
+from app.services.system_service import MockSystemService, SystemService
 from app.services.user_auth import UserAuth
 
 logger = logging.getLogger(__name__)
@@ -31,8 +31,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Services:
-    system: MockSystemService
-    documents: MockDocumentService
+    system: MockSystemService | SystemService
+    documents: MockDocumentService | CorpusDocumentService
     conversations: ConversationService
     qa: QaService
     admin: AdminAuth
@@ -55,6 +55,8 @@ class Services:
 
     async def aclose(self) -> None:
         await self.qa.aclose()
+        if isinstance(self.system, SystemService):
+            await self.system.aclose()
         if self._loading is not None:
             self._loading.cancel()
         if self.lookup is not None:
@@ -121,11 +123,12 @@ def build_real_services(settings: Settings) -> Services:
     repo = PostgresRepository(create_session_factory(db))
     lookup = LookupEngine(settings)
     engine: AnswerEngine = lookup
+    version = current_config_version(settings)
     return Services(
-        system=MockSystemService(settings, examples),
-        documents=MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl"),
+        system=SystemService(settings, db, lookup, version),
+        documents=CorpusDocumentService(settings.data_dir / "corpus"),
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, current_config_version(settings)),
+        qa=QaService(settings, repo, engine, version),
         admin=_admin(settings),
         users=_users(settings, repo),
         stats=MockStatsService(examples),
