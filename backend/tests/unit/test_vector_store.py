@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from app.db.models import EMBEDDING_DIM
-from app.repositories.vector_store import EMPTY_ORDINAL, EMPTY_SCORE, PgVectorIndex, top_k_statement
+from app.repositories.vector_store import EMPTY_ORDINAL, EMPTY_SCORE, PgVectorIndex, passage_rows, top_k_statement
 
 
 class FakeIndex(PgVectorIndex):
@@ -60,3 +60,28 @@ def test_search_rejects_wrong_shape(shape: tuple[int, ...]) -> None:
 def test_search_rejects_bad_k() -> None:
     with pytest.raises(ValueError, match="k must be"):
         FakeIndex(unit_vectors([1])).search(unit_vectors([1]), 0)
+
+
+def test_passage_rows_ordinal_and_doc_id() -> None:
+    rows = passage_rows(
+        ["L91_2025.D1", "ND13_2023.D2.K1"], ["con_hieu_luc"] * 2, unit_vectors([1], [0, 1]), {"L91_2025", "ND13_2023"}
+    )
+    assert [(r["id"], r["ordinal"], r["doc_id"]) for r in rows] == [
+        ("L91_2025.D1", 0, "L91_2025"),
+        ("ND13_2023.D2.K1", 1, "ND13_2023"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ids", "status", "vectors", "message"),
+    [
+        (["A.D1"], ["s", "s"], unit_vectors([1]), "length mismatch"),
+        (["A.D1", "A.D1"], ["s", "s"], unit_vectors([1], [1]), "duplicate"),
+        (["B.D1"], ["s"], unit_vectors([1]), "unknown documents"),
+        (["A.D1"], ["s"], unit_vectors([1]) * 2, "not L2-normalized"),
+        (["A.D1"], ["s"], np.ones((1, 10), dtype=np.float32), "shape"),
+    ],
+)
+def test_passage_rows_rejects_bad_input(ids: list, status: list, vectors: np.ndarray, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        passage_rows(ids, status, vectors, {"A"})

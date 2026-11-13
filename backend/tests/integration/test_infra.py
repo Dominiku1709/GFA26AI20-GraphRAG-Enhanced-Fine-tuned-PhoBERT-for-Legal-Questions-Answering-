@@ -69,6 +69,7 @@ async def test_no_ann_index_on_passages(conn: AsyncConnection) -> None:
 
 
 async def test_exact_vector_search_order(conn: AsyncConnection) -> None:
+    await conn.execute(text("DELETE FROM passages"))  # real vectors may be loaded; the fixture rolls this back
     rows = [
         ("A.D1", 0, unit_vector(1, 0)),
         ("B.D1", 1, unit_vector(0.6, 0.8)),

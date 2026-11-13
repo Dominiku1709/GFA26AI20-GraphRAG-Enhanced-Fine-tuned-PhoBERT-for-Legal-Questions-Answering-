@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-from sqlalchemy import Connection, Engine, Executable, Row, func, select
+from sqlalchemy import Connection, Engine, Executable, Row, delete, func, insert, select
 
 from app.db.models import EMBEDDING_DIM, Passage
 
@@ -59,3 +59,34 @@ def top_k_statement(query: np.ndarray, k: int) -> Executable:
     """PRD 9.1: `-(embedding <#> q)` is the inner product (= cosine on L2-normalized vectors); exact scan, no ANN."""
     distance = Passage.embedding.max_inner_product(query)
     return select(Passage.ordinal, (-distance).label("score")).order_by(distance, Passage.ordinal.desc()).limit(k)
+
+
+def passage_rows(
+    ids: Sequence[str], status: Sequence[str], vectors: np.ndarray, doc_ids: set[str]
+) -> list[dict[str, Any]]:
+    """`passages` rows from FAISS `meta.json` (`ids`, `status`) + the index vectors; ordinal = position in `ids`.
+
+    Raises ValueError when the inputs do not line up, so a broken index never reaches the database.
+    """
+    if vectors.ndim != 2 or vectors.shape[1] != EMBEDDING_DIM:
+        raise ValueError(f"vectors must have shape (n, {EMBEDDING_DIM}), got {vectors.shape}")
+    if not len(ids) == len(status) == len(vectors):
+        raise ValueError(f"length mismatch: {len(ids)} ids, {len(status)} status, {len(vectors)} vectors")
+    if len(set(ids)) != len(ids):
+        raise ValueError("duplicate ids in meta.json")
+    unknown = {pid.split(".")[0] for pid in ids} - doc_ids
+    if unknown:
+        raise ValueError(f"ids of unknown documents: {sorted(unknown)}")
+    norms = np.linalg.norm(vectors, axis=1)
+    if not np.allclose(norms, 1.0, atol=1e-4):  # inner product = cosine only on L2-normalized vectors (PRD 9.1)
+        raise ValueError(f"vectors are not L2-normalized (norm {norms.min():.6f}..{norms.max():.6f})")
+    return [
+        {"id": pid, "ordinal": i, "doc_id": pid.split(".")[0], "status": st, "embedding": vec}
+        for i, (pid, st, vec) in enumerate(zip(ids, status, vectors, strict=True))
+    ]
+
+
+def replace_passages(connection: Connection, rows: Sequence[dict[str, Any]]) -> None:
+    """Swap the whole table in the caller's transaction, so a re-run never leaves a half-loaded index."""
+    connection.execute(delete(Passage))
+    connection.execute(insert(Passage), list(rows))
