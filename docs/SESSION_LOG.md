@@ -242,3 +242,58 @@ Theo PRD 2.1 mục 13, thứ tự là S0 → SA → S1. S1 đang tạm dừng v�
 **Sau SA: quay lại S1 (vẫn chờ 4 đầu vào của nhóm).** _(2026-11-13: S1 đã xong và được duyệt.)_
 
 **Session tiếp theo: S2 — Dịch vụ hỏi đáp thật (tra cứu).** Nhắc: Pha B (1.8) đang tạm bỏ qua.
+
+## S2 — Dịch vụ hỏi đáp thật (tra cứu) (2026-11-13 → 2026-11-13) — DoD đạt, chờ sign-off
+Người dùng xác nhận danh sách việc ("làm S2 đi") và chọn bỏ qua Pha B để làm S2 trước.
+
+### Đã làm
+- **2.6 Che PII** (`core/privacy.py`): che email → `[EMAIL]`, số điện thoại VN → `[SĐT]`, CMND 9 số / CCCD 12 số → `[SỐ GIẤY TỜ]`. Không che số hiệu văn bản (`13/2023/NĐ-CP`, `ND332_2026.D9.K5`), số tiền (`50.000.000 đồng`, `100000000 đồng`), mã số thuế có hậu tố. Test hai chiều. Các chỗ được che trước khi ghi: câu hỏi, tiêu đề hội thoại (cả khi người dùng tự đổi), ghi chú phản hồi, và trong câu trả lời: `content`, `first_draft.content`, `analysis.normalized_question` / `retrieval_query`, vì LLM có thể chép lại câu hỏi.
+- **2.1 Repositories** (`repositories/postgres.py`): `PostgresRepository` có đúng các hàm của bản in-memory (user, hội thoại, tin nhắn, phản hồi), nên service không cần biết đang chạy mock hay thật. Phần user (`create_user`, `get_user*`) là `user_repo` của PRD 2.1. Các record dataclass chuyển sang `repositories/records.py`; `Repository` = in-memory | Postgres. Migration **0003** thêm `messages.seq` (identity), vì câu hỏi và câu trả lời có thể trùng `created_at`; lịch sử phân trang theo `seq`. Test tích hợp chạy trong transaction rồi rollback.
+- **2.3 Hàng đợi** (`services/queue.py`, `QaQueue`): FIFO, `QA_MAX_CONCURRENCY` = 1, dùng chung cho mọi câu (cả `extractive`). D28: chặn khi đã đủ `QA_MAX_QUEUE` (8) câu chờ, hoặc khi ETA của vị trí mới lớn hơn `QA_MAX_WAIT_SECONDS` (150, Settings mới). Bị chặn thì trả 503 `BUSY` kèm `Retry-After` **trước khi** lưu gì vào DB. Sự kiện `queued` gửi lại mỗi khi vị trí đổi. Lịch sử ETA lấy 20 `ms_total` gần nhất từ DB lúc khởi động, rồi cập nhật dần trong bộ nhớ. Mock cũng đi qua hàng đợi này.
+- **2.2 `qa_service` + engine thật** (`services/lookup_engine.py`):
+  - Lifespan dựng service; engine nạp trong thread nền (đo được khoảng 40 giây). Trong lúc nạp, `/health` báo `engine: loading` và câu hỏi nhận 503 `ENGINE_NOT_READY` kèm `Retry-After`.
+  - Mỗi câu chạy trong `ThreadPoolExecutor`; `on_stage` chuyển về event loop bằng `call_soon_threadsafe`.
+  - Lỗi khi đang gọi LLM được nhận ra qua bước cuối là `generating`/`regenerating`. Khi đó service hỏi lại bằng `extractive`, phát `fallback`, gắn `LLM_UNAVAILABLE` (không kết nối được ngay lần gọi đầu) hoặc `LLM_FAILED` (các trường hợp còn lại). Lỗi ở bước khác vẫn là `failed` / `INTERNAL`.
+  - Ánh xạ đầu ra engine sang contract theo API_CONTRACT mục 9 (status, check, issue, citation, context, analysis, usage, first_draft).
+  - Settings Ollama được chuyển sang biến môi trường mà `llm_backends` đóng băng đang đọc, nên **engine không bị sửa**.
+  - App khởi động ở `QA_MODE=real` thì chạy `quick_check` trước; thiếu đầu vào là dừng và nêu tên file. `config_version` được lưu kèm từng câu trả lời.
+- **2.4 Vòng đời tin nhắn:** assistant `pending` → `completed` / `failed` (lưu `error`; `completed_at` để null khi failed, đúng ví dụ contract). Client ngắt thì task vẫn chạy xong và lưu. Khi khởi động, các tin `pending` còn sót từ lần chạy trước được đánh dấu `failed`, để frontend không phải poll mãi.
+- **2.5 Endpoint thật:** hội thoại, tin nhắn, phản hồi chạy trên Postgres qua cùng `ConversationService`: tiêu đề 60 ký tự đã che PII, xoá mềm, cursor, 409 `INVALID_STATE`, 404 khi là tài nguyên của user khác. Test tích hợp `test_api_real.py` chạy API thật trên Postgres với `LegalQA` giả.
+- **2.7:**
+  - `CorpusDocumentService`: `/documents`, `/units/{id}` (Khoản có điểm thì ghép lời dẫn + `a) …`; Điều dùng `full_text`), outline. Kết quả **trùng từng trường** với `documents.json`, `unit.json`, `document_outline.json` của contract.
+  - `SystemService`: `/health` kiểm thật postgres / neo4j / redis / ollama (có model `qwen3.5:4b`, so digest) / engine, timeout 3 giây; khi `GRAPH_BACKEND=networkx` thì neo4j là `disabled`.
+  - `/meta` tính `prompt_sha` và `config_version` từ prompt và file thật, đếm corpus thật; lệch giá trị đã đánh giá thì log WARNING.
+- README: thêm mục "Chạy hỏi đáp thật (S2)", sửa dòng version contract (1.1.0 → 2.0.0).
+
+### DoD (PRD mục 13)
+Kiểm bằng script với API `QA_MODE=real` + Postgres + Neo4j + Ollama thật (2026-11-13):
+- [x] Hỏi end-to-end: `answered`, 1 lần gọi LLM, khoảng 7,7 giây/câu; chuỗi stage `analyzing → retrieving → expanding_graph → generating → verifying`.
+- [x] 2 request đồng thời (một `llm`, một `extractive`) ra đúng bộ sinh của từng request.
+- [x] Câu phải chờ nhận `queued` có `eta_seconds` (`queue_position` 1, `queue_wait` 7,4 giây).
+- [x] Ngắt client rồi `GET` tin nhắn → `completed`, có `debug` khi `include_debug=true`.
+- [x] Hàng đợi đầy → 503 `BUSY` + `Retry-After`: gửi 11 câu cùng lúc, 9 câu được trả lời (1 chạy + 8 chờ), 2 câu nhận BUSY, `details = {queue_size: 8}`.
+- [x] `/meta`: `prompt_sha = b1907aa72cee`, `config_version = b4c24a0975c8`, 4.056 đoạn, 16 văn bản / 12 còn hiệu lực.
+- [x] Mọi response thật (JSON, từng sự kiện SSE, lỗi, lịch sử) được validate với schema contract.
+- Thêm: Ollama không kết nối được → `/health` `degraded` (`ollama: down`), câu `llm` trả `fallback` / `extractive` kèm `LLM_UNAVAILABLE`.
+
+### Kết quả kiểm tra
+- ruff check + format: pass | pytest (như CI): **281 passed / 0 failed** | pytest -m integration: **18 passed** | `git diff 8e7bcc8 -- backend/app/engine data/config` rỗng → engine và cấu hình đóng băng không đổi, không cần chạy lại parity.
+- Log server: không có dòng nào chứa nội dung câu hỏi.
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- **Ollama trên máy demo là 0.40.9** (`/api/version`), PRD ghi 0.40.6 (Q5). Digest model vẫn đúng `d8b0f5e9760c` và `/health` có kiểm digest. Nhóm quyết giữ 0.40.9 hay hạ về 0.40.6.
+- **Chi tiết lỗi BUSY:** PRD 11.2 ghi `details {queue_size, eta_seconds}`, nhưng contract v2.0.0 chỉ có `{queue_size}`. Theo quy tắc "contract thắng", tôi chỉ trả `queue_size`, còn thời gian chờ nằm ở header `Retry-After`. Nếu muốn thêm `eta_seconds` thì phải tăng version contract (có thể làm chung trong C1).
+- **ETA trộn `llm` và `extractive`:** trung bình 20 câu gần nhất gồm cả câu trích nguyên văn (khoảng 0,4 giây), nên ETA có thể thấp hơn thực tế (lần đo DoD ra 3 giây trong khi thực chờ 7,4 giây). Contract 8.9 quy định đúng công thức này, nên tôi giữ nguyên. Tách ETA theo `mode` sẽ làm ở C3.
+- Thông báo của mã E/W (`CheckIssue.message`) là chuỗi tiếng Việt có dấu, viết theo bảng mục 6 của contract và các ví dụ (engine chỉ có chuỗi không dấu).
+- Trích dẫn "cấp cha" (engine cho phép trích Khoản khi ngữ cảnh chỉ có Điểm của Khoản đó) thì engine để trống `nguon` / `ly_do`. Service lấy `source` / `reason` của đoạn con đầu tiên trong ngữ cảnh. Lỗi này lộ ra ở lần chạy thật đầu tiên.
+- Redis lúc này chỉ được `/health` ping. Cache và rate limit câu hỏi bằng Redis là việc của S3; rate limit đăng nhập/đăng ký vẫn ở bộ nhớ tiến trình.
+- `/admin/stats` và `/admin/feedback` vẫn trả dữ liệu mẫu ở chế độ real (S3, việc 3.x).
+- Test tích hợp `test_api_real.py` ghi user `it.*` vào DB dev rồi xoá ở cuối module. Các user `dod.*` / `e2e.*` do script DoD tạo vẫn còn trong DB dev, dữ liệu thử nên xoá lúc nào cũng được.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Lưu script DoD S2 (đang nằm ở scratchpad) thành `backend/scripts/smoke_real.py` để S4 dùng lại, nếu nhóm thấy cần.
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
+
+**Session tiếp theo (sau sign-off): C1 — contract v2.1.0 (nhánh tình huống), hoặc S3 nếu nhóm quyết bỏ C1–C3.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.

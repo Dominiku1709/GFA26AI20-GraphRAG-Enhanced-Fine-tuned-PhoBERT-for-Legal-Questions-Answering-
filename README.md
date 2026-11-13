@@ -3,13 +3,13 @@
 Hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15)** và **Luật An ninh mạng (116/2025/QH15)** cùng các văn bản hướng dẫn, có trích dẫn căn cứ.
 Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Neo4j) → Qwen3.5-4B (Ollama) → kiểm tra trích dẫn.
 
-> Trạng thái: **S0 — API chạy ở chế độ mock** (đủ 18 endpoint theo contract). Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
+> Trạng thái: **S2 — hỏi đáp thật** (`QA_MODE=real`: PostgreSQL + Neo4j + engine đã port + Ollama); chế độ mock vẫn dùng được cho frontend. Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
 
 ## Cấu trúc
 | Thư mục | Nội dung |
 |---|---|
 | `backend/` | FastAPI serving backend |
-| `contract/` | API contract v1.1.0 — nguồn chuẩn (`openapi.yaml`, `API_CONTRACT.md`, `examples/`) |
+| `contract/` | API contract v2.0.0 — nguồn chuẩn (`openapi.yaml`, `API_CONTRACT.md`, `examples/`) |
 | `frontend/` | Giao diện web (session riêng) |
 | `data/` | Corpus (16 văn bản: 12 đang hiệu lực + 4 lịch sử chỉ metadata), Knowledge Graph CSV, tham số truy hồi đã chốt |
 | `artifacts/` | Trọng số PhoBERT + chỉ mục — **không có trong git**, xem `artifacts/README.md` |
@@ -73,6 +73,17 @@ uv run python scripts/verify_inputs.py      # kiểm đầu vào của nhóm (PR
 
 API trong container (tuỳ chọn): `docker compose --profile app up -d --build` (cổng 8000; hiện chạy chế độ mock).
 Dừng: `docker compose down` (giữ dữ liệu) · `docker compose down -v` (xoá cả volume).
+
+## Chạy hỏi đáp thật (S2)
+Cần thêm: artifacts PhoBERT (`artifacts/README.md`), vector đã nạp vào `passages`, đồ thị đã nạp vào Neo4j, Ollama native có `qwen3.5:4b` (digest `d8b0f5e9760c`).
+
+```bash
+cd backend
+uv run python scripts/migrate_vectors.py     # một lần: faiss.index -> bảng passages
+uv run python scripts/load_graph.py          # một lần: data/graph -> Neo4j
+QA_MODE=real uv run uvicorn app.main:app     # hoặc đặt QA_MODE=real trong .env
+```
+Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` báo `engine: loading` và câu hỏi nhận 503 `ENGINE_NOT_READY`. Ollama tắt thì câu hỏi `llm` tự trả lời bằng trích nguyên văn kèm cảnh báo `LLM_UNAVAILABLE`, `/health` báo `degraded`. Hàng đợi: một câu chạy tại một thời điểm, tối đa `QA_MAX_QUEUE` câu chờ, chờ ước lượng quá `QA_MAX_WAIT_SECONDS` thì 503 `BUSY`.
 
 ## Nguồn số liệu
 Mọi số liệu đánh giá trong luận văn lấy từ repo nghiên cứu `legal-graphrag` tại tag cố định. Repo này chỉ phục vụ hệ thống và được kiểm bằng parity test (PRD mục 12.2).
