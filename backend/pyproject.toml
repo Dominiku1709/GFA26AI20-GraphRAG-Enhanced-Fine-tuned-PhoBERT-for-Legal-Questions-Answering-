@@ -59,6 +59,8 @@ migrate = [
 [tool.ruff]
 line-length = 120
 target-version = "py313"
+# Frozen engine (PRD 8.2): ruff --fix / format must never rewrite it; revisit at Pha B (clean-up under parity).
+extend-exclude = ["app/engine"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
