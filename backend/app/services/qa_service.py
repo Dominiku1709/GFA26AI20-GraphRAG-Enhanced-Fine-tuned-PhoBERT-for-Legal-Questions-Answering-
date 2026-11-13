@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.core.errors import ApiError, ErrorCode, not_found
+from app.core.privacy import mask_pii
 from app.repositories.memory import ConversationRecord, InMemoryRepository, MessageRecord
 from app.schemas.events import SseDone, SseError, SseMessageCreated, SseStatus, Stage
 from app.schemas.message import AssistantMessage, SendMessageRequest, UserMessage
@@ -59,13 +60,12 @@ class QaService:
             raise await self._busy_error()
 
         now = utcnow()
+        content = mask_pii(request.content)  # PRD 11.1: masked before it is stored or echoed back
         user = await self._repo.add_message(
-            MessageRecord(
-                id=uuid4(), conversation_id=conversation_id, role="user", content=request.content, created_at=now
-            )
+            MessageRecord(id=uuid4(), conversation_id=conversation_id, role="user", content=content, created_at=now)
         )
         if conversation.title is None:
-            conversation.title = request.content.strip()[:TITLE_CHARS]
+            conversation.title = content.strip()[:TITLE_CHARS]
         conversation.updated_at = now
         await self._repo.save_conversation(conversation)
         assistant = await self._repo.add_message(

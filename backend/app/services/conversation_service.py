@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.errors import ApiError, ErrorCode, not_found
+from app.core.privacy import mask_optional, mask_pii
 from app.repositories.memory import ConversationRecord, InMemoryRepository, MessageRecord
 from app.schemas.conversation import Conversation, ConversationPage
 from app.schemas.feedback import Feedback, FeedbackRequest
@@ -38,7 +39,7 @@ class ConversationService:
         return await self._conversation(user_id, conversation_id)
 
     async def create(self, user_id: UUID, title: str | None) -> Conversation:
-        record = await self._repo.create_conversation(user_id, title, utcnow())
+        record = await self._repo.create_conversation(user_id, mask_optional(title), utcnow())
         return await self._to_schema(record)
 
     async def list(self, user_id: UUID, limit: int, cursor: str | None) -> ConversationPage:
@@ -59,7 +60,7 @@ class ConversationService:
 
     async def rename(self, user_id: UUID, conversation_id: UUID, title: str) -> Conversation:
         record = await self._conversation(user_id, conversation_id)
-        record.title = title
+        record.title = mask_pii(title)
         record.updated_at = utcnow()
         await self._repo.save_conversation(record)
         return await self._to_schema(record)
@@ -112,7 +113,7 @@ class ConversationService:
         record = await self._answer_of_user(user_id, message_id)
         if record.state != "completed":
             raise ApiError(ErrorCode.INVALID_STATE, MSG_ANSWER_NOT_COMPLETED, 409)
-        feedback = await self._repo.upsert_feedback(message_id, request.score, request.note, utcnow())
+        feedback = await self._repo.upsert_feedback(message_id, request.score, mask_optional(request.note), utcnow())
         return to_feedback(feedback)
 
     async def delete_feedback(self, user_id: UUID, message_id: UUID) -> None:

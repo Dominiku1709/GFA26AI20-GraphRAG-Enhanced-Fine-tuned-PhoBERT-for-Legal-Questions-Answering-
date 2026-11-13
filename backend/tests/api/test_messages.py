@@ -279,3 +279,14 @@ def test_disconnect_keeps_processing(make_client: Callable[..., TestClient]) -> 
         time.sleep(0.05)
     assert message["state"] == "completed"
     assert_matches(message, "AssistantMessage")
+
+
+def test_pii_masked_before_storage(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    question = "Tôi tên A, SĐT 0912345678, email a@b.vn: bị lộ dữ liệu thì báo ai?"
+    frames = parse_sse(ask(client, conversation_id, headers, sse=True, content=question).text)
+    masked = "Tôi tên A, SĐT [SĐT], email [EMAIL]: bị lộ dữ liệu thì báo ai?"
+    assert frames[0][1]["user_message"]["content"] == masked
+    history = client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()
+    assert history["items"][0]["content"] == masked
+    conversation = client.get(f"{API}/conversations/{conversation_id}", headers=headers).json()
+    assert conversation["title"] == masked[:60]
