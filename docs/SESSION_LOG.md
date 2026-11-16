@@ -243,7 +243,7 @@ Theo PRD 2.1 mục 13, thứ tự là S0 → SA → S1. S1 đang tạm dừng v�
 
 **Session tiếp theo: S2 — Dịch vụ hỏi đáp thật (tra cứu).** Nhắc: Pha B (1.8) đang tạm bỏ qua.
 
-## S2 — Dịch vụ hỏi đáp thật (tra cứu) (2026-11-13 → 2026-11-13) — DoD đạt, chờ sign-off
+## S2 — Dịch vụ hỏi đáp thật (tra cứu) (2026-11-13 → 2026-11-13)
 Người dùng xác nhận danh sách việc ("làm S2 đi") và chọn bỏ qua Pha B để làm S2 trước.
 
 ### Đã làm
@@ -294,6 +294,15 @@ Kiểm bằng script với API `QA_MODE=real` + Postgres + Neo4j + Ollama thật
 - Lưu script DoD S2 (đang nằm ở scratchpad) thành `backend/scripts/smoke_real.py` để S4 dùng lại, nếu nhóm thấy cần.
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S2 ("làm được gì trước thì hãy làm"). Quyết định Q5: **giữ Ollama 0.40.9** trên máy demo (digest model vẫn `d8b0f5e9760c`).
 
-**Session tiếp theo (sau sign-off): C1 — contract v2.1.0 (nhánh tình huống), hoặc S3 nếu nhóm quyết bỏ C1–C3.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
+**Session tiếp theo: S3** (làm trước C1–C3 vì C2 còn thiếu đầu vào của nhóm: mã nguồn nhánh tình huống, `cases_mau.jsonl`, kết quả S5). Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
+
+## S3 — Cache, rate limit, admin, vận hành (2026-11-16 → …)
+Người dùng chọn làm việc làm được ngay ("làm được gì trước thì hãy làm"), tức S3 trước C1–C3. Đây là đổi thứ tự so với PRD mục 13 (`S2 → C1 → C2 → C3 → S3`). Phần dính tới `mode` (cache key, rate limit, ETA theo chế độ) làm theo PRD 9.3 / D29 nhưng hiện chỉ có `lookup`; C3 sẽ thêm `case_analysis`.
+
+Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
+- 3.1 `cache_service`: key `qa:{mode}:{config_version}:{generator}:{sha256(normalized_question)}`, TTL 7 ngày; không cache `failed` / có `system_warnings`; Redis tắt ⇒ chạy không cache.
+- 3.2 Rate limit bằng Redis: câu hỏi theo `user_id` + `mode` (`RATE_LIMIT_LOOKUP` 10/phút), `/auth/login` theo username, `/auth/register` theo IP (chỉ bộ đếm), `/admin/login` theo username.
+- 3.3 `stats_service` thật: `/admin/feedback` và `/admin/stats` bằng SQL.
+- 3.4 Log JSON + `request_id`; `scripts/purge_logs.py`; `docs/ops/queries.sql`.
