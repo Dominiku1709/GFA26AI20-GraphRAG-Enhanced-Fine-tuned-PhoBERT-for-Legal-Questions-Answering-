@@ -107,6 +107,7 @@ class QaService:
         if scenario == "busy":
             raise _busy_error(self._settings.qa_max_queue, max(1, self._queue.eta_seconds(1)))
         today = date.today()
+        lookup_started = time.perf_counter()
         cached, cache_down = await self._cached(request, today)
         ticket: Ticket | None = None
         if cached is None:
@@ -146,7 +147,7 @@ class QaService:
         events.put_nowait(
             ("message.created", SseMessageCreated(user_message=user_message, assistant_message_id=assistant.id))
         )
-        job = _Job(request, scenario, today, ticket, cached, cache_down)
+        job = _Job(request, scenario, today, ticket, cached, cache_down, lookup_started)
         task = asyncio.create_task(self._process(conversation, assistant, job, events))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -180,8 +181,8 @@ class QaService:
         job: "_Job",
         events: asyncio.Queue[SseEvent],
     ) -> AssistantMessage:
-        if job.cached is not None:  # cache hit: no queue, no engine (PRD 5.2)
-            started = time.perf_counter()
+        if job.cached is not None:  # cache hit: no queue, no engine (PRD 5.2); total = cache read + storing
+            started = job.lookup_started
             _fill_answer(assistant, job.cached)
             assistant.cache_hit = True
             # nothing was retrieved or generated for this message (admin stats skip cache hits for tokens/latency)
@@ -272,6 +273,7 @@ class _Job:
     ticket: Ticket | None  # None on a cache hit
     cached: EngineAnswer | None
     cache_down: bool
+    lookup_started: float  # perf_counter before the cache read
 
 
 def _queued(position: int, eta_seconds: int) -> SseEvent:
