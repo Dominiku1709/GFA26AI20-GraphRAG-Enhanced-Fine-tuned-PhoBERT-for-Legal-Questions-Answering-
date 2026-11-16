@@ -25,7 +25,8 @@ async function enableMocking() {
       import("./mocks/browser"),
       import("./mocks/ScenarioPanel"),
     ]);
-    await worker.start(); // defaults: /mockServiceWorker.js, warn on unhandled requests
+    // Everything under /api/v1 has a handler (unknown paths get the contract 404); the rest is page/asset loads.
+    await worker.start({ onUnhandledFrame: "bypass" });
     const host = document.body.appendChild(document.createElement("div"));
     createRoot(host).render(<ScenarioPanel />);
   }

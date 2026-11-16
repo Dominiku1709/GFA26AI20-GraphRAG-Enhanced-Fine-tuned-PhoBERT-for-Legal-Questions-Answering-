@@ -68,6 +68,11 @@ jobs:
       - name: Tests
         run: npm run test
 
+      - name: E2E (Playwright + MSW)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
       - name: Build without MSW
         run: |
           npm run build
