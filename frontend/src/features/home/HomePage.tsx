@@ -6,26 +6,30 @@ import { BRAND_NAME, BRAND_TAGLINE } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
 import { Ornament } from "@/components/brand/Ornament";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { AccountMenu } from "@/components/layout/TopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { meta } from "@/dummy/data";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth";
 
 import { BookShelf } from "./BookShelf";
 import { CAPABILITIES, HOME_DOCUMENT_SENTENCE, HOME_DOCUMENTS, STEPS } from "./content";
 
 // Not logged in: "Tra cứu văn bản" goes through the login page (PRD_FRONTEND 9.11).
-const NAV = [
+const nav = (loggedIn: boolean) => [
   { label: "Trang chủ", to: "/" },
   { label: "Cách hoạt động", to: "/#cach-hoat-dong" },
-  { label: "Tra cứu văn bản", to: "/login?next=/documents" },
+  { label: "Tra cứu văn bản", to: loggedIn ? "/documents" : "/login?next=/documents" },
   { label: "Phạm vi", to: "/#pham-vi" },
 ];
 
 function HomeHeader() {
   const [open, setOpen] = useState(false);
+  // Read from storage only: the home page calls no API but /meta (E0).
+  const loggedIn = useAuthStore((s) => s.session !== null);
   const links = (onClick?: () => void) =>
-    NAV.map((n, i) => (
+    nav(loggedIn).map((n, i) => (
       <Link
         key={n.to}
         to={n.to}
@@ -52,18 +56,35 @@ function HomeHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
           <ThemeToggle variant="round" />
-          <Link
-            to="/register"
-            className="hidden min-h-11 items-center border border-fg px-5 text-[17px] font-semibold text-fg hover:bg-surface sm:inline-flex"
-          >
-            Đăng ký
-          </Link>
-          <Link
-            to="/login"
-            className="inline-flex min-h-11 items-center bg-accent-solid px-3.5 text-[17px] font-semibold whitespace-nowrap text-accent-solid-fg hover:brightness-110 sm:px-5"
-          >
-            Đăng nhập
-          </Link>
+          {loggedIn ? (
+            <>
+              <Link
+                to="/chat"
+                className="inline-flex min-h-11 items-center bg-accent-solid px-3.5 text-[17px] font-semibold whitespace-nowrap text-accent-solid-fg hover:brightness-110 sm:px-5"
+              >
+                Vào hỏi đáp
+              </Link>
+              {/* Below 640 px the header has no room for it; logout is in the app. */}
+              <span className="hidden sm:flex">
+                <AccountMenu />
+              </span>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/register"
+                className="hidden min-h-11 items-center border border-fg px-5 text-[17px] font-semibold text-fg hover:bg-surface sm:inline-flex"
+              >
+                Đăng ký
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 items-center bg-accent-solid px-3.5 text-[17px] font-semibold whitespace-nowrap text-accent-solid-fg hover:brightness-110 sm:px-5"
+              >
+                Đăng nhập
+              </Link>
+            </>
+          )}
           <button
             type="button"
             aria-label="Mở menu"
@@ -79,9 +100,11 @@ function HomeHeader() {
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <nav aria-label="Điều hướng chính" className="flex flex-col">
             {links(() => setOpen(false))}
-            <Link to="/register" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-lg">
-              Đăng ký
-            </Link>
+            {!loggedIn && (
+              <Link to="/register" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-lg">
+                Đăng ký
+              </Link>
+            )}
           </nav>
         </SheetContent>
       </Sheet>

@@ -3,14 +3,15 @@ import { createBrowserRouter } from "react-router";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
-import LoginPage from "@/features/auth/LoginPage";
-import RegisterPage from "@/features/auth/RegisterPage";
+import { GuestOnly, RequireAuth } from "@/features/auth/guards";
 import ConversationPage from "@/features/chat/ConversationPage";
 import NewChatPage from "@/features/chat/NewChatPage";
 import HomePage from "@/features/home/HomePage";
 import NotFoundPage from "@/features/system/NotFoundPage";
 
-// /documents/* is a separate chunk (PRD_FRONTEND 9.1).
+// /documents/* is a separate chunk (PRD_FRONTEND 9.1); so are the auth pages, which alone need zod + react-hook-form.
+const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
+const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
 const DocumentsLayout = lazy(() => import("@/features/documents/DocumentsLayout"));
 const DocumentsIndex = lazy(() =>
   import("@/features/documents/DocumentsLayout").then((m) => ({ default: m.DocumentsIndex })),
@@ -33,13 +34,35 @@ function Lazy({ children }: { children: ReactNode }) {
   );
 }
 
-// FS1 dummy: no RequireAuth yet (FS2); every page is reachable without logging in.
+// PRD_FRONTEND 9.1. Chat and documents still show dummy data until FS3–FS6.
 export const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
-  { path: "/login", element: <LoginPage /> },
-  { path: "/register", element: <RegisterPage /> },
   {
-    element: <AppShell />,
+    path: "/login",
+    element: (
+      <GuestOnly>
+        <Lazy>
+          <LoginPage />
+        </Lazy>
+      </GuestOnly>
+    ),
+  },
+  {
+    path: "/register",
+    element: (
+      <GuestOnly>
+        <Lazy>
+          <RegisterPage />
+        </Lazy>
+      </GuestOnly>
+    ),
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     children: [
       { path: "/chat", element: <NewChatPage /> },
       { path: "/chat/:conversationId", element: <ConversationPage /> },

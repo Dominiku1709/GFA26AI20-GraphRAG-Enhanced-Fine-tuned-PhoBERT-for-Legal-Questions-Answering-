@@ -15,7 +15,6 @@ import type {
   Message,
   Meta,
   Unit,
-  User,
   UserMessage,
 } from "@/api/types";
 
@@ -32,7 +31,6 @@ import documentsJson from "../../../contract/examples/documents.json";
 import healthJson from "../../../contract/examples/health_ok.json";
 import metaJson from "../../../contract/examples/meta.json";
 import unitJson from "../../../contract/examples/unit.json";
-import userJson from "../../../contract/examples/user.json";
 import userMessageJson from "../../../contract/examples/user_message.json";
 import articleJson from "./nd332_d9_units.json";
 
@@ -40,7 +38,6 @@ const as = <T>(v: unknown) => v as T;
 
 export const meta = as<Meta>(metaJson);
 export const health = as<Health>(healthJson);
-export const currentUser = as<User>(userJson);
 export const documents = as<{ items: Document[] }>(documentsJson).items;
 export const outlines: Record<string, DocumentOutline> = { ND332_2026: as<DocumentOutline>(outlineJson) };
 

@@ -14,25 +14,35 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { currentUser } from "@/dummy/data";
 import { HealthPill } from "@/features/system/HealthPill";
+import { useAuthStore } from "@/stores/auth";
 
 import { useShell } from "./shell-context";
 
-function AccountMenu() {
+/** Avatar with the username and "Đăng xuất" (TopBar and the home page header when logged in). */
+export function AccountMenu() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.session?.user);
+  const logout = useAuthStore((s) => s.logout);
+  if (!user) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Tài khoản ${currentUser.username}`}
+        aria-label={`Tài khoản ${user.username}`}
         className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-accent-solid font-display text-xl font-bold text-accent-solid-fg uppercase shadow-[0_0_0_2px_var(--bg),0_0_0_3px_var(--gold)]"
       >
-        {currentUser.username.charAt(0)}
+        {user.username.charAt(0)}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuLabel className="text-base font-semibold">{currentUser.username}</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-base font-semibold">{user.username}</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate("/login")} className="min-h-10">
+        <DropdownMenuItem
+          onSelect={() => {
+            logout();
+            navigate("/login");
+          }}
+          className="min-h-10"
+        >
           <LogOut aria-hidden="true" />
           Đăng xuất
         </DropdownMenuItem>

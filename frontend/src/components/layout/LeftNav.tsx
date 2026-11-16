@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { meta } from "@/dummy/data";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth";
 
 const ITEM = "flex min-h-11 items-center gap-3 rounded-[3px] px-3 text-[17px] text-leather-fg";
 
@@ -41,6 +42,7 @@ function NavItem({ to, active = false, icon: Icon, label, onClick }: NavItemProp
 export function LeftNav({ onNavigate, inSheet = false }: { onNavigate?: () => void; inSheet?: boolean }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const logout = useAuthStore((s) => s.logout);
   const chatActive = pathname.startsWith("/chat");
   const chatTarget = pathname.startsWith("/chat/") ? pathname : "/chat";
   // Keep the nav short on the documents pages and while the technical panel is open.
@@ -90,7 +92,10 @@ export function LeftNav({ onNavigate, inSheet = false }: { onNavigate?: () => vo
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => navigate("/login")}
+          onClick={() => {
+            logout();
+            navigate("/login");
+          }}
           className={cn(ITEM, "flex-1 hover:bg-leather-active-bg")}
         >
           <LogOut aria-hidden="true" className="size-[18px]" strokeWidth={1.6} />
