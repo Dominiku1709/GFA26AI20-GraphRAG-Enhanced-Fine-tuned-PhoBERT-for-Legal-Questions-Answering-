@@ -155,6 +155,7 @@ Người dùng cho làm trước 1.1–1.3 trong lúc chờ đầu vào; riêng 
 - [x] Số latency NxGraph vs Neo4j (ở trên và trong báo cáo)
 - [x] Báo cáo parity đã commit (`docs/parity/phase-a-networkx.md`, `phase-a-neo4j.md`, kèm file kết quả)
 - [ ] 1.8 Pha B + parity lần 2: **tạm bỏ qua** (người dùng quyết 2026-11-13; PRD 8.2 cho phép dừng ở Pha A). Tên tiếng Việt của engine ánh xạ sang tiếng Anh ở lớp `schemas`/mapper (contract mục 9). Người dùng yêu cầu **nhắc lại Pha B** ở các session sau.
+  - _Quyết định 2026-11-16:_ người dùng **bỏ hẳn Pha B** (PRD 8.2: dừng ở Pha A). Engine giữ nguyên văn bản nghiên cứu, ruff tiếp tục bỏ qua `app/engine`, không nhắc lại nữa. C2.6 (Pha B nhánh tình huống) cũng không làm.
 
 ### Kết quả kiểm tra (2026-11-13, cuối S1 phần Pha A)
 - ruff check + format: pass (`app/engine` không do ruff kiểm, xem `7d9ac2c`) | pytest (như CI): **245 passed / 0 failed** | pytest -m integration: 8 passed | verify_inputs: **ĐỦ đầu vào** | parity lần 1: **ĐẠT 50/50** (networkx, neo4j)
@@ -406,4 +407,4 @@ Việc (PRD 2.0 S4 + 12.4):
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S4 bản rút gọn (bỏ bộ c). Chạy lại load test khi có bộ câu thật.
 
-**Sau S4: hết các session của chế độ tra cứu. Còn lại: C1–C3 (khi nhóm có đầu vào nhánh tình huống), rồi chạy lại load test có bộ (c) và bộ câu thật.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
+**Sau S4: hết các session của chế độ tra cứu. Còn lại: C1–C3 (khi nhóm có đầu vào nhánh tình huống), rồi chạy lại load test có bộ (c).** Pha B (1.8): đã bỏ hẳn (2026-11-16).
