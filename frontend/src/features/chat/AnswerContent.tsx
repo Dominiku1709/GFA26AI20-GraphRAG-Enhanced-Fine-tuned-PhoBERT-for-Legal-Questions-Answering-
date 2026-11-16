@@ -6,12 +6,14 @@ import { cn } from "@/lib/utils";
 
 import { cardDomId, shortLocation } from "./citation-utils";
 
-function flash(el: HTMLElement) {
+/** Scroll to the card, move focus there (keyboard users follow), flash its outline once. */
+function flash(el: HTMLElement, color: string) {
   el.scrollIntoView({
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     block: "center",
   });
-  el.animate([{ outlineColor: "var(--accent)" }, { outlineColor: "transparent" }], { duration: 1200 });
+  el.focus({ preventScroll: true });
+  el.animate([{ outlineColor: color }, { outlineColor: "transparent" }], { duration: 1200 });
 }
 
 function CitationChip({ messageId, citation, index }: { messageId: string; citation: Citation; index: number }) {
@@ -21,7 +23,7 @@ function CitationChip({ messageId, citation, index }: { messageId: string; citat
       type="button"
       onClick={() => {
         const el = document.getElementById(cardDomId(messageId, index));
-        if (el) flash(el);
+        if (el) flash(el, graph ? "var(--graph)" : "var(--accent)");
       }}
       aria-label={`Căn cứ ${index}: ${citation.location}`}
       className={cn(

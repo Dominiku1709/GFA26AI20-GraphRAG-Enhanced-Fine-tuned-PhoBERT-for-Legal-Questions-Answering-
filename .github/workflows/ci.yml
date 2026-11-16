@@ -71,6 +71,7 @@ jobs:
       - name: E2E (Playwright + MSW)
         run: |
           npx playwright install --with-deps chromium
+          npm run gen:mock-corpus
           npm run test:e2e
 
       - name: Build without MSW

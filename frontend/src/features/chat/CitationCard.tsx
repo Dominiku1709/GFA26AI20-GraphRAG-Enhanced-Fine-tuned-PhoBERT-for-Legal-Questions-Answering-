@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import type { Citation } from "@/api/types";
-import { articleOf, locate } from "@/dummy/data";
+import { useArticleOf, useUnit } from "@/features/documents/units";
 import { formatDate } from "@/lib/format";
 import { SOURCE_LABELS } from "@/lib/labels";
 import { reasonSentence } from "@/lib/reason";
@@ -20,11 +20,18 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
   const textId = useId();
   const location = useLocation();
   const graph = citation.source === "graph";
-  const article = articleOf(citation.id);
+  const { data: article } = useArticleOf(citation.id);
+  const reason = graph ? citation.reason : null;
+  // Units named in the reason sentence; the raw id shows until they load (PRD_FRONTEND 9.5.2).
+  const { data: seed } = useUnit(reason?.seed);
+  const { data: via } = useUnit(reason && reason.direction !== "concept" ? reason.via : null);
+  const known = new Map([[citation.id, citation.location]]);
+  for (const unit of [seed, via]) if (unit) known.set(unit.id, unit.location);
 
   return (
     <li
       id={cardDomId(messageId, index)}
+      tabIndex={-1}
       className={cn(
         "flex flex-col gap-2 border border-t-[3px] bg-surface px-5 pt-4 pb-3.5 outline-2 outline-offset-2 outline-transparent",
         graph ? "border-graph-border border-t-graph" : "border-border border-t-accent",
@@ -58,9 +65,7 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
         )}
       </div>
 
-      {graph && citation.reason && (
-        <p className="text-[15px] text-graph italic">{reasonSentence(citation.reason, locate)}</p>
-      )}
+      {reason && <p className="text-[15px] text-graph italic">{reasonSentence(reason, (id) => known.get(id))}</p>}
 
       <p
         id={textId}
