@@ -10,7 +10,7 @@ from app.core.security import Passwords, invalid_credentials, issue_token, rate_
 from app.repositories import Repository
 from app.repositories.records import UserRecord
 from app.schemas.auth import AuthToken, LoginRequest, RegisterRequest, User
-from app.services.rate_limit import InMemoryRateLimiter
+from app.services.rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +28,8 @@ class UserAuth:
         secret: str,
         ttl: timedelta,
         remember_ttl: timedelta,
-        login_limiter: InMemoryRateLimiter,
-        register_limiter: InMemoryRateLimiter,
+        login_limiter: RateLimiter,
+        register_limiter: RateLimiter,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._repo = repo
@@ -42,8 +42,8 @@ class UserAuth:
         self._passwords = Passwords()
 
     async def register(self, request: RegisterRequest, client_ip: str) -> AuthToken:
-        """`client_ip` only keys the in-memory counter; it is never stored or logged (contract 8.15)."""
-        retry_after = self._register_limiter.hit(client_ip)
+        """`client_ip` only keys the rate limit counter; it is never stored or logged (contract 8.15)."""
+        retry_after = await self._register_limiter.hit(client_ip)
         if retry_after is not None:
             raise rate_limited(retry_after, f"Đăng ký quá nhiều lần. Vui lòng thử lại sau {retry_after} giây.")
         record = await self._repo.create_user(request.username, self._passwords.hash(request.password), self._clock())
@@ -53,7 +53,7 @@ class UserAuth:
 
     async def login(self, request: LoginRequest) -> AuthToken:
         username = request.username.strip().lower()
-        retry_after = self._login_limiter.hit(username)
+        retry_after = await self._login_limiter.hit(username)
         if retry_after is not None:
             raise rate_limited(retry_after, f"Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {retry_after} giây.")
         record = await self._repo.get_user_by_username(username)

@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
@@ -15,13 +16,14 @@ from app.repositories import Repository
 from app.repositories.memory import InMemoryRepository
 from app.repositories.postgres import PostgresRepository
 from app.services.admin_auth import AdminAuth, parse_admin_accounts
+from app.services.cache_service import AnswerCache
 from app.services.conversation_service import ConversationService
 from app.services.document_service import CorpusDocumentService, MockDocumentService
 from app.services.examples import ContractExamples
-from app.services.lookup_engine import LookupEngine
+from app.services.lookup_engine import LookupEngine, question_key
 from app.services.mock_engine import MockEngine
 from app.services.qa_service import MSG_PROCESSING_FAILED, AnswerEngine, QaService
-from app.services.rate_limit import InMemoryRateLimiter
+from app.services.rate_limit import InMemoryRateLimiter, RateLimiter, RedisRateLimiter
 from app.services.stats_service import MockStatsService
 from app.services.system_service import MockSystemService, SystemService
 from app.services.user_auth import UserAuth
@@ -42,6 +44,7 @@ class Services:
     repo: Repository | None = None
     lookup: LookupEngine | None = None
     db: AsyncEngine | None = None
+    redis: Redis | None = None
     _loading: asyncio.Task[None] | None = field(default=None, repr=False)
 
     async def start(self) -> None:
@@ -63,25 +66,54 @@ class Services:
             self.lookup.close()
         if self.db is not None:
             await self.db.dispose()
+        if self.redis is not None:
+            await self.redis.aclose()
 
 
-def _admin(settings: Settings) -> AdminAuth:
+@dataclass
+class _Limiters:
+    question: RateLimiter
+    user_login: RateLimiter
+    register: RateLimiter
+    admin_login: RateLimiter
+
+
+def _in_memory_limiters(s: Settings) -> _Limiters:
+    return _Limiters(
+        InMemoryRateLimiter(s.rate_limit_lookup),
+        InMemoryRateLimiter(s.user_login_rate_limit),
+        InMemoryRateLimiter(s.register_rate_limit),
+        InMemoryRateLimiter(s.admin_login_rate_limit),
+    )
+
+
+def _redis_limiters(s: Settings, redis: Redis) -> _Limiters:
+    """PRD 9.3 / D29: questions per user_id + mode, logins per username, sign-ups per (hashed) IP."""
+    return _Limiters(
+        RedisRateLimiter(redis, s.rate_limit_lookup, "question"),
+        RedisRateLimiter(redis, s.user_login_rate_limit, "login"),
+        RedisRateLimiter(redis, s.register_rate_limit, "register", hash_keys=True),
+        RedisRateLimiter(redis, s.admin_login_rate_limit, "admin_login"),
+    )
+
+
+def _admin(settings: Settings, limiters: _Limiters) -> AdminAuth:
     return AdminAuth(
         parse_admin_accounts(settings.admin_accounts),
         settings.admin_jwt_secret.get_secret_value(),
         settings.admin_token_ttl_hours,
-        InMemoryRateLimiter(settings.admin_login_rate_limit),
+        limiters.admin_login,
     )
 
 
-def _users(settings: Settings, repo: Repository) -> UserAuth:
+def _users(settings: Settings, repo: Repository, limiters: _Limiters) -> UserAuth:
     return UserAuth(
         repo,
         settings.user_jwt_secret.get_secret_value(),
         timedelta(hours=settings.user_token_ttl_hours),
         timedelta(days=settings.user_token_ttl_remember_days),
-        InMemoryRateLimiter(settings.user_login_rate_limit),
-        InMemoryRateLimiter(settings.register_rate_limit),
+        limiters.user_login,
+        limiters.register,
     )
 
 
@@ -89,13 +121,14 @@ def build_mock_services(settings: Settings) -> Services:
     examples = ContractExamples(settings.contract_dir)
     repo = InMemoryRepository()
     engine = MockEngine(examples, settings.mock_delay_min, settings.mock_delay_max)
+    limiters = _in_memory_limiters(settings)
     return Services(
         system=MockSystemService(settings, examples),
         documents=MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl"),
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine),
-        admin=_admin(settings),
-        users=_users(settings, repo),
+        qa=QaService(settings, repo, engine, limiters.question),
+        admin=_admin(settings, limiters),
+        users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
     )
 
@@ -124,15 +157,20 @@ def build_real_services(settings: Settings) -> Services:
     lookup = LookupEngine(settings)
     engine: AnswerEngine = lookup
     version = current_config_version(settings)
+    # short timeouts: with Redis down a question should lose milliseconds, not seconds (PRD 9.3: run without cache)
+    redis = Redis.from_url(settings.redis_url, socket_connect_timeout=0.5, socket_timeout=1)
+    limiters = _redis_limiters(settings, redis)
+    cache = AnswerCache(redis, settings.cache_ttl_seconds, version, question_key)
     return Services(
         system=SystemService(settings, db, lookup, version),
         documents=CorpusDocumentService(settings.data_dir / "corpus"),
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, version),
-        admin=_admin(settings),
-        users=_users(settings, repo),
+        qa=QaService(settings, repo, engine, limiters.question, version, cache),
+        admin=_admin(settings, limiters),
+        users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
         repo=repo,
         lookup=lookup,
         db=db,
+        redis=redis,
     )

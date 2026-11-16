@@ -36,6 +36,7 @@ def make_settings(admin_accounts: str) -> Callable[..., Settings]:
             "admin_jwt_secret": JWT_SECRET,
             "user_jwt_secret": USER_JWT_SECRET,
             "frontend_origins": "http://localhost:5173",
+            "rate_limit_lookup": "1000/minute",  # tests that need the real limit set it
         }
         values.update(overrides)
         return Settings(_env_file=None, **values)  # type: ignore[call-arg]

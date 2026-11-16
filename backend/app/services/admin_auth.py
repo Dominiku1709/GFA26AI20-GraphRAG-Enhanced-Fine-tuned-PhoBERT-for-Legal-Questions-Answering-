@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.security import Passwords, invalid_credentials, issue_token, rate_limited, read_token, unauthorized
 from app.schemas.admin import AdminMe, AdminToken
-from app.services.rate_limit import InMemoryRateLimiter
+from app.services.rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ class AdminAuth:
         accounts: dict[str, str],
         secret: str,
         ttl_hours: int,
-        login_limiter: InMemoryRateLimiter,
+        login_limiter: RateLimiter,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._accounts = accounts
@@ -42,8 +42,8 @@ class AdminAuth:
         self._clock = clock
         self._passwords = Passwords()
 
-    def login(self, username: str, password: str) -> AdminToken:
-        retry_after = self._limiter.hit(username)
+    async def login(self, username: str, password: str) -> AdminToken:
+        retry_after = await self._limiter.hit(username)
         if retry_after is not None:
             raise rate_limited(retry_after, f"Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {retry_after} giây.")
         if not self._passwords.verify(self._accounts.get(username), password):

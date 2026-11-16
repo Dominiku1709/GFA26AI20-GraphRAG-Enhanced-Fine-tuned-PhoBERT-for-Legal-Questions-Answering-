@@ -309,3 +309,18 @@ def test_queue_reports_position_then_refuses(make_client: Callable[..., TestClie
             assert refused.status_code == 503
             assert refused.json()["error"]["details"] == {"queue_size": 1}
             assert int(refused.headers["Retry-After"]) >= 1
+
+
+def test_questions_rate_limited_per_user(make_client: Callable[..., TestClient]) -> None:
+    client = make_client(rate_limit_lookup="2/minute")
+    alice, bob = auth_headers(client, "alice.rl"), auth_headers(client, "bob.rl")
+    conversation_id = client.post(f"{API}/conversations", headers=alice).json()["id"]
+    assert [ask(client, conversation_id, alice).status_code for _ in range(2)] == [200, 200]
+    limited = ask(client, conversation_id, alice)
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "RATE_LIMITED"
+    assert 1 <= int(limited.headers["Retry-After"]) <= 60
+    other = client.post(f"{API}/conversations", headers=bob).json()["id"]
+    assert ask(client, other, bob).status_code == 200  # counted per user_id
+    history = client.get(f"{API}/conversations/{conversation_id}/messages", headers=alice).json()
+    assert len(history["items"]) == 4  # the refused question was not stored

@@ -20,21 +20,21 @@ def test_parse_rate() -> None:
             parse_rate(bad)
 
 
-def test_fixed_window() -> None:
+async def test_fixed_window() -> None:
     clock = FakeClock()
     limiter = InMemoryRateLimiter("2/minute", clock=clock)
-    assert limiter.hit("a") is None
-    assert limiter.hit("a") is None
+    assert await limiter.hit("a") is None
+    assert await limiter.hit("a") is None
     clock.now += 20
-    assert limiter.hit("a") == 40
-    assert limiter.hit("b") is None  # keys are independent
+    assert await limiter.hit("a") == 40
+    assert await limiter.hit("b") is None  # keys are independent
     clock.now += 40
-    assert limiter.hit("a") is None  # new window
+    assert await limiter.hit("a") is None  # new window
 
 
-def test_retry_after_is_at_least_one_second() -> None:
+async def test_retry_after_is_at_least_one_second() -> None:
     clock = FakeClock()
     limiter = InMemoryRateLimiter("1/minute", clock=clock)
-    limiter.hit("a")
+    await limiter.hit("a")
     clock.now += 59.9
-    assert limiter.hit("a") == 1
+    assert await limiter.hit("a") == 1

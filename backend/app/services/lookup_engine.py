@@ -77,6 +77,15 @@ def export_llm_env(settings: Settings) -> None:
     )
 
 
+def question_key(question: str, today: date) -> tuple[str, str]:
+    """(normalized question, as_of) exactly as the engine's `analyze()` computes them; for the answer cache."""
+    from app.engine.query_preprocess import as_of_date, expand_abbr
+    from app.engine.text_norm import normalize_text
+
+    normalized = expand_abbr(normalize_text(question))
+    return normalized, as_of_date(normalized, today)
+
+
 def llm_warning(exc: BaseException, last_stage: str | None) -> str | None:
     """Warning code when `exc` came from the LLM call, None when it did not (then it is a real failure)."""
     if last_stage not in LLM_STAGES:

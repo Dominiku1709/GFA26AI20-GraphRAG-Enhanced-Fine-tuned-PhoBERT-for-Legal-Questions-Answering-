@@ -24,8 +24,8 @@ def test_request_id_generated_and_echoed(client: TestClient) -> None:
     assert unsafe.startswith("req-")
 
 
-def test_meta(client: TestClient) -> None:
-    body = client.get(f"{API}/meta").json()
+def test_meta(make_client: Callable[..., TestClient]) -> None:
+    body = make_client(rate_limit_lookup="10/minute").get(f"{API}/meta").json()
     assert body["qa_mode"] == "mock"
     assert body["api_version"] == "2.0.0"
     assert body["prompt_sha"] == "b1907aa72cee"

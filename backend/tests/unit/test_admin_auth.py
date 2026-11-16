@@ -35,10 +35,10 @@ class Clock:
         return self.now
 
 
-def test_token_expires_after_ttl() -> None:
+async def test_token_expires_after_ttl() -> None:
     clock = Clock()
     auth = AdminAuth({"phuc": HASH}, "s" * 40, 8, InMemoryRateLimiter("5/minute"), clock=clock)
-    token = auth.login("phuc", "pw")
+    token = await auth.login("phuc", "pw")
     assert token.expires_at == datetime(2026, 10, 1, 17, 0, tzinfo=UTC)
     clock.now += timedelta(hours=7, minutes=59)
     assert auth.verify(token.access_token).username == "phuc"

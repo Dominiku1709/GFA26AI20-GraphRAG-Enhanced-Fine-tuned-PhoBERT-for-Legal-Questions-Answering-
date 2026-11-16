@@ -19,7 +19,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
     responses=errors(401, 422, 429),
 )
 async def admin_login(services: ServicesDep, body: AdminLoginRequest) -> AdminToken:
-    return services.admin.login(body.username, body.password)
+    return await services.admin.login(body.username, body.password)
 
 
 @router.get(

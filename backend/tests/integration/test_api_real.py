@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
+import redis
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine as create_blocking_engine
 from sqlalchemy import text
@@ -23,6 +24,7 @@ pytestmark = pytest.mark.integration
 
 QUESTION = "Bị lộ dữ liệu khách hàng thì phải báo cho ai trong bao lâu? Gọi tôi 0912345678"
 SSE = {"Accept": "text/event-stream"}
+TEST_REDIS_DB = 15  # cache + rate limit counters of these tests stay out of the dev database (0)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -38,9 +40,13 @@ def delete_test_users() -> Iterator[None]:
 def real_client(make_client: Callable[..., TestClient], monkeypatch: pytest.MonkeyPatch) -> Callable[..., TestClient]:
     env = get_settings()
     db = {k: getattr(env, k) for k in ("postgres_user", "postgres_password", "postgres_db", "postgres_host")}
+    redis_url = f"{env.redis_url.rsplit('/', 1)[0]}/{TEST_REDIS_DB}"
+    with redis.Redis.from_url(redis_url) as r:
+        r.flushdb()
 
     def make(qa: FakeQA | None = None, **overrides: Any) -> TestClient:
         monkeypatch.setattr(LookupEngine, "_build", lambda self: qa or FakeQA())
+        overrides = {"redis_url": redis_url, **overrides}
         client = make_client(qa_mode="real", postgres_port=env.postgres_port, **db, **overrides)
         deadline = time.monotonic() + 10
         while client.app.state.services.lookup.state == "loading":  # type: ignore[attr-defined]
@@ -160,3 +166,55 @@ def test_health_meta_and_corpus(real_client: Callable[..., TestClient]) -> None:
 def test_networkx_backend_disables_neo4j_check(real_client: Callable[..., TestClient]) -> None:
     health = real_client(graph_backend="networkx").get(f"{API}/health").json()
     assert health["components"]["neo4j"] == {"state": "disabled", "latency_ms": None, "detail": None}
+
+
+def test_repeated_question_is_served_from_cache(real_client: Callable[..., TestClient]) -> None:
+    qa = FakeQA()
+    client = real_client(qa)
+    alice, bob = login(client), login(client)
+    first_url = f"{API}/conversations/{new_conversation(client, alice)}/messages"
+    first = client.post(first_url, json={"content": QUESTION, "generator": "llm"}, headers=alice).json()
+    assert first["cache_hit"] is False and qa.calls == ["llm"]
+
+    url = f"{API}/conversations/{new_conversation(client, bob)}/messages"
+    frames = parse_sse(client.post(url, json={"content": QUESTION, "generator": "llm"}, headers={**bob, **SSE}).text)
+    assert [event for event, _ in frames] == ["message.created", "answer", "done"]  # no queue, no engine stages
+    hit = frames[1][1]
+    assert qa.calls == ["llm"]
+    assert hit["cache_hit"] is True and hit["timings_ms"]["total"] < 100
+    assert hit["usage"]["llm_calls"] == 0 and hit["timings_ms"]["queue_wait"] == 0
+    for field in ("content", "status", "generator", "citations"):
+        assert hit[field] == first[field]
+    detail = client.get(f"{url}/{hit['id']}", params={"include_debug": True}, headers=bob).json()
+    assert detail["cache_hit"] is True and detail["debug"]["tries"] == 2
+
+    other = client.post(url, json={"content": QUESTION, "generator": "extractive"}, headers=bob).json()
+    assert other["cache_hit"] is False and qa.calls == ["llm", "extractive"]  # generator is part of the key
+    reworded = client.post(url, json={"content": QUESTION + " ", "generator": "llm"}, headers=bob).json()
+    assert reworded["cache_hit"] is False  # same normalized text, different raw question: the engine may differ
+
+
+def test_redis_down_answers_without_cache(real_client: Callable[..., TestClient]) -> None:
+    client = real_client(redis_url="redis://127.0.0.1:6390/0", rate_limit_lookup="2/minute")
+    headers = login(client)  # login limiter falls back to the in-process counter
+    url = f"{API}/conversations/{new_conversation(client, headers)}/messages"
+    answers = [client.post(url, json={"content": QUESTION}, headers=headers) for _ in range(3)]
+    first = answers[0].json()
+    assert first["state"] == "completed" and first["cache_hit"] is False
+    assert [w["code"] for w in first["system_warnings"]] == ["CACHE_UNAVAILABLE"]
+    assert [a.status_code for a in answers] == [200, 200, 429]  # rate limit still enforced
+    assert client.get(f"{API}/health").json()["components"]["redis"]["state"] == "down"
+
+
+def test_rate_limits_use_redis(real_client: Callable[..., TestClient]) -> None:
+    client = real_client(rate_limit_lookup="1/minute")
+    headers = login(client)
+    url = f"{API}/conversations/{new_conversation(client, headers)}/messages"
+    assert client.post(url, json={"content": QUESTION}, headers=headers).status_code == 200
+    again = real_client(rate_limit_lookup="1/minute")  # a second process sees the same counter
+    limited = again.post(url, json={"content": QUESTION}, headers=headers)
+    assert limited.status_code == 429 and limited.json()["error"]["code"] == "RATE_LIMITED"
+    with redis.Redis.from_url(again.app.state.services.qa._settings.redis_url) as r:  # type: ignore[attr-defined]
+        keys = {k.decode() for k in r.keys("rl:*")}
+    assert any(k.startswith("rl:question:lookup:") for k in keys)
+    assert not any("127.0.0.1" in k or "testclient" in k for k in keys)  # sign-up counter keys are hashed

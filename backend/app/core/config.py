@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     # --- Redis ---
     redis_url: str = "redis://127.0.0.1:6379/0"
     cache_ttl_seconds: int = 604800
-    rate_limit: str = "10/minute"
+    rate_limit_lookup: str = "10/minute"  # questions per user_id (PRD D29)
 
     # --- Ollama ---
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -117,7 +117,7 @@ class Settings(BaseSettings):
 
     @property
     def questions_per_minute(self) -> int:
-        return parse_rate(self.rate_limit)[0]
+        return parse_rate(self.rate_limit_lookup)[0]
 
 
 def parse_rate(spec: str) -> tuple[int, int]:
