@@ -34,6 +34,11 @@ logs/
 # Tài liệu tham khảo từ repo nghiên cứu (có qa_bo_227, phiếu duyệt, mã Điều của TEST): chỉ để đọc, không commit
 /data/qa/
 
+# Backend: kết quả load test (có thời gian từng câu) và bản sao lưu DB (chứa dữ liệu người dùng)
+backend/loadtest/results/
+backup*.sql
+*.dump
+
 # Docker volumes (nếu bind mount cục bộ)
 .docker-data/
 
@@ -58,5 +63,3 @@ CLAUDE.local.md
 .DS_Store
 Thumbs.db
 desktop.ini
-backend/loadtest/results/
-backup*.sql

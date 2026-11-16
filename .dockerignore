@@ -12,3 +12,9 @@ frontend
 docs
 *.zip
 **/qa_test*
+data/qa
+backend/loadtest/results
+**/backup*.sql
+**/*.dump
+**/*.log
+logs
