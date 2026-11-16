@@ -3,7 +3,7 @@
 Hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15)** và **Luật An ninh mạng (116/2025/QH15)** cùng các văn bản hướng dẫn, có trích dẫn căn cứ.
 Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Neo4j) → Qwen3.5-4B (Ollama) → kiểm tra trích dẫn.
 
-> Trạng thái: **S3 — cache, rate limit, admin, vận hành** (trên nền S2: `QA_MODE=real` với PostgreSQL + Neo4j + engine đã port + Ollama); chế độ mock vẫn dùng được cho frontend. Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
+> Trạng thái: backend chế độ **tra cứu** chạy thật đầy đủ (S0–S4): PostgreSQL + Neo4j + engine đã port + Ollama, có cache, rate limit, admin, load test. Chế độ **phân tích tình huống** (C1–C3) chưa làm. Chế độ mock vẫn dùng được cho frontend. Tiến độ: `docs/SESSION_LOG.md`.
 
 ## Cấu trúc
 | Thư mục | Nội dung |
@@ -13,9 +13,18 @@ Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Ne
 | `frontend/` | Giao diện web (session riêng) |
 | `data/` | Corpus (16 văn bản: 12 đang hiệu lực + 4 lịch sử chỉ metadata), Knowledge Graph CSV, tham số truy hồi đã chốt |
 | `artifacts/` | Trọng số PhoBERT + chỉ mục — **không có trong git**, xem `artifacts/README.md` |
-| `docs/` | PRD, nhật ký session |
+| `docs/` | PRD, nhật ký session, `ops/` (vận hành, demo), `loadtest/` (báo cáo load test) |
 
-## Chạy backend ở chế độ mock (S0)
+## Cài đặt
+Cần: Python 3.13 + [uv](https://docs.astral.sh/uv/), Docker Desktop (WSL2), Ollama native, Node (cho frontend). Máy demo: Windows 11, RTX 4050 Laptop 6 GB.
+
+```bash
+cp .env.example .env           # đổi mọi secret `change-me...`; máy đã có PostgreSQL native chiếm 5432 thì đặt POSTGRES_PORT=5433
+cd backend && uv sync --all-groups
+ollama pull qwen3.5:4b         # digest phải là d8b0f5e9760c (`ollama list`)
+```
+
+## Chạy backend ở chế độ mock
 Không cần model, PostgreSQL, Neo4j, Redis hay Ollama. Dữ liệu trả về lấy từ `contract/examples/`.
 
 ```bash
@@ -53,7 +62,7 @@ uv run pytest -m "not integration and not parity"
 python ../contract/validate_examples.py ..
 ```
 
-## Hạ tầng thật: PostgreSQL + pgvector, Neo4j, Redis (S1)
+## Hạ tầng thật: PostgreSQL + pgvector, Neo4j, Redis
 Cần Docker Desktop (WSL2). Ollama chạy native trên máy, không nằm trong compose.
 
 ```bash
@@ -74,7 +83,7 @@ uv run python scripts/verify_inputs.py      # kiểm đầu vào của nhóm (PR
 API trong container (tuỳ chọn): `docker compose --profile app up -d --build` (cổng 8000; hiện chạy chế độ mock).
 Dừng: `docker compose down` (giữ dữ liệu) · `docker compose down -v` (xoá cả volume).
 
-## Chạy hỏi đáp thật (S2)
+## Chạy hỏi đáp thật
 Cần thêm: artifacts PhoBERT (`artifacts/README.md`), vector đã nạp vào `passages`, đồ thị đã nạp vào Neo4j, Ollama native có `qwen3.5:4b` (digest `d8b0f5e9760c`).
 
 ```bash
@@ -85,7 +94,7 @@ QA_MODE=real uv run uvicorn app.main:app     # hoặc đặt QA_MODE=real trong 
 ```
 Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` báo `engine: loading` và câu hỏi nhận 503 `ENGINE_NOT_READY`. Ollama tắt thì câu hỏi `llm` tự trả lời bằng trích nguyên văn kèm cảnh báo `LLM_UNAVAILABLE`, `/health` báo `degraded`. Hàng đợi: một câu chạy tại một thời điểm, tối đa `QA_MAX_QUEUE` câu chờ, chờ ước lượng quá `QA_MAX_WAIT_SECONDS` thì 503 `BUSY`.
 
-## Cache, rate limit, admin, vận hành (S3)
+## Cache, rate limit, admin, vận hành
 | Việc | Cách hoạt động |
 |---|---|
 | Cache câu trả lời | Redis, 7 ngày (`CACHE_TTL_SECONDS`). Chỉ trả từ cache khi câu hỏi giống hệt (sau khi che PII), cùng bộ sinh, cùng `config_version` và cùng ngày áp dụng. Câu có cảnh báo hệ thống thì không cache. Redis tắt: vẫn trả lời, kèm cảnh báo `CACHE_UNAVAILABLE` |
@@ -94,6 +103,39 @@ Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` 
 | Log | JSON một dòng, có `request_id`; không có IP, câu hỏi hay query string |
 | Xoá dữ liệu | `uv run python scripts/purge_logs.py` (chạy thử) → thêm `--yes` để xoá: hội thoại người dùng đã xoá, và toàn bộ hội thoại sau `LOG_RETENTION_UNTIL`. Tài khoản giữ nguyên |
 | Truy vấn mẫu | `docs/ops/queries.sql` |
+
+## Demo (backend thật + frontend)
+Từng bước, kèm danh sách kiểm tra trước buổi demo: `docs/ops/RUNBOOK.md`. Tóm tắt:
+```bash
+docker compose up -d --wait postgres neo4j redis       # thư mục gốc; mở Docker Desktop trước
+ollama serve                                           # nếu Ollama chưa chạy nền
+cd backend && QA_MODE=real APP_ENV=demo uv run uvicorn app.main:app   # chờ /health: engine up (~30–40 s)
+cd frontend && npm install && npm run dev              # http://localhost:5173, proxy /api -> :8000
+```
+
+## Load test
+```bash
+cd backend
+uv run --group loadtest python loadtest/run.py                               # 1/3/5/10 user, bộ (a) + (b), ~40 phút
+uv run --group loadtest python loadtest/run.py --questions <file>.jsonl      # bộ câu khác (mỗi dòng có "question")
+```
+Script tự bật API thật ở cổng 8013 (backend đang chạy ở 8000 không bị ảnh hưởng, nhưng hai bên dùng chung GPU). Kết quả thô ở `backend/loadtest/results/` (không commit). Báo cáo: `docs/loadtest/REPORT.md`.
+
+## Xử lý sự cố
+| Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
+|---|---|---|
+| `failed to connect to the docker API` | Docker Desktop chưa chạy | Mở Docker Desktop, chờ xong rồi `docker compose up -d --wait ...` |
+| App không lên, báo `Thiếu hoặc lệch đầu vào: ...` | Thiếu artifacts / dữ liệu (PRD mục 3) | `uv run python scripts/verify_inputs.py`, đặt lại file bị báo; không tự tạo thay thế |
+| Câu hỏi nhận 503 `ENGINE_NOT_READY` | Engine đang nạp (khoảng 30–40 giây sau khi API lên) | Chờ `/health` báo `engine: up` |
+| `/health` `degraded`, `ollama: down`; câu trả lời có `LLM_UNAVAILABLE` | Ollama chưa chạy | `ollama serve`; câu hỏi vẫn được trả lời bằng trích nguyên văn |
+| `/health` báo lệch digest model | Model khác bản đã đánh giá | `ollama pull qwen3.5:4b`, kiểm `ollama list` ra `d8b0f5e9760c` |
+| `/health` `degraded`, `redis: down`; câu trả lời có `CACHE_UNAVAILABLE` | Redis tắt | `docker compose up -d redis`; trong lúc đó chạy không cache |
+| `/health` `down`, `postgres: down` hoặc `neo4j: down` | Container tắt / sai cổng | `docker compose ps`; kiểm `POSTGRES_PORT` trong `.env`. Neo4j trục trặc lúc demo: `GRAPH_BACKEND=networkx` (chậm hơn, cùng kết quả) |
+| Kết nối DB chậm vài giây mỗi lần | `localhost` trên Windows thử `::1` trước | Dùng `127.0.0.1` trong `.env` (mặc định đã vậy) |
+| Câu hỏi nhận 503 `BUSY` | Hàng đợi đầy hoặc phải chờ quá `QA_MAX_WAIT_SECONDS` | Đúng thiết kế (một GPU, một câu một lúc); frontend tự cho thử lại sau `Retry-After` |
+| Câu hỏi nhận 429 `RATE_LIMITED` | Quá `RATE_LIMIT_LOOKUP` câu/phút cho một tài khoản | Chờ `Retry-After` giây |
+| Tin nhắn kẹt `pending` sau khi tắt API giữa chừng | Tiến trình bị dừng khi đang trả lời | Khởi động lại API: tin `pending` cũ tự chuyển `failed` |
+| `/meta` + log WARNING lệch `config_version` | Prompt hoặc `data/config/retrieval.json` đã bị sửa | Khôi phục file từ git; hai thứ này đóng băng |
 
 ## Nguồn số liệu
 Mọi số liệu đánh giá trong luận văn lấy từ repo nghiên cứu `legal-graphrag` tại tag cố định. Repo này chỉ phục vụ hệ thống và được kiểm bằng parity test (PRD mục 12.2).

@@ -57,3 +57,4 @@ CLAUDE.local.md
 Thumbs.db
 desktop.ini
 backend/loadtest/results/
+backup*.sql
