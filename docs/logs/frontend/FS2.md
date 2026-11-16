@@ -1,4 +1,4 @@
-# FS2 — Lớp API, xác thực, khung route (2026-11-16) — XONG, chờ sign-off
+# FS2 — Lớp API, xác thực, khung route (2026-11-16) — XONG, đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS2), 9.1, 9.3, 10.2, 10.3, 10.6. Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -63,4 +63,4 @@ Người dùng: "hãy làm tất cả những gì liên quan đến Frontend và
 - `npm audit`: còn các lỗi mức moderate trong `typescript-eslint` (có từ FS1).
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-16 | Ghi chú: Duyệt; nút hero trang chủ khi đã đăng nhập tạm để nguyên

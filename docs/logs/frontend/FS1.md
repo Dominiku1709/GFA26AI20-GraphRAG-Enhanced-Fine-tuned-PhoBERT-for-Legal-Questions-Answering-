@@ -1,4 +1,4 @@
-# FS1 — Khung dự án, token, theme (2026-11-06 → …) — XONG (giai đoạn A, A', B), chờ sign-off
+# FS1 — Khung dự án, token, theme (2026-11-06 → …) — XONG (giai đoạn A, A', B), đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` mục 13 (FS1). Mọi code nằm trong `frontend/`.
 
@@ -132,4 +132,4 @@ Tự quyết thêm (lệch nhỏ so với PRD 10.9, cùng mục đích):
 - Backend mock (`QA_MODE=mock`) và MSW là hai bộ giả lập của cùng contract; lệch nhau sẽ lộ ra ở FS7 (7.1) và sửa phía sai so với contract.
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-16 | Ghi chú: Duyệt cùng FS2 sau khi CI xanh
