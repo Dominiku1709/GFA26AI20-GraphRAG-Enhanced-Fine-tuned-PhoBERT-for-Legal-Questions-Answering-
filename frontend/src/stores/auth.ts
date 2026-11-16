@@ -5,6 +5,8 @@ import { create } from "zustand";
 import { queryClient } from "@/api/queryClient";
 import type { AuthToken, User } from "@/api/types";
 
+import { abortAllStreams } from "./streams";
+
 const KEY = "lqa.auth";
 
 export interface Session {
@@ -66,6 +68,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   logout: ({ expired = false } = {}) => {
     if (!get().session) return;
     clearStorage();
+    abortAllStreams();
     queryClient.clear();
     set({ session: null, loggedOut: !expired });
     if (expired) toast("Phiên đăng nhập đã hết hạn.");

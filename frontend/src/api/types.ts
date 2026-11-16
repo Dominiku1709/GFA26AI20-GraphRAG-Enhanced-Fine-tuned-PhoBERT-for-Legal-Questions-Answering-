@@ -37,3 +37,6 @@ export type AdminToken = S["AdminToken"];
 export type AdminMe = S["AdminMe"];
 export type AdminFeedbackPage = S["AdminFeedbackPage"];
 export type AdminStats = S["AdminStats"];
+export type SseMessageCreated = S["SseMessageCreated"];
+export type SseDone = S["SseDone"];
+export type SseError = S["SseError"];
