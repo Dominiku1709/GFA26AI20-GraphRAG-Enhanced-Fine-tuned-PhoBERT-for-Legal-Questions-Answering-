@@ -2,7 +2,7 @@
 
 SPA React + Vite + TypeScript của LegalQA. Đặc tả: `docs/PRD_FRONTEND.md`. API: `contract/openapi.yaml` (v2.0.0, nguồn chuẩn). Nhật ký các phiên: `docs/logs/frontend/`.
 
-> **Trạng thái: FS3 xong (khung app thật).** Đăng nhập, lịch sử hội thoại, `/meta`, `/health` đều gọi API. Nội dung một hội thoại, panel kỹ thuật và trang tra cứu vẫn là dữ liệu tĩnh trong `src/dummy/`, sẽ được thay ở FS4–FS6 rồi xoá.
+> **Trạng thái: FS4 xong (hỏi đáp thật qua SSE).** Đăng nhập, lịch sử, gửi câu hỏi và nhận câu trả lời đều gọi API. Thẻ căn cứ (vị trí Điều), panel kỹ thuật và trang tra cứu vẫn dùng một phần `src/dummy/`, sẽ được thay ở FS5–FS6 rồi xoá.
 
 ## Chạy
 
