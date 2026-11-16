@@ -358,11 +358,52 @@ Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
 
 **Session tiếp theo: chưa chọn — S4 (load test + tài liệu) hoặc C1–C3 (nếu nhóm đã có đủ đầu vào nhánh tình huống).** _(2026-11-16: người dùng chọn S4.)_
 
-## S4 — Load test + tài liệu (2026-11-16 → …)
+## S4 — Load test + tài liệu (2026-11-16 → 2026-11-16) — DoD đạt (rút gọn, bỏ bộ c), chờ sign-off
 Người dùng chọn S4 ("tạm thời hãy làm S4 đi"), C1–C3 để sau. Người dùng chưa có bộ câu hỏi "thật" và sẽ bổ sung sau. Vì vậy bộ câu là tham số của load test; lần chạy này dùng `qa_dev.jsonl` (50 câu, đúng PRD 12.4 "câu DEV"). Bộ (c) (20% tình huống) bỏ, vì chưa có nhánh tình huống; PRD mục 13 cho phép rút gọn S4.
 
 Việc (PRD 2.0 S4 + 12.4):
 - 4.1 `backend/loadtest/locustfile.py` + script chạy: 1 / 3 / 5 / 10 user, bộ (a) câu không trùng, (b) 50% câu lặp; mỗi user ảo đăng ký tài khoản riêng.
 - 4.2 `docs/loadtest/REPORT.md`: p50/p95, throughput, tỉ lệ 429/503, cache hit, VRAM đỉnh, độ lệch `eta_seconds`.
 - 4.3 README hoàn chỉnh (cài đặt, chạy mock/thật, demo, xử lý sự cố) + `docs/ops/`.
+
+### Đã làm
+- **4.1 Load test** (`backend/loadtest/`):
+  - `locustfile.py`: mỗi user ảo đăng ký tài khoản, mở hội thoại, hỏi qua SSE như frontend, đọc 5–15 giây. Gặp 429/503 thì chờ `Retry-After`. Mỗi câu ghi một dòng JSON gồm HTTP, cache hit, thời gian cả vòng, `timings_ms`, `eta_seconds` đầu tiên và thời gian chờ thật.
+  - `run.py`: chạy cả ma trận bằng một lệnh. Tự bật API thật ở cổng 8013, khởi động model trước, xoá cache `qa:*` trước mỗi lượt, đo VRAM bằng `nvidia-smi` mỗi giây, rồi xuất bảng Markdown.
+  - Bộ câu là tham số `--questions` (mặc định `qa_dev.jsonl`), để nhóm thay bằng bộ câu thật sau.
+  - Hàm tính phân vị và tổng hợp có unit test (`tests/unit/test_loadtest_summary.py`; phân vị khớp `percentile_cont` của PostgreSQL).
+- **4.2 `docs/loadtest/REPORT.md`:** 8 lượt (1/3/5/10 user × bộ a/b), kèm điều kiện đo, nhận xét và giới hạn.
+- **4.3 Tài liệu:**
+  - README: thêm cài đặt, demo, load test, bảng xử lý sự cố (12 tình huống đã gặp hoặc đã thiết kế sẵn). Bỏ nhãn session ở tiêu đề.
+  - `docs/ops/RUNBOOK.md`: khởi động, danh sách kiểm tra trước demo, xử lý sự cố giữa buổi, dữ liệu và quyền riêng tư, tắt máy.
+  - `.gitignore`: thêm `backend/loadtest/results/` và `backup*.sql`.
+
+### DoD (PRD 2.0 S4: bảng p50/p95, throughput, 429/503, cache hit, độ lệch ETA cho 1-3-5-10 user)
+- [x] Đủ các cột cho 1/3/5/10 user, bộ (a) và (b), đo trên máy demo với Ollama thật. Tóm tắt:
+  - Xử lý server p50 khoảng 2,3–3,0 s, p95 khoảng 8 s.
+  - Sức chứa với câu mới khoảng 15–16 câu/phút. Có cache (bộ b, 10 user) đạt 28 câu/phút.
+  - Cache hit về trong khoảng 45 ms.
+  - 503 chỉ xuất hiện ở 10 user (2 và 1 lần); 429 bằng 0.
+  - ETA báo dư trung bình 1,3–2,7 s.
+  - VRAM khoảng 5,2 GB / 6,1 GB.
+  - 425 câu trả lời, 0 lỗi.
+- [ ] Bộ (c) (20% tình huống): bỏ, vì chưa có nhánh tình huống (PRD mục 13 cho phép rút gọn S4). Chạy bổ sung sau C1–C3.
+
+### Kết quả kiểm tra
+- ruff check + format: pass | pytest (như CI): **285 passed** | pytest -m integration: **26 passed** | engine và `data/config` không đổi so với `8e7bcc8`.
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- **Bộ câu nhỏ:** 50 câu DEV bị dùng hết ở 5 và 10 user trước khi hết 240 giây, nên các lượt đó ngắn hơn và có ít mẫu hơn. Người dùng sẽ bổ sung bộ câu thật, rồi chạy lại bằng `run.py --questions <file>` và cập nhật REPORT.
+- Trong lúc load test, API chạy với `REGISTER_RATE_LIMIT=1000/minute`, vì mọi user ảo đăng ký từ `127.0.0.1`. Các thiết lập khác giữ nguyên `.env`.
+- Số đo chỉ mang tính vận hành; không dùng phân bố answered/refused của lượt này làm số liệu chất lượng.
+- DB dev có thêm các tài khoản `lt.*` do load test tạo (dữ liệu thử, xoá lúc nào cũng được; cùng nhóm với `dod.*` / `e2e.*`).
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Load test qua Cloudflare Tunnel + nginx khi host, để đo thêm độ trễ mạng và kiểm SSE qua proxy.
+- Frontend chưa có trang admin; hiện kiểm admin bằng `curl` (ghi trong RUNBOOK).
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
+
+**Sau S4: hết các session của chế độ tra cứu. Còn lại: C1–C3 (khi nhóm có đầu vào nhánh tình huống), rồi chạy lại load test có bộ (c) và bộ câu thật.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
  Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
