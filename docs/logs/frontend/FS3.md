@@ -45,6 +45,7 @@
 - [x] Trang chủ mở được khi chưa đăng nhập (E0)
 - [x] axe 0 lỗi serious
 - [ ] CI xanh trên GitHub: chờ người dùng push và xem tab Actions. Bước E2E trong CI giờ chạy 30 test (gấp 3 FS2).
+  - Lần push đầu: **đỏ**. Chạy lại đúng các bước với `CI=1` trên máy thì vẫn qua hết. Nguyên nhân nghi nhiều nhất: mỗi test axe đi qua 9 trang, mất 18–24 s trên máy dev (16 nhân), trong khi giới hạn là 30 s/test; trên máy CI chậm hơn nhiều sẽ quá giờ. Đã sửa: giới hạn 120 s cho test axe và 2 worker khi chạy CI (commit `fix(web)`). Chờ người dùng push lại để xác nhận.
 
 ## Lệch PRD (nhỏ, tự quyết)
 - **Lưới thẻ mẫu vẫn 2 cột** (PRD 9.4 ghi 3 cột ≥ 1024 px). Lưới 3 cột được tính cho 6 thẻ; hiện chỉ có 4 thẻ vì tính năng tình huống chưa có, nên 3 cột sẽ để lại 1 thẻ lẻ. Đổi sang 3 cột ở FS6b khi đủ 6 thẻ.
