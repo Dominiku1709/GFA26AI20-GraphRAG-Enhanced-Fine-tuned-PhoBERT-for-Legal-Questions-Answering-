@@ -1,8 +1,12 @@
+import io
+import json
+import logging
 from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.logging import JsonFormatter, _RequestIdFilter
 from tests.conftest import API
 from tests.helpers import example_json
 
@@ -134,3 +138,21 @@ def test_docs_page(client: TestClient) -> None:
 def test_dev_tools_off_in_demo(make_client: Callable[..., TestClient]) -> None:
     client = make_client(app_env="demo", validate=False)
     assert [client.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 404]
+
+
+def test_logs_are_json_with_request_id_and_no_client_address(client: TestClient) -> None:
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    handler.addFilter(_RequestIdFilter())
+    app_logger = logging.getLogger("app")
+    app_logger.addHandler(handler)
+    try:
+        client.get(f"{API}/health", params={"q": "bí mật"}, headers={"X-Request-Id": "req-log-test"})
+    finally:
+        app_logger.removeHandler(handler)
+    lines = [json.loads(line) for line in stream.getvalue().splitlines()]
+    access = [line for line in lines if line["logger"] == "app.api.middleware"][-1]
+    assert access["msg"].startswith("GET /api/v1/health 200 ")
+    assert access["request_id"] == "req-log-test" and access["level"] == "INFO"
+    assert "bí mật" not in stream.getvalue() and "testclient" not in stream.getvalue()  # no query, no client host

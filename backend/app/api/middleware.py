@@ -1,6 +1,7 @@
 """Pure ASGI middlewares (no BaseHTTPMiddleware, so SSE streams pass through untouched)."""
 
 import logging
+import time
 from contextvars import ContextVar
 from typing import get_args
 
@@ -19,7 +20,8 @@ _MOCK_SCENARIOS = frozenset(get_args(MockScenarioName))
 
 
 class RequestIdMiddleware:
-    """Sets the request id, echoes it as `X-Request-Id`, and turns unhandled errors into `INTERNAL`."""
+    """Sets the request id, echoes it as `X-Request-Id`, turns unhandled errors into `INTERNAL`, and writes the access
+    log line: method, path (no query string), status, duration. No client address (PRD 11.1)."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -31,11 +33,14 @@ class RequestIdMiddleware:
         request_id = accept_request_id(Headers(scope=scope).get("x-request-id"))
         token = request_id_var.set(request_id)
         started = False
+        status = 500
+        began = time.perf_counter()
 
         async def send_with_request_id(message: Message) -> None:
-            nonlocal started
+            nonlocal started, status
             if message["type"] == "http.response.start":
                 started = True
+                status = message["status"]
                 MutableHeaders(scope=message)["X-Request-Id"] = request_id
             await send(message)
 
@@ -47,6 +52,8 @@ class RequestIdMiddleware:
                 raise
             await error_response(ErrorCode.INTERNAL, MSG_INTERNAL, 500)(scope, receive, send_with_request_id)
         finally:
+            elapsed_ms = (time.perf_counter() - began) * 1000
+            logger.info("%s %s %d %.0fms", scope["method"], scope["path"], status, elapsed_ms)
             request_id_var.reset(token)
 
 
