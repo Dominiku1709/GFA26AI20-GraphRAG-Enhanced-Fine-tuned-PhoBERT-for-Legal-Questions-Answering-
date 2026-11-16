@@ -86,7 +86,8 @@ export function AppShell() {
       </Sheet>
 
       <Sheet open={historyOpen && !historyInline} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-80 max-w-[88vw] bg-surface-2 p-0">
+        {/* pt-12: room for the sheet close button above "Cuộc trò chuyện mới" */}
+        <SheetContent side="right" className="w-80 max-w-[88vw] bg-surface-2 p-0 pt-12">
           <SheetTitle className="sr-only">Lịch sử trò chuyện</SheetTitle>
           <HistorySidebar onNavigate={() => setHistoryOpen(false)} />
         </SheetContent>
