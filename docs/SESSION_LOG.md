@@ -298,7 +298,7 @@ Kiểm bằng script với API `QA_MODE=real` + Postgres + Neo4j + Ollama thật
 
 **Session tiếp theo: S3** (làm trước C1–C3 vì C2 còn thiếu đầu vào của nhóm: mã nguồn nhánh tình huống, `cases_mau.jsonl`, kết quả S5). Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
 
-## S3 — Cache, rate limit, admin, vận hành (2026-11-16 → 2026-11-16) — DoD đạt, chờ sign-off
+## S3 — Cache, rate limit, admin, vận hành (2026-11-16 → 2026-11-16)
 Người dùng chọn làm việc làm được ngay ("làm được gì trước thì hãy làm"), tức S3 trước C1–C3. Đây là đổi thứ tự so với PRD mục 13 (`S2 → C1 → C2 → C3 → S3`). Phần dính tới `mode` (cache key, rate limit, ETA theo chế độ) làm theo PRD 9.3 / D29 nhưng hiện chỉ có `lookup`; C3 sẽ thêm `case_analysis`.
 
 Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
@@ -354,6 +354,6 @@ Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
 - Lưu script DoD S2/S3 (đang ở scratchpad) thành `backend/scripts/smoke_real.py` để S4 dùng lại.
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S3. Chưa chọn session tiếp theo (S4 hay C1–C3); người dùng muốn được nhắc lại. Cache khắt khe và banner `CACHE_UNAVAILABLE` giữ như hiện tại cho tới khi nhóm quyết khác.
 
-**Session tiếp theo (sau sign-off): S4 — load test + tài liệu, hoặc C1–C3 nếu nhóm đã có đủ đầu vào nhánh tình huống.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
+**Session tiếp theo: chưa chọn — S4 (load test + tài liệu) hoặc C1–C3 (nếu nhóm đã có đủ đầu vào nhánh tình huống).** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
