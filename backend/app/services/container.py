@@ -15,6 +15,7 @@ from app.db.session import create_engine, create_session_factory
 from app.repositories import Repository
 from app.repositories.memory import InMemoryRepository
 from app.repositories.postgres import PostgresRepository
+from app.repositories.stats import StatsRepository
 from app.services.admin_auth import AdminAuth, parse_admin_accounts
 from app.services.cache_service import AnswerCache
 from app.services.conversation_service import ConversationService
@@ -24,7 +25,7 @@ from app.services.lookup_engine import LookupEngine, question_key
 from app.services.mock_engine import MockEngine
 from app.services.qa_service import MSG_PROCESSING_FAILED, AnswerEngine, QaService
 from app.services.rate_limit import InMemoryRateLimiter, RateLimiter, RedisRateLimiter
-from app.services.stats_service import MockStatsService
+from app.services.stats_service import MockStatsService, StatsService
 from app.services.system_service import MockSystemService, SystemService
 from app.services.user_auth import UserAuth
 
@@ -39,7 +40,7 @@ class Services:
     qa: QaService
     admin: AdminAuth
     users: UserAuth
-    stats: MockStatsService
+    stats: MockStatsService | StatsService
     # real mode only
     repo: Repository | None = None
     lookup: LookupEngine | None = None
@@ -151,9 +152,9 @@ def current_config_version(settings: Settings) -> str:
 
 
 def build_real_services(settings: Settings) -> Services:
-    examples = ContractExamples(settings.contract_dir)
     db = create_engine(settings)
-    repo = PostgresRepository(create_session_factory(db))
+    sessions = create_session_factory(db)
+    repo = PostgresRepository(sessions)
     lookup = LookupEngine(settings)
     engine: AnswerEngine = lookup
     version = current_config_version(settings)
@@ -168,7 +169,7 @@ def build_real_services(settings: Settings) -> Services:
         qa=QaService(settings, repo, engine, limiters.question, version, cache),
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
-        stats=MockStatsService(examples),
+        stats=StatsService(StatsRepository(sessions)),
         repo=repo,
         lookup=lookup,
         db=db,

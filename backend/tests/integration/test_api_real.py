@@ -16,7 +16,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.db.session import database_url
 from app.services.lookup_engine import LookupEngine
-from tests.conftest import API
+from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, API
 from tests.helpers import parse_sse
 from tests.unit.test_lookup_engine import FakeQA
 
@@ -218,3 +218,21 @@ def test_rate_limits_use_redis(real_client: Callable[..., TestClient]) -> None:
         keys = {k.decode() for k in r.keys("rl:*")}
     assert any(k.startswith("rl:question:lookup:") for k in keys)
     assert not any("127.0.0.1" in k or "testclient" in k for k in keys)  # sign-up counter keys are hashed
+
+
+def test_admin_pages_read_the_database(real_client: Callable[..., TestClient]) -> None:
+    client = real_client()
+    headers = login(client)
+    url = f"{API}/conversations/{new_conversation(client, headers)}/messages"
+    answer = client.post(url, json={"content": QUESTION}, headers=headers).json()
+    client.put(f"{API}/messages/{answer['id']}/feedback", json={"score": -1, "note": "gọi 0912345678"}, headers=headers)
+
+    token = client.post(f"{API}/admin/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD}).json()
+    admin = {"Authorization": f"Bearer {token['access_token']}"}
+    feedback = client.get(f"{API}/admin/feedback", params={"score": -1}, headers=admin).json()["items"]
+    mine = next(item for item in feedback if item["message_id"] == answer["id"])
+    assert mine["note"] == "gọi [SĐT]" and mine["question"].endswith("Gọi tôi [SĐT]")
+    assert "user_id" not in mine and "username" not in mine
+    stats = client.get(f"{API}/admin/stats", headers=admin).json()
+    assert stats["questions"]["total"] >= 1 and stats["feedback"]["down"] >= 1
+    assert client.get(f"{API}/admin/stats", headers=headers).status_code == 401  # user token on an admin endpoint

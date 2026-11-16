@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -45,7 +45,7 @@ async def admin_list_feedback(
     limit: Limit = 20,
     cursor: Cursor = None,
 ) -> AdminFeedbackPage:
-    return services.stats.feedback_page(score, limit, cursor)
+    return await services.stats.feedback_page(score, limit, cursor)
 
 
 @router.get(
@@ -62,4 +62,4 @@ async def admin_stats(
     ] = None,
     date_to: Annotated[date | None, Query(alias="to", description="Inclusive end date (UTC). Default = today.")] = None,
 ) -> AdminStats:
-    return services.stats.stats(date_from, date_to, date.today())
+    return await services.stats.stats(date_from, date_to, datetime.now(UTC).date())  # periods are UTC dates (contract)
