@@ -31,6 +31,8 @@ logs/
 
 # Tuyệt đối không đưa tập test luận văn vào repo này
 **/qa_test*
+# Tài liệu tham khảo từ repo nghiên cứu (có qa_bo_227, phiếu duyệt, mã Điều của TEST): chỉ để đọc, không commit
+/data/qa/
 
 # Docker volumes (nếu bind mount cục bộ)
 .docker-data/
