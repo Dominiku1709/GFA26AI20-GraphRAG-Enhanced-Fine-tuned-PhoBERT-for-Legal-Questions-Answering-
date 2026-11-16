@@ -298,7 +298,7 @@ Kiểm bằng script với API `QA_MODE=real` + Postgres + Neo4j + Ollama thật
 
 **Session tiếp theo: S3** (làm trước C1–C3 vì C2 còn thiếu đầu vào của nhóm: mã nguồn nhánh tình huống, `cases_mau.jsonl`, kết quả S5). Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
 
-## S3 — Cache, rate limit, admin, vận hành (2026-11-16 → …)
+## S3 — Cache, rate limit, admin, vận hành (2026-11-16 → 2026-11-16) — DoD đạt, chờ sign-off
 Người dùng chọn làm việc làm được ngay ("làm được gì trước thì hãy làm"), tức S3 trước C1–C3. Đây là đổi thứ tự so với PRD mục 13 (`S2 → C1 → C2 → C3 → S3`). Phần dính tới `mode` (cache key, rate limit, ETA theo chế độ) làm theo PRD 9.3 / D29 nhưng hiện chỉ có `lookup`; C3 sẽ thêm `case_analysis`.
 
 Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
@@ -306,3 +306,54 @@ Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
 - 3.2 Rate limit bằng Redis: câu hỏi theo `user_id` + `mode` (`RATE_LIMIT_LOOKUP` 10/phút), `/auth/login` theo username, `/auth/register` theo IP (chỉ bộ đếm), `/admin/login` theo username.
 - 3.3 `stats_service` thật: `/admin/feedback` và `/admin/stats` bằng SQL.
 - 3.4 Log JSON + `request_id`; `scripts/purge_logs.py`; `docs/ops/queries.sql`.
+
+### Đã làm
+- **3.1 Cache câu trả lời** (`services/cache_service.py`):
+  - Key theo PRD 9.3: `qa:{mode}:{config_version}:{generator}:{sha256(normalized_question)}`, TTL `CACHE_TTL_SECONDS` (7 ngày). `normalized_question` tính đúng như `analyze()` của engine: `expand_abbr(normalize_text(q))`. Engine không bị sửa.
+  - **Kiểm thêm khi đọc:** chỉ dùng bản cache khi câu hỏi gốc (đã che PII) và `as_of` trùng. Lý do: engine còn đọc câu hỏi gốc (bước kiểm tra trích dẫn, câu trích nguyên văn) và câu chưa mở rộng viết tắt (truy hồi tầng 1). Hai câu cùng `normalized_question` vẫn có thể ra kết quả khác, và câu ngày hôm qua có thể khác hiệu lực hôm nay. Không trùng thì coi như miss, bản cache bị ghi đè.
+  - Thứ tự xử lý như PRD 5.2: rate limit → cache → (miss) hàng đợi / 503 BUSY. Câu lấy từ cache không vào hàng đợi, không có stage SSE (`message.created` → `answer` → `done`), `cache_hit = true`, `llm_calls` và token bằng 0, không tính vào ETA.
+  - Không cache khi `failed` hoặc có `system_warnings`. Mọi thứ trong Redis đã che PII, kể cả chuỗi được băm làm key.
+  - Redis tắt: vẫn trả lời bình thường, kèm cảnh báo `CACHE_UNAVAILABLE` (enum đã có trong contract), `/health` báo `degraded`.
+- **3.2 Rate limit bằng Redis** (`services/rate_limit.py`, `RedisRateLimiter`):
+  - Fixed window: `INCR` + `EXPIRE NX` + `TTL` trong một transaction.
+  - Câu hỏi theo `user_id` + `mode` (`RATE_LIMIT_LOOKUP` = 10/phút; biến cũ `RATE_LIMIT` đổi tên theo PRD D29); `/auth/login` theo username; `/auth/register` theo IP; `/admin/login` theo username. Khoá của bộ đếm đăng ký là sha256 của IP, nên IP không nằm trong Redis lẫn DB/log.
+  - Vượt → 429 `RATE_LIMITED` + `Retry-After`, trước khi lưu gì. Redis tắt → đếm trong tiến trình, vẫn chặn brute-force. Chế độ mock đếm trong bộ nhớ.
+- **3.3 Admin thật** (`repositories/stats.py`, `StatsService`):
+  - `/admin/stats` gồm một câu SQL dùng `FILTER` + `percentile_cont` và một câu đếm mã lỗi kiểm tra. Kỳ thống kê là các ngày UTC, `to` tính cả ngày.
+  - Định nghĩa (ghi ở đầu file): token chỉ tính câu có gọi LLM; latency và `llm_calls_avg` bỏ câu lấy từ cache; tỉ lệ đồ thị theo contract 8.10 (mẫu số 0 ⇒ `null`).
+  - `/admin/feedback`: mới nhất trước, cursor theo (`updated_at`, `message_id`), lọc `score`, không trả `user_id`/`username`, ẩn phản hồi của hội thoại người dùng đã xoá.
+- **3.4 Vận hành:**
+  - Log JSON một dòng (`ts`, `level`, `logger`, `request_id`, `msg`), áp cho cả log của uvicorn.
+  - **Tắt access log của uvicorn** vì dòng đó in IP của client. Thay bằng dòng truy cập của `RequestIdMiddleware`: method, path (không có query string), status, thời gian.
+  - `scripts/purge_logs.py`: mặc định chạy thử, `--yes` mới xoá. Luôn xoá hội thoại đã xoá mềm; sau `LOG_RETENTION_UNTIL` xoá toàn bộ hội thoại (tin nhắn, phản hồi xoá theo cascade). Tài khoản giữ nguyên.
+  - `docs/ops/queries.sql`: 9 truy vấn mẫu, đã chạy thử trên DB dev.
+- README: thêm mục "Cache, rate limit, admin, vận hành (S3)".
+
+### DoD (PRD 2.0 S3)
+- [x] Câu lặp lại trả từ cache, `cache_hit = true`, < 100 ms phía server. Đo trên hệ thống thật (Postgres + Neo4j + Redis + Ollama, 2026-11-16): lần đầu 14,5 giây (2 lần gọi LLM), lần lặp lại **18,9 ms** phía server, cả vòng HTTP 57 ms, nội dung giống hệt.
+- [x] 429 đúng: 10 câu đầu trong một phút được trả lời, câu 11 nhận 429 `RATE_LIMITED`, `Retry-After = 59`. Hai tiến trình API dùng chung bộ đếm trong Redis (test tích hợp).
+- [x] `/admin/stats` và `/admin/feedback` khớp đếm tay trên fixture có đủ `answered` / `fallback` / `refused` / `failed` / `pending` / cache hit / câu ngoài kỳ / đoạn đồ thị (`tests/integration/test_stats.py`, từng con số được ghi kèm cách tính trong test).
+- [x] Mẫu số 0 ⇒ `null`: kỳ không có câu nào cho mọi tỉ lệ, trung bình, phân vị là `null`, đếm là 0.
+- [x] Test pass (bên dưới).
+
+### Kết quả kiểm tra
+- ruff check + format: pass | pytest (như CI): **283 passed** | pytest -m integration: **26 passed** (Redis thật dùng DB 15, không đụng DB 0 của dev) | engine và `data/config` không đổi so với `8e7bcc8`, không cần chạy lại parity.
+- Log server khi chạy DoD: JSON, không có nội dung câu hỏi, không có IP client.
+
+### Vấn đề tồn đọng / quyết định phát sinh
+- **Làm S3 trước C1–C3**, đổi thứ tự so với PRD mục 13. Khi làm C3 cần: thêm `case_analysis` vào key cache và bộ đếm rate limit (đã có chỗ cho `mode`), `RATE_LIMIT_CASE`, ETA theo chế độ.
+- **Cache khắt khe hơn chữ của PRD 9.3:** key giữ đúng PRD, nhưng khi đọc phải trùng thêm câu gốc và `as_of` (lý do ở 3.1). Hệ quả: câu không ghi ngày cụ thể chỉ được dùng lại trong cùng một ngày (UTC), vì `as_of` mặc định là hôm nay. Muốn nới thì nhóm quyết; nới là chấp nhận câu trả lời từ cache có thể khác câu engine tự trả lời.
+- **Câu lấy từ cache:** `usage.llm_calls = 0`, token 0, `retrieval = 0`, vì không gọi gì. Nội dung, căn cứ, `debug` (ngữ cảnh, bản nháp, `tries`) giữ nguyên của lần trả lời gốc.
+- **`CACHE_UNAVAILABLE`:** khi Redis tắt, mọi câu trả lời đều kèm cảnh báo này, nên frontend sẽ hiện banner vàng. Contract có sẵn mã này nên tôi dùng. Nếu thấy phiền cho người dùng thì có thể chỉ báo ở `/health`, nhưng việc đó cần nhóm quyết.
+- Lịch sử ETA vẫn giữ trong bộ nhớ, nạp từ DB lúc khởi động. PRD 9.3 có ghi một mục Redis cho việc này, nhưng chỉ có một tiến trình API nên chưa cần; khi chạy nhiều tiến trình mới phải chuyển.
+- Máy dev đang có dòng `RATE_LIMIT=10/minute` trong `.env` (file không commit). Biến này giờ bị bỏ qua, vì mặc định `RATE_LIMIT_LOOKUP` cũng là 10/phút. Nên sửa tên trong `.env` cho khớp `.env.example`.
+- Thêm vài tài khoản thử `dod.*` vào DB dev. Đây là dữ liệu thử, xoá lúc nào cũng được.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Khi host qua Cloudflare Tunnel + nginx: IP của request là IP của proxy, nên rate limit đăng ký sẽ gộp mọi người làm một. Cần đọc header IP thật từ proxy tin cậy (đã có ghi chú `shortcut:` ở `api/v1/auth.py`).
+- Lưu script DoD S2/S3 (đang ở scratchpad) thành `backend/scripts/smoke_real.py` để S4 dùng lại.
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
+
+**Session tiếp theo (sau sign-off): S4 — load test + tài liệu, hoặc C1–C3 nếu nhóm đã có đủ đầu vào nhánh tình huống.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.

@@ -3,7 +3,7 @@
 Hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15)** và **Luật An ninh mạng (116/2025/QH15)** cùng các văn bản hướng dẫn, có trích dẫn căn cứ.
 Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Neo4j) → Qwen3.5-4B (Ollama) → kiểm tra trích dẫn.
 
-> Trạng thái: **S2 — hỏi đáp thật** (`QA_MODE=real`: PostgreSQL + Neo4j + engine đã port + Ollama); chế độ mock vẫn dùng được cho frontend. Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
+> Trạng thái: **S3 — cache, rate limit, admin, vận hành** (trên nền S2: `QA_MODE=real` với PostgreSQL + Neo4j + engine đã port + Ollama); chế độ mock vẫn dùng được cho frontend. Backend được xây theo từng session trong `docs/PRD.md` mục 13. Tiến độ: `docs/SESSION_LOG.md`.
 
 ## Cấu trúc
 | Thư mục | Nội dung |
@@ -84,6 +84,16 @@ uv run python scripts/load_graph.py          # một lần: data/graph -> Neo4j
 QA_MODE=real uv run uvicorn app.main:app     # hoặc đặt QA_MODE=real trong .env
 ```
 Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` báo `engine: loading` và câu hỏi nhận 503 `ENGINE_NOT_READY`. Ollama tắt thì câu hỏi `llm` tự trả lời bằng trích nguyên văn kèm cảnh báo `LLM_UNAVAILABLE`, `/health` báo `degraded`. Hàng đợi: một câu chạy tại một thời điểm, tối đa `QA_MAX_QUEUE` câu chờ, chờ ước lượng quá `QA_MAX_WAIT_SECONDS` thì 503 `BUSY`.
+
+## Cache, rate limit, admin, vận hành (S3)
+| Việc | Cách hoạt động |
+|---|---|
+| Cache câu trả lời | Redis, 7 ngày (`CACHE_TTL_SECONDS`). Chỉ trả từ cache khi câu hỏi giống hệt (sau khi che PII), cùng bộ sinh, cùng `config_version` và cùng ngày áp dụng. Câu có cảnh báo hệ thống thì không cache. Redis tắt: vẫn trả lời, kèm cảnh báo `CACHE_UNAVAILABLE` |
+| Rate limit | Redis: câu hỏi `RATE_LIMIT_LOOKUP` (10/phút) theo tài khoản; đăng nhập theo tên; đăng ký theo IP (khoá đã băm, TTL 60 giây); đăng nhập admin theo tên. Redis tắt: đếm trong tiến trình |
+| Admin | `/admin/feedback`, `/admin/stats` đọc thẳng từ PostgreSQL (chế độ mock vẫn trả ví dụ) |
+| Log | JSON một dòng, có `request_id`; không có IP, câu hỏi hay query string |
+| Xoá dữ liệu | `uv run python scripts/purge_logs.py` (chạy thử) → thêm `--yes` để xoá: hội thoại người dùng đã xoá, và toàn bộ hội thoại sau `LOG_RETENTION_UNTIL`. Tài khoản giữ nguyên |
+| Truy vấn mẫu | `docs/ops/queries.sql` |
 
 ## Nguồn số liệu
 Mọi số liệu đánh giá trong luận văn lấy từ repo nghiên cứu `legal-graphrag` tại tag cố định. Repo này chỉ phục vụ hệ thống và được kiểm bằng parity test (PRD mục 12.2).
