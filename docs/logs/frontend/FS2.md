@@ -55,10 +55,9 @@ Người dùng: "hãy làm tất cả những gì liên quan đến Frontend và
 - [x] Đăng ký / đăng nhập / đăng xuất với MSW
 - [x] Token hết hạn (sửa `expires_at` trong `lqa.mockdb`) ⇒ 401 tự đăng xuất (có E2E)
 - [x] E1–E2 pass
-- [ ] CI xanh trên GitHub: repo private, máy không có `gh` ⇒ cần người dùng xem tab Actions. Các bước của job đã chạy tay và đều pass.
+- [x] CI xanh trên GitHub — người dùng push và xem tab Actions ngày 2026-11-16: job `frontend` xanh (gồm bước E2E).
 
 ## Vấn đề tồn đọng
-- **FS1 vẫn chưa sign-off**: chờ người dùng xem CI.
 - Chưa chạy axe trên trang đăng nhập / đăng ký (axe thuộc FS3/FS7; `@axe-core/playwright` chưa cài).
 - Trên trang chủ, hero vẫn có nút "Đăng ký sử dụng" / "Đăng nhập" khi đã đăng nhập (PRD chỉ yêu cầu đổi header). Bấm "Đăng nhập" lúc đó sẽ chuyển thẳng `/chat`.
 - `npm audit`: còn các lỗi mức moderate trong `typescript-eslint` (có từ FS1).

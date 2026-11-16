@@ -123,7 +123,7 @@ Tự quyết thêm (lệch nhỏ so với PRD 10.9, cùng mục đích):
 - [x] `fetch("/api/v1/meta")` và `fetch("/api/v1/auth/register", …)` từ console trả dữ liệu mock đúng schema
 - [x] `gen:api` không diff; bản build không chứa MSW
 - [ ] ~~`dev:mock` mở được styleguide~~ — bỏ `/_styleguide` (người dùng duyệt)
-- [ ] CI xanh — **chưa kiểm được**: repo chưa có git remote. Từng bước của job đã chạy tay trên máy và pass.
+- [x] CI xanh — người dùng push và xem tab Actions ngày 2026-11-16: job `frontend` xanh (lần chạy gồm cả FS2).
 
 ## Vấn đề tồn đọng (thêm)
 - `npm audit`: 7 lỗ hổng mức moderate trong `typescript-eslint` 8.72.x (chỉ là công cụ lint, có từ trước, không do msw/vitest). Chưa nâng version vì có thể kéo theo đổi lớn; xử lý ở phiên sau nếu nhóm muốn.
