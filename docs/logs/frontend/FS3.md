@@ -1,4 +1,4 @@
-# FS3 — Khung ứng dụng + lịch sử + trang mới (2026-11-16) — XONG, chờ sign-off
+# FS3 — Khung ứng dụng + lịch sử + trang mới (2026-11-16) — XONG, đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS3), 9.2, 9.4, 9.7, 9.10, 9.11, 11.1, 12.2. Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -59,4 +59,4 @@
 - Không chạy backend trong phiên này nên không có mục "Vấn đề cho backend".
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-16 | Ghi chú: Duyệt sau khi CI xanh
