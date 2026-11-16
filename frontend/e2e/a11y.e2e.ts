@@ -14,6 +14,7 @@ const APP = [
 
 for (const scheme of ["light", "dark"] as const) {
   test(`axe, ${scheme}`, async ({ page }) => {
+    test.setTimeout(120_000); // 9 pages × (load + axe): ~25 s here, several times that on a CI runner
     await page.emulateMedia({ colorScheme: scheme });
     const check = async (path: string) => {
       await page.goto(path);

@@ -7,7 +7,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts", // not *.spec/*.test: those are picked up by Vitest
   fullyParallel: true,
-  workers: 4, // more workers overload the Vite dev server (pages load as hundreds of separate modules)
+  // More workers overload the Vite dev server (pages load as hundreds of separate modules); CI runners have 4 vCPU.
+  workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
