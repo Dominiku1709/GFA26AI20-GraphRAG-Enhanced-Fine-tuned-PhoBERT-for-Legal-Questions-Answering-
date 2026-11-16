@@ -358,7 +358,7 @@ Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
 
 **Session tiếp theo: chưa chọn — S4 (load test + tài liệu) hoặc C1–C3 (nếu nhóm đã có đủ đầu vào nhánh tình huống).** _(2026-11-16: người dùng chọn S4.)_
 
-## S4 — Load test + tài liệu (2026-11-16 → 2026-11-16) — DoD đạt (rút gọn, bỏ bộ c), chờ sign-off
+## S4 — Load test + tài liệu (2026-11-16 → 2026-11-16) — DoD đạt (rút gọn, bỏ bộ c)
 Người dùng chọn S4 ("tạm thời hãy làm S4 đi"), C1–C3 để sau. Người dùng chưa có bộ câu hỏi "thật" và sẽ bổ sung sau. Vì vậy bộ câu là tham số của load test; lần chạy này dùng `qa_dev.jsonl` (50 câu, đúng PRD 12.4 "câu DEV"). Bộ (c) (20% tình huống) bỏ, vì chưa có nhánh tình huống; PRD mục 13 cho phép rút gọn S4.
 
 Việc (PRD 2.0 S4 + 12.4):
@@ -403,7 +403,6 @@ Việc (PRD 2.0 S4 + 12.4):
 - Frontend chưa có trang admin; hiện kiểm admin bằng `curl` (ghi trong RUNBOOK).
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S4 bản rút gọn (bỏ bộ c). Chạy lại load test khi có bộ câu thật.
 
 **Sau S4: hết các session của chế độ tra cứu. Còn lại: C1–C3 (khi nhóm có đầu vào nhánh tình huống), rồi chạy lại load test có bộ (c) và bộ câu thật.** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
- Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
