@@ -103,12 +103,3 @@ for (const m of Object.values(messages).flat()) {
 // Seed of the GraphRAG citation in the answered example (ND332_2026.D12.K4); not in any example as a unit.
 locations.set("ND332_2026.D12.K4", "khoản 4 Điều 12 NĐ 332/2026");
 export const locate = (id: string) => locations.get(id);
-
-/**
- * Article containing a unit. The real version walks `parent_id` via GET /units/{id} (PRD_FRONTEND 10.7);
- * the dummy only reads the id pattern `DOC.D<n>[.K<n>[.P<x>]]`.
- */
-export function articleOf(unitId: string): { id: string; number: string } | undefined {
-  const m = /^([A-Za-z0-9_]+\.D([0-9a-z]+))(\.|$)/.exec(unitId);
-  return m?.[1] && m[2] ? { id: m[1], number: m[2] } : undefined;
-}
