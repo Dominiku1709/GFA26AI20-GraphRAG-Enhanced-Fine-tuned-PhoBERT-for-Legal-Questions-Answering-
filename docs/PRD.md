@@ -2,7 +2,7 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.1 |
+| Phiên bản | 2.1.1 |
 | Ngày | 2026-11-11 (2.0: 2026-11-06) |
 | Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
 | Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
@@ -208,7 +208,7 @@ Client ngắt kết nối ở bất kỳ bước nào: xử lý vẫn chạy xon
 | Engine | torch 2.9.1 · transformers 5.16.1 · sentence-transformers 5.7.0 · numpy 2.5.3 · rank-bm25 0.2.2 · pyvi 0.1.1 · networkx 3.7 · neo4j 6.4.1 | **pin cứng** |
 | Web | FastAPI, Uvicorn, sse-starlette | uv chọn |
 | Config / validation | Pydantic v2, pydantic-settings | uv chọn |
-| DB | SQLAlchemy 2.x (async) + asyncpg, Alembic, pgvector (gói Python) | uv chọn |
+| DB | SQLAlchemy 2.x (async) + asyncpg; psycopg 3 (đồng bộ, cho tìm vector từ luồng chạy engine); Alembic, pgvector (gói Python) | uv chọn |
 | Cache / rate limit | redis (`redis.asyncio`), slowapi | uv chọn |
 | Xác thực | argon2-cffi, PyJWT | uv chọn |
 | HTTP client (Ollama) | httpx | uv chọn |
@@ -439,7 +439,7 @@ messages
   completed_at      timestamptz NULL
 
 feedback          (như 2.0)
-passages          (như 2.0 — exact search, cột ordinal)
+passages          (như 2.0 — exact search, cột ordinal; điểm bằng nhau ⇒ ORDER BY ordinal DESC, khớp FAISS, đo ở S1)
 ```
 - Nếu S0/S2 đã tạo bảng theo 2.0 (`client_id`): **migration mới**, không sửa migration cũ. Dữ liệu `client_id` cũ là dữ liệu thử ⇒ xoá (`DELETE`) trong migration, ghi rõ trong SESSION_LOG.
 - Không lưu: IP, email, tên thật, user agent, đầu ra thô của LLM, trường chữ tự do của tình tiết.
@@ -742,6 +742,7 @@ Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: 
 ## Phụ lục C — Lịch sử thay đổi PRD
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.1.1 | 2026-11-16 | Sửa cho khớp code đã qua parity: hoà điểm tìm vector xếp `ordinal DESC` (bản 2.0 ghi ASC, sai so với FAISS); thêm psycopg vào tech stack |
 | 2.1 | 2026-11-11 | Tài khoản người dùng (D21, session SA, bảng `users`, phụ lục A); nhánh phân tích tình huống Ch.20B (D22–D30, mục 8.7, session C1–C3, phụ lục B) theo báo cáo bàn giao ngày 11/11 kèm 7 điểm sửa: contract v2.1.0 thay v1.2.0; `content` văn bản thuần; `llm_calls` max 3; hàng đợi chặn theo ETA 150 s; rate limit riêng 3/phút; bỏ `auto` / `mode_requested`; không lưu đầu ra thô và trường chữ tự do; bỏ pilot, `debug.case`, thống kê theo chế độ |
 | 2.0 | 2026-11-06 | Viết lại chỉ cho repo app; mục 3 đầu vào |
 | 1.x | 2026-11-03 → 05 | Bản đầu, contract v1.0.0 → v1.1.0 |
