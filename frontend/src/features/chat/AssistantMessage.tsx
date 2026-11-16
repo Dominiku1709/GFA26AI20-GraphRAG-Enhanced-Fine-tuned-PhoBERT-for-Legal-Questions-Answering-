@@ -4,14 +4,15 @@ import { memo, type ReactNode } from "react";
 import type { AssistantMessage as AssistantMessageT } from "@/api/types";
 import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
-import { meta } from "@/dummy/data";
+import { useMeta } from "@/features/system/useMeta";
 import { formatSeconds } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { StageState } from "@/stores/streams";
 
 import { AnswerContent } from "./AnswerContent";
 import { CitationCard } from "./CitationCard";
 import { FeedbackBar } from "./FeedbackBar";
-import { StageProgress, type StageState } from "./StageProgress";
+import { StageProgress } from "./StageProgress";
 
 type Tone = "success" | "neutral" | "warn";
 const BADGE: Record<Tone, string> = {
@@ -63,6 +64,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   stage?: StageState;
   onRetry?: () => void;
 }) {
+  const meta = useMeta();
   const sub =
     msg.state === "completed"
       ? [
@@ -145,7 +147,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               messageId={msg.id}
               content={msg.content ?? ""}
               citations={msg.citations}
-              disclaimer={meta.texts.disclaimer}
+              disclaimer={meta?.texts.disclaimer ?? ""}
             />
 
             {msg.status !== "refused" && msg.citations.length > 0 && (

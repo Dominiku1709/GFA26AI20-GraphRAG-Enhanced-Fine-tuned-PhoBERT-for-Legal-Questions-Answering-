@@ -6,10 +6,13 @@ import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
 import { Ornament } from "@/components/brand/Ornament";
 import { TopBar } from "@/components/layout/TopBar";
-import { conversations } from "@/dummy/data";
+import { toast } from "sonner";
+
+import { mapErrorToUi } from "@/api/errors";
 import { useMeta } from "@/features/system/useMeta";
 import { formatDate, vnDay } from "@/lib/format";
 
+import { startConversation } from "./api";
 import { Composer } from "./Composer";
 
 const SAMPLES = [
@@ -26,10 +29,18 @@ const PILL =
 export default function NewChatPage() {
   const navigate = useNavigate();
   const meta = useMeta();
-  // A sample card fills the composer; sending it straight away comes with the real send (FS4).
-  const [draft, setDraft] = useState("");
-  // Dummy: "sending" opens the example conversation with an answered question (real send in FS4).
-  const send = () => navigate(`/chat/${conversations[1]?.id ?? ""}`);
+  const [starting, setStarting] = useState(false);
+  // FD10: the conversation is created with the first question, then the page moves to it while it streams.
+  const send = async (content: string) => {
+    setStarting(true);
+    try {
+      navigate(`/chat/${await startConversation(content)}`);
+    } catch (error) {
+      const ui = mapErrorToUi(error);
+      if (ui.kind !== "none") toast(ui.message);
+      setStarting(false);
+    }
+  };
 
   return (
     <>
@@ -66,7 +77,8 @@ export default function NewChatPage() {
               <li key={s.label}>
                 <button
                   type="button"
-                  onClick={() => setDraft(s.question)}
+                  disabled={starting}
+                  onClick={() => void send(s.question)}
                   className="flex h-full w-full flex-col gap-1.5 border border-t-[3px] border-border border-t-gold bg-surface px-5 pt-4 pb-5 text-left hover:bg-surface-2"
                 >
                   <span className="group-label text-gold-strong">{s.label}</span>
@@ -78,10 +90,9 @@ export default function NewChatPage() {
         </div>
       </div>
       <Composer
-        key={draft}
-        initialValue={draft}
         placeholder="Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…"
-        onSubmit={send}
+        busy={starting}
+        onSubmit={(content) => void send(content)}
       />
     </>
   );

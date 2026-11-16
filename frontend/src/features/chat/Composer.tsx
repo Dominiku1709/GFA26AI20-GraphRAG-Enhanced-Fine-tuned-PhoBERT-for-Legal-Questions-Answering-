@@ -1,5 +1,5 @@
 import { SendHorizontal, SlidersHorizontal } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import type { Generator } from "@/api/types";
 import {
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMeta } from "@/features/system/useMeta";
+import { useStreamsStore } from "@/stores/streams";
 import { cn } from "@/lib/utils";
 import { usePrefsStore } from "@/stores/prefs";
 
@@ -54,18 +55,34 @@ function OptionsMenu({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** Seconds left of the send lock set by a 429 / 503 (Retry-After). */
+function useLockSeconds(): number {
+  const lockedUntil = useStreamsStore((s) => s.lockedUntil);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (lockedUntil <= Date.now()) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [lockedUntil]);
+  return Math.max(0, Math.ceil((lockedUntil - now) / 1000));
+}
+
 /** PRD_FRONTEND 9.6. `busy` = a question of this conversation is still being processed. */
 export function Composer({
   placeholder,
   busy = false,
   initialValue = "",
+  error,
   onSubmit,
 }: {
   placeholder: string;
   busy?: boolean;
   initialValue?: string;
+  /** Reason the last question was refused (INPUT_EMPTY / INPUT_TOO_LONG). */
+  error?: string;
   onSubmit?: (content: string) => void;
 }) {
+  const lockLeft = useLockSeconds();
   const [value, setValue] = useState(initialValue);
   const ref = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
@@ -75,7 +92,7 @@ export function Composer({
   const max = meta?.limits.max_question_chars ?? 1000; // contract SendMessageRequest maxLength
   const length = value.trim().length;
   const tooLong = length > max;
-  const disabled = busy || length === 0 || tooLong;
+  const disabled = busy || length === 0 || tooLong || lockLeft > 0;
 
   // Auto-grow between 2 and 8 lines.
   useLayoutEffect(() => {
@@ -141,6 +158,11 @@ export function Composer({
           <SendHorizontal aria-hidden="true" className="size-5" strokeWidth={1.6} />
         </button>
       </form>
+      {(error || lockLeft > 0) && (
+        <p role="alert" className="w-full max-w-[980px] text-[15px] font-semibold text-danger">
+          {lockLeft > 0 ? `Vui lòng thử lại sau ${lockLeft} giây.` : error}
+        </p>
+      )}
       {meta && <p className="text-center text-[15px] text-fg-muted italic">{meta.texts.disclaimer}</p>}
     </div>
   );

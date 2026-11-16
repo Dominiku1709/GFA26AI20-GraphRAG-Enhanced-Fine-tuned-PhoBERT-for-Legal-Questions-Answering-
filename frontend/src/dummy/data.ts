@@ -7,11 +7,9 @@
  */
 import type {
   AssistantMessage,
-  Conversation,
   DebugInfo,
   Document,
   DocumentOutline,
-  Health,
   Message,
   Meta,
   Unit,
@@ -25,10 +23,8 @@ import llmUnavailableJson from "../../../contract/examples/assistant_message_llm
 import partialJson from "../../../contract/examples/assistant_message_partial_refusal.json";
 import pendingJson from "../../../contract/examples/assistant_message_pending.json";
 import refusedJson from "../../../contract/examples/assistant_message_refused.json";
-import conversationPageJson from "../../../contract/examples/conversation_page.json";
 import outlineJson from "../../../contract/examples/document_outline.json";
 import documentsJson from "../../../contract/examples/documents.json";
-import healthJson from "../../../contract/examples/health_ok.json";
 import metaJson from "../../../contract/examples/meta.json";
 import unitJson from "../../../contract/examples/unit.json";
 import userMessageJson from "../../../contract/examples/user_message.json";
@@ -37,7 +33,6 @@ import articleJson from "./nd332_d9_units.json";
 const as = <T>(v: unknown) => v as T;
 
 export const meta = as<Meta>(metaJson);
-export const health = as<Health>(healthJson);
 export const documents = as<{ items: Document[] }>(documentsJson).items;
 export const outlines: Record<string, DocumentOutline> = { ND332_2026: as<DocumentOutline>(outlineJson) };
 
@@ -79,27 +74,13 @@ const stateMessages: Message[] = stateExamples.flatMap(([label, msg], i) => {
   return [question, { ...msg, id: assistantId, conversation_id: STATES_ID, reply_to: userId }];
 });
 
-const now = new Date().toISOString();
-export const conversations: Conversation[] = [
-  {
-    id: STATES_ID,
-    title: "[Dummy] Các trạng thái câu trả lời",
-    message_count: stateMessages.length,
-    created_at: now,
-    updated_at: now,
-    last_message_at: now,
-  },
-  ...as<{ items: Conversation[] }>(conversationPageJson).items,
-];
-
 const messages: Record<string, Message[]> = {
   [answered.conversation_id]: [as<UserMessage>(userMessageJson), answered],
   [fallback.conversation_id]: [fallbackQuestion, fallback],
   [STATES_ID]: stateMessages,
 };
 
-export const getConversation = (id: string) => conversations.find((c) => c.id === id);
-export const getMessages = (conversationId: string) => messages[conversationId] ?? [];
+const getMessages = (conversationId: string) => messages[conversationId] ?? [];
 
 /** Debug block for the panel; completed answers without one reuse the fallback example's (PRD_FRONTEND 10.9.5). */
 export function getAssistantWithDebug(conversationId: string, messageId: string) {

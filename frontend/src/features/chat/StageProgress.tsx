@@ -3,25 +3,16 @@ import { useEffect, useState } from "react";
 
 import type { Stage } from "@/api/types";
 import { PROGRESS_STEPS, STAGE_LABELS } from "@/lib/labels";
+import type { StageState } from "@/stores/streams";
 import { cn } from "@/lib/utils";
 
-export interface StageState {
-  stage: Stage;
-  queuePosition: number | null;
-  etaSeconds: number | null;
-  /** epoch ms when the question was sent */
-  startedAt: number;
-  /** a regenerate happened earlier in this run */
-  regenerated?: boolean;
-}
-
-function useSecondsSince(start: number) {
+function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return Math.max(0, Math.floor((now - start) / 1000));
+  return now;
 }
 
 /** Steps order index; regenerating goes back to "generating", fallback sits after verifying. */
@@ -37,10 +28,13 @@ function Diamond({ filled }: { filled: boolean }) {
 
 /** PRD_FRONTEND 9.5.1. */
 export function StageProgress({ state }: { state: StageState }) {
-  const elapsed = useSecondsSince(state.startedAt);
+  const now = useNow();
+  const elapsed = Math.max(0, Math.floor((now - state.startedAt) / 1000));
   const current = stepIndex(state.stage);
   const queued = state.stage === "queued";
-  const eta = queued && state.etaSeconds !== null ? Math.max(0, state.etaSeconds - elapsed) : null;
+  // Counts down from when the ETA arrived; reaching 0 is not an error, just "sắp tới lượt…" (9.5.1).
+  const eta =
+    queued && state.etaSeconds !== null ? Math.max(0, state.etaSeconds - Math.floor((now - state.etaAt) / 1000)) : null;
 
   return (
     <div className="flex max-w-[540px] flex-col gap-4 border border-gold bg-surface px-6 pt-[22px] pb-5 outline outline-1 -outline-offset-[7px] outline-gold">
