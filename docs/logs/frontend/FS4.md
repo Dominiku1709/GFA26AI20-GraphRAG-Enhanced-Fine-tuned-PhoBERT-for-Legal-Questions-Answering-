@@ -1,4 +1,4 @@
-# FS4 — Luồng hỏi đáp SSE (2026-11-16) — XONG, chờ sign-off
+# FS4 — Luồng hỏi đáp SSE (2026-11-16) — XONG, đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS4), 9.5, 9.5.1, 10.4, 10.6, FD9, FD10, FD25; `contract/API_CONTRACT.md` mục 4. Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -65,7 +65,7 @@
 - [x] Mọi kịch bản MSW ở 10.9.4 chạy đúng trên UI: `answered`, `queued`, `failed`, `busy`, `rate_limited`, `not_ready`, `drop` có E2E. `fallback`, `refused`, `partial_refusal`, `llm_unavailable` đi cùng luồng `answered`; phần hiển thị riêng của chúng được kiểm ở FS5 (E4–E7).
 - [x] E11 chứng minh chỉ có 1 POST
 - [x] Không có cảnh báo React trong console: đã gom console ở 4 kịch bản (`answered`, `drop`, `failed`, `busy`) qua gửi câu, mở lịch sử, rời trang. Chỉ có dòng trình duyệt tự ghi "Failed to load resource: 503" ở `busy` (đúng kịch bản), không có lỗi hay cảnh báo nào từ app.
-- [ ] CI xanh trên GitHub: chờ người dùng push. Lưu ý: bước E2E giờ chạy 54 test, trên CI (2 worker) có thể mất khoảng 8–12 phút.
+- [x] CI xanh trên GitHub (người dùng xác nhận 2026-11-16). Bước E2E chạy 54 test.
 
 ## Lệch PRD / ghi chú
 - Câu trả lời thấy ở trạng thái `pending` khi mở lại trang không có SSE nên không biết đang ở bước nào; tạm hiện "Đang phân tích câu hỏi…" cho tới khi xong (`shortcut` có ghi trong code).
@@ -78,4 +78,4 @@
 - Không chạy backend trong phiên này nên không có mục "Vấn đề cho backend".
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-16 | Ghi chú: Duyệt sau khi CI xanh
