@@ -356,4 +356,13 @@ Việc (PRD 2.0 S3 + PRD 2.1 9.3 / D29):
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S3. Chưa chọn session tiếp theo (S4 hay C1–C3); người dùng muốn được nhắc lại. Cache khắt khe và banner `CACHE_UNAVAILABLE` giữ như hiện tại cho tới khi nhóm quyết khác.
 
-**Session tiếp theo: chưa chọn — S4 (load test + tài liệu) hoặc C1–C3 (nếu nhóm đã có đủ đầu vào nhánh tình huống).** Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
+**Session tiếp theo: chưa chọn — S4 (load test + tài liệu) hoặc C1–C3 (nếu nhóm đã có đủ đầu vào nhánh tình huống).** _(2026-11-16: người dùng chọn S4.)_
+
+## S4 — Load test + tài liệu (2026-11-16 → …)
+Người dùng chọn S4 ("tạm thời hãy làm S4 đi"), C1–C3 để sau. Người dùng chưa có bộ câu hỏi "thật" và sẽ bổ sung sau. Vì vậy bộ câu là tham số của load test; lần chạy này dùng `qa_dev.jsonl` (50 câu, đúng PRD 12.4 "câu DEV"). Bộ (c) (20% tình huống) bỏ, vì chưa có nhánh tình huống; PRD mục 13 cho phép rút gọn S4.
+
+Việc (PRD 2.0 S4 + 12.4):
+- 4.1 `backend/loadtest/locustfile.py` + script chạy: 1 / 3 / 5 / 10 user, bộ (a) câu không trùng, (b) 50% câu lặp; mỗi user ảo đăng ký tài khoản riêng.
+- 4.2 `docs/loadtest/REPORT.md`: p50/p95, throughput, tỉ lệ 429/503, cache hit, VRAM đỉnh, độ lệch `eta_seconds`.
+- 4.3 README hoàn chỉnh (cài đặt, chạy mock/thật, demo, xử lý sự cố) + `docs/ops/`.
+ Nhắc: Pha B (1.8) vẫn đang tạm bỏ qua.
