@@ -1,20 +1,31 @@
 import AxeBuilder from "@axe-core/playwright";
 
-import { expect, registerUser, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+import { ask, expect, registerUser, test } from "./fixtures";
 
 // PRD_FRONTEND FG5 / 12.1: no serious or critical axe violation on any screen, in both themes.
 const PUBLIC = ["/", "/login", "/register", "/khong-co"];
-const APP = [
-  "/chat",
-  "/chat/1668b312-14e6-58ec-ae77-627f28a85419",
-  "/documents",
-  "/documents/ND332_2026",
-  "/documents/ND332_2026/ND332_2026.D9?hl=ND332_2026.D9.K4",
-];
+const APP = ["/chat", "/documents", "/documents/ND332_2026", "/documents/ND332_2026/ND332_2026.D9?hl=ND332_2026.D9.K4"];
+
+// One answer of every kind the contract examples show (DoD FS5: each renders in both themes).
+const ANSWERS = ["answered", "fallback", "refused", "partial_refusal", "llm_unavailable", "failed"];
+
+/** Asks one question per kind in a new conversation; returns its path. */
+async function conversationWithEveryAnswer(page: Page): Promise<string> {
+  await page.goto("/chat");
+  for (const [i, scenario] of ANSWERS.entries()) {
+    await page.evaluate((s) => localStorage.setItem("lqa.mockScenario", s), scenario);
+    await ask(page, `Câu hỏi thử số ${i + 1}`);
+    const done = page.getByRole("button", { name: /^(Câu trả lời hữu ích|Thử lại)$/ });
+    await expect(done).toHaveCount(i + 1);
+  }
+  return new URL(page.url()).pathname;
+}
 
 for (const scheme of ["light", "dark"] as const) {
   test(`axe, ${scheme}`, async ({ page }) => {
-    test.setTimeout(120_000); // 9 pages × (load + axe): ~25 s here, several times that on a CI runner
+    test.setTimeout(120_000); // 9 pages + 6 questions × (load + axe): ~25 s here, several times that on a CI runner
     await page.emulateMedia({ colorScheme: scheme });
     const check = async (path: string) => {
       await page.goto(path);
@@ -28,5 +39,6 @@ for (const scheme of ["light", "dark"] as const) {
     for (const path of PUBLIC) await check(path);
     await registerUser(page);
     for (const path of APP) await check(path);
+    await check(await conversationWithEveryAnswer(page));
   });
 }

@@ -82,3 +82,19 @@ export function countQuestionPosts(page: Page): () => number {
   });
   return () => n;
 }
+
+/**
+ * Records, in order, each distinct match of `pattern` that shows up on the page. For UI states that last
+ * only a moment: asserting them one by one races the stream when the machine is busy.
+ */
+export async function recordTexts(page: Page, pattern: RegExp): Promise<() => Promise<string[]>> {
+  await page.addInitScript((source) => {
+    const re = new RegExp(source, "g");
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    new MutationObserver(() => {
+      for (const m of document.body?.textContent?.matchAll(re) ?? []) if (!seen.includes(m[0])) seen.push(m[0]);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, pattern.source);
+  return () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+}

@@ -7,15 +7,16 @@ const QUESTION = "Nộp hồ sơ xin giấy phép kinh doanh sản phẩm an nin
 const badge = (page: Page, text: string) => page.getByText(text, { exact: true });
 const citations = (page: Page) => page.getByRole("region", { name: "Căn cứ pháp lý" });
 
-async function answer(page: Page, scenario: string): Promise<void> {
-  await useScenario(page, scenario);
+/** Registers, asks once (scenario set beforehand), waits until the answer is complete. */
+async function answer(page: Page): Promise<void> {
   await registerUser(page);
   await ask(page, QUESTION);
   await expect(page.getByRole("button", { name: "Câu trả lời hữu ích" })).toBeVisible(); // FeedbackBar = completed
 }
 
 test("E3: chips jump to their card; the graph card has its label and reason; the article link", async ({ page }) => {
-  await answer(page, "answered");
+  await useScenario(page, "answered");
+  await answer(page);
   await expect(badge(page, "Đã kiểm tra trích dẫn")).toBeVisible();
   const cards = citations(page).getByRole("listitem");
   await expect(cards).toHaveCount(2);
@@ -38,26 +39,30 @@ test("E3: chips jump to their card; the graph card has its label and reason; the
 });
 
 test("E4: fallback — “Trích nguyên văn” and the explanation", async ({ page }) => {
-  await answer(page, "fallback");
+  await useScenario(page, "fallback");
+  await answer(page);
   await expect(badge(page, "Trích nguyên văn")).toBeVisible();
   await expect(page.getByText(/^Bản soạn bằng mô hình chưa vượt qua kiểm tra trích dẫn sau 2 lần/)).toBeVisible();
   await expect(citations(page)).toBeVisible();
 });
 
 test("E5: refused — “Không tìm thấy căn cứ”, no citation block", async ({ page }) => {
-  await answer(page, "refused");
+  await useScenario(page, "refused");
+  await answer(page);
   await expect(badge(page, "Không tìm thấy căn cứ")).toBeVisible();
   await expect(citations(page)).toHaveCount(0);
 });
 
 test("E6: partial refusal — “Trả lời một phần”", async ({ page }) => {
-  await answer(page, "partial_refusal");
+  await useScenario(page, "partial_refusal");
+  await answer(page);
   await expect(badge(page, "Trả lời một phần")).toBeVisible();
   await expect(badge(page, "Đã kiểm tra trích dẫn")).toBeVisible();
 });
 
 test("E7: LLM unavailable — system warning banner instead of the explanation", async ({ page }) => {
-  await answer(page, "llm_unavailable");
+  await useScenario(page, "llm_unavailable");
+  await answer(page);
   await expect(
     page.getByRole("status").filter({ hasText: "Không kết nối được mô hình ngôn ngữ (Ollama)" }),
   ).toBeVisible();
@@ -71,7 +76,8 @@ test("E13: feedback 👍 → undo 👍 → 👎 with a note sends the right PUT 
     if (/\/messages\/[^/]+\/feedback$/.test(new URL(r.url()).pathname))
       calls.push(`${r.method()} ${r.postData() ?? ""}`);
   });
-  await answer(page, "answered");
+  await useScenario(page, "answered");
+  await answer(page);
   const up = page.getByRole("button", { name: "Câu trả lời hữu ích" });
   const down = page.getByRole("button", { name: "Câu trả lời chưa tốt" });
 
@@ -100,7 +106,8 @@ test("E13: feedback 👍 → undo 👍 → 👎 with a note sends the right PUT 
 
 test("Copy: codes become locations; toast “Đã sao chép”", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await answer(page, "answered");
+  await useScenario(page, "answered");
+  await answer(page);
   await page.getByRole("button", { name: "Sao chép câu trả lời" }).click();
   await expect(page.getByText("Đã sao chép")).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());

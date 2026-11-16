@@ -3,6 +3,7 @@ import {
   countQuestionPosts,
   expect,
   openHistory,
+  recordTexts,
   registerUser,
   test,
   useScenario,
@@ -83,12 +84,19 @@ test("E9: busy — toast, send locked for Retry-After, the question goes back in
 
 test("E10: queued — position and countdown, then the answer", async ({ page }) => {
   await useScenario(page, "queued"); // the 2 s between queue events stay even with the mock delays off
+  const seen = await recordTexts(page, /Đang xếp hàng — vị trí \d|còn khoảng \d+ giây/);
   await registerUser(page);
   await ask(page, QUESTION);
   await expect(page.getByText("Đang xếp hàng — vị trí 2")).toBeVisible();
-  await expect(page.getByText(/còn khoảng \d+ giây/)).toBeVisible();
-  await expect(page.getByText("Đang xếp hàng — vị trí 1")).toBeVisible();
   await expect(answeredBadge(page)).toBeVisible({ timeout: 15_000 });
+  const texts = await seen();
+  const at = (text: string) => texts.indexOf(text);
+  expect(at("Đang xếp hàng — vị trí 2"), texts.join(" → ")).toBeGreaterThanOrEqual(0);
+  expect(at("Đang xếp hàng — vị trí 1"), texts.join(" → ")).toBeGreaterThan(at("Đang xếp hàng — vị trí 2"));
+  expect(
+    texts.some((t) => t.startsWith("còn khoảng")),
+    texts.join(" → "),
+  ).toBe(true);
 });
 
 test("E11: stream drops after message.created — the answer is polled; only ONE POST is sent", async ({ page }) => {
