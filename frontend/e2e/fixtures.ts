@@ -62,3 +62,23 @@ export async function seedConversations(page: Page, titles: string[]): Promise<v
     }
   }, titles);
 }
+
+/** Turns the mock delays back on (stages and queue need real timing to be seen). Call before page.goto. */
+export async function withRealDelays(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.removeItem("lqa.mockNoDelay"));
+}
+
+/** Types a question in the composer and sends it with Enter. */
+export async function ask(page: Page, question: string): Promise<void> {
+  await page.getByRole("textbox", { name: "Câu hỏi" }).fill(question);
+  await page.getByRole("textbox", { name: "Câu hỏi" }).press("Enter");
+}
+
+/** Counts POST …/messages requests (E11: a dropped stream must never be re-sent). */
+export function countQuestionPosts(page: Page): () => number {
+  let n = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/api\/v1\/conversations\/[^/]+\/messages$/.test(new URL(r.url()).pathname)) n++;
+  });
+  return () => n;
+}

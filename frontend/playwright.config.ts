@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts", // not *.spec/*.test: those are picked up by Vitest
   fullyParallel: true,
+  timeout: 60_000, // some flows wait on real stage timing or 2 s polls; CI runners are slower
   // More workers overload the Vite dev server (pages load as hundreds of separate modules); CI runners have 4 vCPU.
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,

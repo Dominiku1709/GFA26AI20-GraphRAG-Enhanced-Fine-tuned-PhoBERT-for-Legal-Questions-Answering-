@@ -52,7 +52,7 @@ export function sseStream(steps: Step[]): ReadableStream<Uint8Array> {
         for (const step of steps) {
           const generating = previous !== undefined && isStage(previous, "generating");
           let gap = step.gapMs ?? (generating ? between(2000, 4000) : between(300, 900));
-          if (noDelay()) gap = 50;
+          if (noDelay()) gap = step.gapMs ?? 50; // explicit gaps (the queue scenario) are what E2E checks
           if (gap > 3000) {
             await sleep(gap / 2);
             send({ ping: true });
