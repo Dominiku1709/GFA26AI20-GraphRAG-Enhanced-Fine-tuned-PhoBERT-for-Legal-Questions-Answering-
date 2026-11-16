@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AssistantMessage } from "@/api/types";
 
-import { parseCitations } from "./citations";
+import { citationsToText, parseCitations } from "./citations";
 
 const IDS = ["A.D1", "B.D2.K3"];
 const cite = (id: string) => ({ type: "cite", id, index: IDS.indexOf(id) + 1 });
@@ -52,5 +52,17 @@ describe("parseCitations", () => {
       // Nothing that looks like a known code is left as plain text.
       for (const s of segments) if (s.type === "text") for (const id of ids) expect(s.value).not.toContain(id);
     }
+  });
+});
+
+describe("citationsToText", () => {
+  const citations = [
+    { id: "A.D1", location: "Điều 1 Luật A" },
+    { id: "B.D2.K3", location: "khoản 3 Điều 2 NĐ B" },
+  ];
+  it("replaces codes with their location and keeps anything else", () => {
+    expect(citationsToText("Xem [A.D1; B.D2.K3], số [1], mã [X.D9].", citations)).toBe(
+      "Xem (Điều 1 Luật A; khoản 3 Điều 2 NĐ B), số [1], mã [X.D9].",
+    );
   });
 });

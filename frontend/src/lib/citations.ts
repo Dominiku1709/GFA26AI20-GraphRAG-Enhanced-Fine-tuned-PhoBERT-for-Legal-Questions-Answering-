@@ -32,3 +32,12 @@ export function parseCitations(content: string, citationIds: readonly string[]):
   pushText(content.slice(cursor));
   return out;
 }
+
+/** Content for the clipboard: each bracket of known codes becomes "(location; location)"; the rest is kept. */
+export function citationsToText(content: string, citations: readonly { id: string; location: string }[]): string {
+  const where = new Map(citations.map((c) => [c.id, c.location]));
+  return content.replace(BRACKET, (whole, inner: string) => {
+    const tokens = inner.split(/[;,]/).map((t) => t.trim());
+    return tokens.every((t) => where.has(t)) ? `(${tokens.map((t) => where.get(t)).join("; ")})` : whole;
+  });
+}

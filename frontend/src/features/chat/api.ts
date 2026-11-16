@@ -7,7 +7,7 @@ import { ApiError, mapErrorToUi } from "@/api/errors";
 import { queryClient } from "@/api/queryClient";
 import { queryKeys } from "@/api/queryKeys";
 import { streamAnswer } from "@/api/sse";
-import type { AssistantMessage, Message, MessagePage, UserMessage } from "@/api/types";
+import type { AssistantMessage, Feedback, Message, MessagePage, UserMessage } from "@/api/types";
 import { usePrefsStore } from "@/stores/prefs";
 import { controllers, useStreamsStore } from "@/stores/streams";
 
@@ -218,4 +218,33 @@ export async function fetchMessage(conversationId: string, messageId: string): P
     params: { path: { conversation_id: conversationId, message_id: messageId } },
   });
   return data!;
+}
+
+/** Last rating request per message: the next one waits for it, so the server sees clicks in order. */
+const ratings = new Map<string, Promise<void>>();
+
+/**
+ * Rates an answer: PUT a score (with an optional note), or DELETE with `null` (PRD_FRONTEND 9.5.4).
+ * The cache changes at once and is not overwritten by the reply (a later click may already have changed it);
+ * on error it goes back to what it was before this click, with a toast.
+ */
+export function rateAnswer(msg: AssistantMessage, score: 1 | -1 | null, note: string | null = null): Promise<void> {
+  const previous = msg.feedback;
+  const show = (feedback: Feedback | null) =>
+    updateMessage(msg.conversation_id, msg.id, (m) => (m.role === "assistant" ? { ...m, feedback } : m));
+  show(score === null ? null : { message_id: msg.id, score, note, updated_at: new Date().toISOString() });
+  const path = { params: { path: { message_id: msg.id } } };
+  const send = async () => {
+    try {
+      if (score === null) await api.DELETE("/messages/{message_id}/feedback", path);
+      else await api.PUT("/messages/{message_id}/feedback", { ...path, body: { score, note } });
+    } catch (error) {
+      show(previous);
+      const ui = mapErrorToUi(error);
+      if (ui.kind !== "none") toast(ui.message);
+    }
+  };
+  const run = (ratings.get(msg.id) ?? Promise.resolve()).then(send);
+  ratings.set(msg.id, run);
+  return run;
 }
