@@ -2,7 +2,7 @@
 
 SPA React + Vite + TypeScript của LegalQA. Đặc tả: `docs/PRD_FRONTEND.md`. API: `contract/openapi.yaml` (v2.0.0, nguồn chuẩn). Nhật ký các phiên: `docs/logs/frontend/`.
 
-> **Trạng thái: FS1 xong phần nền (trang dummy + lớp mock MSW).** Các trang vẫn đọc dữ liệu tĩnh trong `src/dummy/` (lấy từ `contract/examples/` và corpus), chưa gọi API, chưa có đăng nhập thật. Lớp mock MSW đã trả lời đủ 22 endpoint, nhưng phải tới FS2 trang mới gọi API. `src/dummy/` sẽ được thay dần bằng dữ liệu thật ở FS2–FS6 rồi xoá.
+> **Trạng thái: FS2 xong (đăng nhập thật).** Đăng ký / đăng nhập / đăng xuất gọi API (`src/api/client.ts`), `/chat` và `/documents` cần đăng nhập. Nội dung trang chat và tra cứu vẫn là dữ liệu tĩnh trong `src/dummy/`, sẽ được thay ở FS3–FS6 rồi xoá.
 
 ## Chạy
 
@@ -24,6 +24,7 @@ Cần Node ≥ 22 (đã thử với 24.11.1).
 | `npm run dev:mock`        | Dev server, mọi request `/api/v1` do MSW trả lời ngay trong trình duyệt (không cần backend)                                   |
 | `npm run gen:mock-corpus` | Dựng `src/mocks/fixtures/corpus.json` từ `../data/corpus` (không commit). Không chạy thì mock chỉ có `unit.json` của contract |
 | `npm run test`            | Vitest                                                                                                                        |
+| `npm run test:e2e`        | Playwright trên `dev:mock` (cổng 5174, tự bật server); lần đầu trên máy mới: `npx playwright install chromium`                |
 | `npm run check:no-msw`    | Sau `build`: báo lỗi nếu `dist/` lẫn MSW                                                                                      |
 
 ## Các trang dummy
