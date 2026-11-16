@@ -6,6 +6,7 @@ import { queryClient } from "@/api/queryClient";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionExpiryTimer } from "@/features/auth/guards";
+import { OfflineBanner } from "@/features/system/OfflineBanner";
 
 // Toast colours come from the theme tokens, so they follow light/dark without telling sonner the theme.
 const TOAST_STYLE = {
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <TooltipProvider delayDuration={300}>
           {children}
           <SessionExpiryTimer />
+          <OfflineBanner />
           <Toaster position="top-center" style={TOAST_STYLE} />
         </TooltipProvider>
       </ThemeProvider>

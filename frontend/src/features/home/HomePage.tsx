@@ -8,7 +8,7 @@ import { Ornament } from "@/components/brand/Ornament";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AccountMenu } from "@/components/layout/TopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { meta } from "@/dummy/data";
+import { useMeta } from "@/features/system/useMeta";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
@@ -127,8 +127,10 @@ const CAP_ICONS = [FileText, Network, ShieldCheck];
 
 /** PRD_FRONTEND 9.11 — public home page, outside AppShell. Only /meta is needed (no login). */
 export default function HomePage() {
-  const count = meta.corpus.in_force_document_count;
-  const cutoff = formatDate(meta.corpus.cutoff_date);
+  const meta = useMeta();
+  // Until /meta answers: the 12 documents of content.ts, and an ellipsis for the date.
+  const count = meta?.corpus.in_force_document_count ?? HOME_DOCUMENTS.length;
+  const cutoff = meta ? formatDate(meta.corpus.cutoff_date) : "…";
   const laws = HOME_DOCUMENTS.filter((d) => d.kind === "law");
   const guides = HOME_DOCUMENTS.filter((d) => d.kind === "guide");
 
@@ -140,10 +142,10 @@ export default function HomePage() {
   }, [hash]);
 
   useEffect(() => {
-    if (import.meta.env.DEV && HOME_DOCUMENTS.length !== count) {
+    if (import.meta.env.DEV && meta && HOME_DOCUMENTS.length !== count) {
       console.warn(`content.ts lists ${HOME_DOCUMENTS.length} documents, /meta says ${count}`);
     }
-  }, [count]);
+  }, [meta, count]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg-2">

@@ -1,11 +1,14 @@
 import { BookOpen, CircleHelp } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
 import { Ornament } from "@/components/brand/Ornament";
 import { TopBar } from "@/components/layout/TopBar";
-import { conversations, meta } from "@/dummy/data";
+import { conversations } from "@/dummy/data";
+import { useMeta } from "@/features/system/useMeta";
+import { formatDate, vnDay } from "@/lib/format";
 
 import { Composer } from "./Composer";
 
@@ -22,12 +25,21 @@ const PILL =
 /** PRD_FRONTEND 9.4 (`/chat`). */
 export default function NewChatPage() {
   const navigate = useNavigate();
+  const meta = useMeta();
+  // A sample card fills the composer; sending it straight away comes with the real send (FS4).
+  const [draft, setDraft] = useState("");
   // Dummy: "sending" opens the example conversation with an answered question (real send in FS4).
   const send = () => navigate(`/chat/${conversations[1]?.id ?? ""}`);
 
   return (
     <>
-      <TopBar title="Cuộc trò chuyện mới" />
+      <TopBar
+        title="Cuộc trò chuyện mới"
+        subtitle={
+          meta &&
+          `Áp dụng pháp luật tại ngày ${formatDate(vnDay(new Date()))} · Dữ liệu đến ${formatDate(meta.corpus.cutoff_date)}`
+        }
+      />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-12 pb-8 sm:pt-20 lg:px-8">
         <div className="mx-auto flex max-w-[860px] flex-col items-center gap-5 text-center">
           <Logo size={60} />
@@ -45,7 +57,7 @@ export default function NewChatPage() {
             </Link>
             <Link to="/documents" className={PILL}>
               <BookOpen aria-hidden="true" className="size-[18px] text-accent" strokeWidth={1.6} />
-              {meta.corpus.in_force_document_count} văn bản {BRAND_NAME} hỗ trợ
+              {meta && `${meta.corpus.in_force_document_count} `}văn bản {BRAND_NAME} hỗ trợ
             </Link>
           </div>
 
@@ -54,7 +66,7 @@ export default function NewChatPage() {
               <li key={s.label}>
                 <button
                   type="button"
-                  onClick={send}
+                  onClick={() => setDraft(s.question)}
                   className="flex h-full w-full flex-col gap-1.5 border border-t-[3px] border-border border-t-gold bg-surface px-5 pt-4 pb-5 text-left hover:bg-surface-2"
                 >
                   <span className="group-label text-gold-strong">{s.label}</span>
@@ -65,7 +77,12 @@ export default function NewChatPage() {
           </ul>
         </div>
       </div>
-      <Composer placeholder="Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…" onSubmit={send} />
+      <Composer
+        key={draft}
+        initialValue={draft}
+        placeholder="Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…"
+        onSubmit={send}
+      />
     </>
   );
 }

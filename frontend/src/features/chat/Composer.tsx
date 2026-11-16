@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { meta } from "@/dummy/data";
+import { useMeta } from "@/features/system/useMeta";
 import { cn } from "@/lib/utils";
 import { usePrefsStore } from "@/stores/prefs";
 
@@ -58,18 +58,21 @@ function OptionsMenu({ disabled }: { disabled: boolean }) {
 export function Composer({
   placeholder,
   busy = false,
+  initialValue = "",
   onSubmit,
 }: {
   placeholder: string;
   busy?: boolean;
+  initialValue?: string;
   onSubmit?: (content: string) => void;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
   const ref = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
   const counterId = useId();
   const generator = usePrefsStore((s) => s.generator);
-  const max = meta.limits.max_question_chars;
+  const meta = useMeta();
+  const max = meta?.limits.max_question_chars ?? 1000; // contract SendMessageRequest maxLength
   const length = value.trim().length;
   const tooLong = length > max;
   const disabled = busy || length === 0 || tooLong;
@@ -138,7 +141,7 @@ export function Composer({
           <SendHorizontal aria-hidden="true" className="size-5" strokeWidth={1.6} />
         </button>
       </form>
-      <p className="text-center text-[15px] text-fg-muted italic">{meta.texts.disclaimer}</p>
+      {meta && <p className="text-center text-[15px] text-fg-muted italic">{meta.texts.disclaimer}</p>}
     </div>
   );
 }

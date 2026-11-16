@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { meta } from "@/dummy/data";
+import { useMeta } from "@/features/system/useMeta";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
@@ -43,6 +43,7 @@ export function LeftNav({ onNavigate, inSheet = false }: { onNavigate?: () => vo
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const meta = useMeta();
   const chatActive = pathname.startsWith("/chat");
   const chatTarget = pathname.startsWith("/chat/") ? pathname : "/chat";
   // Keep the nav short on the documents pages and while the technical panel is open.
@@ -73,7 +74,7 @@ export function LeftNav({ onNavigate, inSheet = false }: { onNavigate?: () => vo
         onClick={onNavigate}
       />
 
-      {!compact && (
+      {!compact && meta && (
         <>
           <div className="mx-1 mt-3.5 mb-1.5 border-t border-leather-active-ring/60" />
           <p className="mx-0.5 border border-leather-active-ring p-3.5 text-[15px] leading-[1.55] italic">

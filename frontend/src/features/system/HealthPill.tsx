@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { api } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 import type { Health } from "@/api/types";
-import { health as dummyHealth } from "@/dummy/data";
 import { cn } from "@/lib/utils";
 
 type Tone = "success" | "warn" | "danger";
@@ -24,7 +27,15 @@ const TONES: Record<Tone, string> = {
 };
 
 export function HealthPill() {
-  const view = healthView(dummyHealth);
+  // Every 30 s while the tab is visible (react-query pauses the interval in background tabs).
+  const { data, isError, isPending } = useQuery({
+    queryKey: queryKeys.health,
+    queryFn: async () => (await api.GET("/health")).data!,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  if (isPending) return null;
+  const view = healthView(isError ? undefined : data);
   return (
     <span
       title={view.detail}
