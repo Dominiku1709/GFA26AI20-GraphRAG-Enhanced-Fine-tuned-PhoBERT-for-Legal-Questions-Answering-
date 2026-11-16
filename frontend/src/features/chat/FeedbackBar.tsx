@@ -1,5 +1,5 @@
 import { Copy, ThumbsDown, ThumbsUp } from "lucide-react";
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
@@ -21,6 +21,8 @@ export function FeedbackBar({ message }: { message: AssistantMessage }) {
   const [note, setNote] = useState("");
   const noteId = useId();
   const [, setParams] = useSearchParams();
+  // The panel opens under the last answer, often behind the composer: bring it into view once.
+  const reveal = useCallback((el: HTMLFormElement | null) => el?.scrollIntoView({ block: "nearest" }), []);
 
   const thumbsDown = () => {
     void rateAnswer(message, score === -1 ? null : -1);
@@ -82,6 +84,7 @@ export function FeedbackBar({ message }: { message: AssistantMessage }) {
       {/* PRD says a popover; an inline panel does the same job without a floating layer on phones. */}
       {noteOpen && (
         <form
+          ref={reveal}
           id={noteId}
           onSubmit={(e) => {
             e.preventDefault();
