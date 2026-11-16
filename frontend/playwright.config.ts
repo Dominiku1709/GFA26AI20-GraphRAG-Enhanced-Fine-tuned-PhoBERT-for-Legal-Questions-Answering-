@@ -7,11 +7,17 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts", // not *.spec/*.test: those are picked up by Vitest
   fullyParallel: true,
+  workers: 4, // more workers overload the Vite dev server (pages load as hundreds of separate modules)
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // PRD_FRONTEND 7 and E17: every spec runs at 390, 1024 and 1440 px.
+  projects: [
+    { name: "390", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } } },
+    { name: "1024", use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 } } },
+    { name: "1440", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+  ],
   webServer: {
     command: `npm run dev:mock -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,

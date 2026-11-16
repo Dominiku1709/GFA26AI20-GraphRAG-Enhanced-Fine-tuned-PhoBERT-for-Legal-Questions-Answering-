@@ -42,3 +42,23 @@ export async function login(page: Page, username: string, remember: boolean): Pr
   if ((await box.getAttribute("aria-checked")) !== String(remember)) await box.click();
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
+
+/** History is an inline column from 1280 px; below that it opens as a sheet from the TopBar. */
+export async function openHistory(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) < 1280) await page.getByRole("button", { name: "Lịch sử trò chuyện" }).click();
+}
+
+/** Creates conversations through the API (asking a question, the normal way, comes in FS4). */
+export async function seedConversations(page: Page, titles: string[]): Promise<void> {
+  await page.evaluate(async (list) => {
+    const raw = localStorage.getItem("lqa.auth") ?? sessionStorage.getItem("lqa.auth");
+    const { token } = JSON.parse(raw!) as { token: string };
+    for (const title of list) {
+      await fetch("/api/v1/conversations", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+    }
+  }, titles);
+}
