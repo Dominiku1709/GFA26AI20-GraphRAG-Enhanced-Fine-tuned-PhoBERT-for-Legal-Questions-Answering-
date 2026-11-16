@@ -394,6 +394,7 @@ Việc (PRD 2.0 S4 + 12.4):
 
 ### Vấn đề tồn đọng / quyết định phát sinh
 - **Bộ câu nhỏ:** 50 câu DEV bị dùng hết ở 5 và 10 user trước khi hết 240 giây, nên các lượt đó ngắn hơn và có ít mẫu hơn. Người dùng sẽ bổ sung bộ câu thật, rồi chạy lại bằng `run.py --questions <file>` và cập nhật REPORT.
+  - _Cập nhật sau sign-off (2026-11-16):_ người dùng cung cấp 40 câu kiểu người dùng (`data/qa/cau_hoi_so_sanh_LLM_40.xlsx`, mã `N…`, thư mục `data/qa/` đã đưa vào `.gitignore`). Đã chạy lần đo 2 với 90 câu (40 + 50 DEV), không còn hết câu giữa chừng. Sức chứa với câu mới khoảng 11–12 câu/phút; ở 5 user, p50 11–17 s và p95 24–29 s; 503 chỉ có ở 10 user. Chi tiết: REPORT mục "Lần đo 2".
 - Trong lúc load test, API chạy với `REGISTER_RATE_LIMIT=1000/minute`, vì mọi user ảo đăng ký từ `127.0.0.1`. Các thiết lập khác giữ nguyên `.env`.
 - Số đo chỉ mang tính vận hành; không dùng phân bố answered/refused của lượt này làm số liệu chất lượng.
 - DB dev có thêm các tài khoản `lt.*` do load test tạo (dữ liệu thử, xoá lúc nào cũng được; cùng nhóm với `dod.*` / `e2e.*`).
