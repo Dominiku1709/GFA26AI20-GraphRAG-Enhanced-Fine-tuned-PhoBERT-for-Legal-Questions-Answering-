@@ -2,53 +2,72 @@
 
 SPA React + Vite + TypeScript của LegalQA. Đặc tả: `docs/PRD_FRONTEND.md`. API: `contract/openapi.yaml` (v2.0.0, nguồn chuẩn). Nhật ký các phiên: `docs/logs/frontend/`.
 
-> **Trạng thái: FS4 xong (hỏi đáp thật qua SSE).** Đăng nhập, lịch sử, gửi câu hỏi và nhận câu trả lời đều gọi API. Thẻ căn cứ (vị trí Điều), panel kỹ thuật và trang tra cứu vẫn dùng một phần `src/dummy/`, sẽ được thay ở FS5–FS6 rồi xoá.
+> **Trạng thái: FS7.** Mọi màn đọc API thật (đăng nhập, hỏi đáp qua SSE, căn cứ, đánh giá, panel kỹ thuật, tra cứu văn bản). Chạy được với mock trong trình duyệt (MSW), với backend chế độ mock, hoặc với backend thật. Chưa có: chế độ phân tích tình huống (FS6b), giao diện admin (FS8).
 
-## Chạy
+## Cài đặt
+
+Cần Node ≥ 22 (đã thử với 24.11 và 24.22). Lần đầu:
 
 ```bash
+cd frontend
 npm install
-npm run dev        # http://localhost:5173
+npx playwright install chromium   # chỉ khi chạy E2E
 ```
 
-Cần Node ≥ 22 (đã thử với 24.11.1).
+## Ba cách chạy
 
-| Lệnh                      | Việc                                                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`             | Dev server (proxy `/api` → `VITE_PROXY_TARGET`, mặc định `http://localhost:8000`)                                             |
-| `npm run build`           | Typecheck + build vào `dist/`                                                                                                 |
-| `npm run lint`            | ESLint                                                                                                                        |
-| `npm run format`          | Prettier                                                                                                                      |
-| `npm run typecheck`       | `tsc -b`                                                                                                                      |
-| `npm run gen:api`         | Sinh `src/api/schema.d.ts` từ `../contract/openapi.yaml` (không sửa tay file sinh ra)                                         |
-| `npm run dev:mock`        | Dev server, mọi request `/api/v1` do MSW trả lời ngay trong trình duyệt (không cần backend)                                   |
-| `npm run gen:mock-corpus` | Dựng `src/mocks/fixtures/corpus.json` từ `../data/corpus` (không commit). Không chạy thì mock chỉ có `unit.json` của contract |
-| `npm run test`            | Vitest                                                                                                                        |
-| `npm run test:e2e`        | Playwright trên `dev:mock` (cổng 5174, tự bật server); lần đầu trên máy mới: `npx playwright install chromium`                |
-| `npm run check:no-msw`    | Sau `build`: báo lỗi nếu `dist/` lẫn MSW                                                                                      |
+| Muốn                                                      | Lệnh                                                        | Mở                    |
+| --------------------------------------------------------- | ----------------------------------------------------------- | --------------------- |
+| Không cần backend (mock trong trình duyệt)                | `npm run gen:mock-corpus` (một lần) rồi `npm run dev:mock`  | http://localhost:5173 |
+| Với backend đang chạy ở `localhost:8000` (mock hoặc thật) | `npm run dev`                                               | http://localhost:5173 |
+| Demo trong Docker (web + API)                             | ở thư mục gốc: `docker compose --profile app up -d --build` | http://localhost:8080 |
 
-## Các trang dummy
+- `npm run dev` chuyển `/api` sang `VITE_PROXY_TARGET` (mặc định `http://localhost:8000`, đặt trong `frontend/.env`). Cách bật backend: `README.md` ở thư mục gốc.
+- Bản Docker: `frontend/Dockerfile` build app rồi chép sang nginx. `frontend/nginx.conf` phục vụ app và chuyển `/api/` sang service `api`, tắt bộ đệm để các bước xử lý hiện đúng lúc. Đổi cổng bằng `WEB_PORT` trong `.env` ở thư mục gốc. Service `api` cần PostgreSQL, Neo4j, Redis trong cùng compose (mật khẩu đặt trong `.env`).
 
-Giao diện "Thư viện luật" (PRD_FRONTEND 1.2, mục 8). Mockup tham chiếu: `docs/design/LegalQA-ThuVienLuat/`.
+## Mock trong trình duyệt (MSW)
 
-| Đường dẫn                                                                    | Màn                                                                                    |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `/`                                                                          | Trang chủ công khai (kệ sách, 3 thẻ, 5 Chương, phạm vi văn bản)                        |
-| `/login`, `/register`                                                        | Đăng nhập, Đăng ký (bấm nút là vào `/chat`)                                            |
-| `/chat`                                                                      | Cuộc trò chuyện mới (bấm câu hỏi mẫu → mở hội thoại ví dụ)                             |
-| `/chat/1668b312-14e6-58ec-ae77-627f28a85419`                                 | Câu trả lời đã kiểm tra, có thẻ căn cứ GraphRAG màu teal                               |
-| `/chat/9636df1f-240d-58b4-9fef-f3a162dc047f`                                 | Trích nguyên văn (fallback); bấm "Chi tiết kỹ thuật" để mở panel                       |
-| `/chat/00000000-0000-4000-8000-000000000001`                                 | Các trạng thái còn lại: trả lời một phần, từ chối, LLM không sẵn sàng, lỗi, đang xử lý |
-| `/documents`, `/documents/ND332_2026`, `/documents/ND332_2026/ND332_2026.D9` | Tra cứu: danh sách, mục lục, đọc Điều 9                                                |
+Mã mock nằm hết trong `src/mocks/` (PRD_FRONTEND 10.9). Bản build (`npm run build`) không chứa mock; `npm run check:no-msw` kiểm điều này.
 
-Đổi theme Sáng / Tối / Theo hệ thống ở nút pill trên thanh đầu trang (trong app) hoặc nút tròn ở trang chủ / đăng nhập.
-
-## Mock API (MSW)
-
-`npm run gen:mock-corpus` một lần, rồi `npm run dev:mock`. Mã mock nằm hết trong `src/mocks/` (PRD_FRONTEND 10.9):
-
-- Dữ liệu lưu ở `localStorage["lqa.mockdb"]`: tài khoản, hội thoại, tin nhắn, đánh giá. Reload vẫn còn. Muốn xoá thì bấm "Xoá dữ liệu mock" trong bảng kịch bản.
-- **Kịch bản trả lời**: nút bình thí nghiệm ở góc trái dưới, hoặc thêm `?scenario=<tên>` vào URL. Có 12 kịch bản: `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`, `failed`, `busy`, `rate_limited`, `not_ready`, `queued`, `drop`, `random`.
+- Dữ liệu lưu ở `localStorage["lqa.mockdb"]`: tài khoản, hội thoại, tin nhắn, đánh giá. Tải lại trang vẫn còn. Muốn xoá thì bấm "Xoá dữ liệu mock" trong bảng kịch bản.
+- **Chọn kịch bản trả lời**: bấm nút bình thí nghiệm ở góc trái dưới, hoặc thêm `?scenario=<tên>` vào URL. Có 12 kịch bản: `answered`, `fallback`, `refused`, `partial_refusal`, `llm_unavailable`, `failed`, `busy`, `rate_limited`, `not_ready`, `queued`, `drop`, `random`.
 - `localStorage["lqa.mockNoDelay"] = "1"` bỏ độ trễ giả (E2E dùng cách này).
 - Admin mock: tài khoản `admin` / `admin`.
-- Thử từ console trình duyệt: `await (await fetch("/api/v1/meta")).json()`.
+- Không chạy `gen:mock-corpus` thì mock chỉ có 1 unit của contract: link "Xem toàn văn Điều" và trang đọc Điều sẽ thiếu.
+
+Với backend chế độ mock, chọn kịch bản bằng header `X-Mock-Scenario` hoặc biến `MOCK_SCENARIO` (xem README gốc). Backend không có `rate_limited`, `not_ready`, `drop`.
+
+## Đổi tên thương hiệu
+
+Sửa 2 hằng số trong `src/components/brand/brand.ts` (`BRAND_NAME`, `BRAND_TAGLINE`) và thẻ `<title>` trong `index.html`.
+
+## Lệnh
+
+| Lệnh                                                    | Việc                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run dev:mock`                      | Dev server (xem trên)                                                                                                      |
+| `npm run build`                                         | Typecheck + build vào `dist/`                                                                                              |
+| `npm run lint` / `npm run format` / `npm run typecheck` | ESLint / Prettier / `tsc -b`                                                                                               |
+| `npm run test`                                          | Unit test (Vitest)                                                                                                         |
+| `npm run test:e2e`                                      | E2E (Playwright) với MSW, 3 khổ 390 / 1024 / 1440; tự bật server ở cổng 5174                                               |
+| `npm run test:e2e:backend`                              | Cùng bộ E2E với backend chế độ mock: tự bật backend (cổng 8010, cần `uv`) và `npm run dev`. Kịch bản chỉ MSW có thì bỏ qua |
+| `npm run gen:api`                                       | Sinh `src/api/schema.d.ts` từ `../contract/openapi.yaml` (không sửa tay file sinh ra)                                      |
+| `npm run gen:mock-corpus`                               | Dựng `src/mocks/fixtures/corpus.json` từ `../data/corpus` (không commit)                                                   |
+| `npm run check:no-msw`                                  | Sau `build`: báo lỗi nếu `dist/` lẫn MSW                                                                                   |
+| `npm run check:csp`                                     | Sau `build`: báo lỗi nếu CSP trong `nginx.conf` không khớp script theme trong `index.html`                                 |
+
+Thêm tham số cho Playwright sau `--`, ví dụ `npm run test:e2e -- --project=1440 -g E3`.
+
+## Xử lý sự cố
+
+| Hiện tượng                                                           | Cách xử lý                                                                                                           |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` báo lỗi proxy, trang không tải được dữ liệu            | Backend chưa chạy hoặc khác cổng: bật backend, hoặc sửa `VITE_PROXY_TARGET`                                          |
+| Muốn thử mà không có backend                                         | Dùng `npm run dev:mock`                                                                                              |
+| Trong mock, link "Xem toàn văn Điều" không hiện                      | Chạy `npm run gen:mock-corpus` rồi tải lại trang                                                                     |
+| Dữ liệu mock lộn xộn sau nhiều lần thử                               | Bảng kịch bản ⇒ "Xoá dữ liệu mock", hoặc xoá `localStorage["lqa.mockdb"]`                                            |
+| E2E báo "port 5174 is already used"                                  | Tắt dev server cũ đang dùng cổng 5174                                                                                |
+| `test:e2e:backend` không bật được backend                            | Cài `uv`, chạy `uv sync` trong `backend/` một lần; cổng 8010 phải trống                                              |
+| Bản Docker: các bước xử lý không hiện, câu trả lời về một lần ở cuối | Có proxy khác đứng trước đang dồn bộ đệm: tắt buffering ở proxy đó (`nginx.conf` đã tắt)                             |
+| Bản Docker: theme không đổi, console báo lỗi CSP                     | `index.html` đã đổi script theme: chạy `npm run build && npm run check:csp`, chép mã `sha256-…` mới vào `nginx.conf` |
+| "Phiên đăng nhập đã hết hạn"                                         | Token hết hạn hoặc backend đã khởi động lại (backend mock giữ dữ liệu trong bộ nhớ): đăng nhập lại                   |
