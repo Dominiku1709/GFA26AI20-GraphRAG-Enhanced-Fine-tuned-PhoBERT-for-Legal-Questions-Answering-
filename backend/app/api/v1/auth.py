@@ -15,7 +15,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     responses=errors(409, 422, 429),
 )
 async def register(services: ServicesDep, request: Request, body: RegisterRequest) -> AuthToken:
-    # shortcut: behind nginx / Cloudflare Tunnel this is the proxy's IP, upgrade with trusted proxy headers when hosting
+    # Behind nginx this is X-Forwarded-For: compose sets FORWARDED_ALLOW_IPS for uvicorn.
+    # shortcut: behind Cloudflare Tunnel take CF-Connecting-IP / check the hop chain, when the hosting PRD exists
     client_ip = request.client.host if request.client else "unknown"
     return await services.users.register(body, client_ip)
 

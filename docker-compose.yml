@@ -79,6 +79,9 @@ services:
       DATA_DIR: /app/data
       ARTIFACTS_DIR: /app/artifacts
       CONTRACT_DIR: /app/contract
+      # Tin X-Forwarded-For từ nginx (service web) để giới hạn đăng ký tính theo từng người dùng, không theo IP
+      # container. Để "*" được vì cổng API chỉ mở trên 127.0.0.1. IP chỉ dùng để đếm, không lưu, không ghi log.
+      FORWARDED_ALLOW_IPS: "*"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
