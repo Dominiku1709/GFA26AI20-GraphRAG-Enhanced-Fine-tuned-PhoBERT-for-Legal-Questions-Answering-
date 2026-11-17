@@ -213,6 +213,19 @@ export async function startConversation(content: string): Promise<string> {
   return data!.id;
 }
 
+/** One answer with its `debug` block, for the technical panel (PRD_FRONTEND 9.8: always asked for). */
+export function useDebugMessage(conversationId: string, messageId: string) {
+  return useQuery({
+    queryKey: queryKeys.debug(messageId),
+    queryFn: async () =>
+      (
+        await api.GET("/conversations/{conversation_id}/messages/{message_id}", {
+          params: { path: { conversation_id: conversationId, message_id: messageId }, query: { include_debug: true } },
+        })
+      ).data!,
+  });
+}
+
 export async function fetchMessage(conversationId: string, messageId: string): Promise<Message> {
   const { data } = await api.GET("/conversations/{conversation_id}/messages/{message_id}", {
     params: { path: { conversation_id: conversationId, message_id: messageId } },

@@ -2,7 +2,10 @@ import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { CheckIssue, CitationCheck, ContextItem } from "@/api/types";
-import { getAssistantWithDebug, locate, meta } from "@/dummy/data";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useDebugMessage } from "@/features/chat/api";
+import { LoadError } from "@/features/system/LoadError";
+import { useMeta } from "@/features/system/useMeta";
 import { formatDate, formatInt, formatMs, formatScore, formatSecondsShort } from "@/lib/format";
 import { CHECK_LABELS, QUESTION_TYPE_LABELS, SOURCE_LABELS } from "@/lib/labels";
 import { reasonSentence } from "@/lib/reason";
@@ -69,7 +72,7 @@ function Issues({ check }: { check: CitationCheck }) {
   );
 }
 
-function ContextRow({ item, n }: { item: ContextItem; n: number }) {
+function ContextRow({ item, n, locate }: { item: ContextItem; n: number; locate: (id: string) => string | undefined }) {
   const [open, setOpen] = useState(false);
   const graph = item.source === "graph";
   return (
@@ -109,9 +112,13 @@ export default function DebugPanel({
   messageId: string;
   onClose: () => void;
 }) {
-  const msg = getAssistantWithDebug(conversationId, messageId);
+  const query = useDebugMessage(conversationId, messageId);
+  const meta = useMeta();
+  const msg = query.data?.role === "assistant" ? query.data : undefined;
   const debug = msg?.debug;
   const timings = msg?.timings_ms;
+  // Seeds of graph items are usually in the context too; otherwise the reason shows the raw id.
+  const where = new Map(debug?.context.map((c) => [c.id, c.location]));
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-2">
@@ -127,7 +134,14 @@ export default function DebugPanel({
         </button>
       </div>
 
-      {!msg || !debug ? (
+      {query.isPending ? (
+        <div className="flex flex-col gap-3 p-[22px]" aria-busy="true" aria-label="Đang tải chi tiết kỹ thuật">
+          <Skeleton className="h-36 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : query.isError ? (
+        <LoadError onRetry={() => void query.refetch()} />
+      ) : !msg || !debug ? (
         <p className="p-[22px] text-[17px] text-fg-muted italic">Chưa có dữ liệu kỹ thuật cho câu trả lời này.</p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-[22px] pt-6 pb-8">
@@ -170,7 +184,7 @@ export default function DebugPanel({
           <Section title={`Ngữ cảnh đưa vào mô hình (${debug.context.length})`}>
             <ol className="flex flex-col gap-1.5">
               {debug.context.map((c, i) => (
-                <ContextRow key={c.id} item={c} n={i + 1} />
+                <ContextRow key={c.id} item={c} n={i + 1} locate={(id) => where.get(id)} />
               ))}
             </ol>
           </Section>
@@ -206,7 +220,7 @@ export default function DebugPanel({
 
           <p className="border-t pt-3.5 text-sm text-fg-muted italic">
             Mô hình {msg.usage?.model ?? "—"} · cấu hình{" "}
-            <span className="font-mono text-[13px] not-italic">{meta.config_version}</span>
+            <span className="font-mono text-[13px] not-italic">{meta?.config_version ?? "—"}</span>
           </p>
         </div>
       )}
