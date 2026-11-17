@@ -1,4 +1,4 @@
-import { expect, openHistory, registerUser, seedConversations, test } from "./fixtures";
+import { ask, expect, openHistory, registerUser, seedConversations, test } from "./fixtures";
 
 test("E0: home page without login — all blocks, only /meta is called, links go the right way", async ({ page }) => {
   const calls: string[] = [];
@@ -58,7 +58,11 @@ test("E12: empty history", async ({ page }) => {
 
 test("E17: no horizontal scroll; menu and history sheets open and close", async ({ page }) => {
   await registerUser(page);
-  for (const path of ["/", "/chat", "/documents", "/documents/ND332_2026", "/khong-co"]) {
+  await ask(page, "Nộp hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng thì chờ bao lâu?");
+  await expect(page.getByRole("button", { name: "Câu trả lời hữu ích" })).toBeVisible();
+  const conversation = new URL(page.url()).pathname; // an answer with chips and citation cards
+  const reader = "/documents/ND332_2026/ND332_2026.D9?hl=ND332_2026.D9.K4";
+  for (const path of ["/", "/chat", conversation, "/documents", "/documents/ND332_2026", reader, "/khong-co"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -78,4 +82,33 @@ test("E17: no horizontal scroll; menu and history sheets open and close", async 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
+});
+
+test("E16: Tối survives a reload with no light first frame; Theo hệ thống follows the OS", async ({ page }) => {
+  // What the first frame gets: set by the blocking script in index.html, before CSS and React.
+  await page.addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const html = document.documentElement;
+      (window as unknown as { first: string }).first = `${html.classList.contains("dark")}/${html.style.colorScheme}`;
+    }),
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Chế độ hiển thị/ }).click();
+  await page.getByRole("menuitemradio", { name: "Tối" }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+  await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { first: string }).first)).toBe("true/dark");
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [r = 255, g = 255, b = 255] = bg.match(/\d+/g)!.map(Number);
+  expect((r + g + b) / 3, `body background ${bg}`).toBeLessThan(80);
+
+  await page.getByRole("button", { name: /^Chế độ hiển thị/ }).click();
+  await page.getByRole("menuitemradio", { name: "Theo hệ thống" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/\bdark\b/); // OS is light
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { first: string }).first)).toBe("true/dark");
 });
