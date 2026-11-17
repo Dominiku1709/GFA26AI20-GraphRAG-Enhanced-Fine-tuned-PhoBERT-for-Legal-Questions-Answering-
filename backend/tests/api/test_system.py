@@ -68,6 +68,13 @@ def test_unit_from_citation(client: TestClient, headers: dict[str, str]) -> None
     assert (body["level"], body["number"], body["parent_id"]) == ("point", "g", "L116_2025.D7.K2")
 
 
+def test_unit_from_corpus(client: TestClient, headers: dict[str, str]) -> None:
+    """Mock serves every corpus unit, not just the examples: outline articles and reason ids open (FS7 issue 1)."""
+    for unit_id in ("ND332_2026.D9", "ND332_2026.D12.K4"):
+        body = client.get(f"{API}/units/{unit_id}", headers=headers).json()
+        assert body["id"] == unit_id and body["text"]
+
+
 def test_unit_not_found(client: TestClient, headers: dict[str, str]) -> None:
     for unit_id in ("L91_2025.D999", "bad id!"):
         response = client.get(f"{API}/units/{unit_id}", headers=headers)

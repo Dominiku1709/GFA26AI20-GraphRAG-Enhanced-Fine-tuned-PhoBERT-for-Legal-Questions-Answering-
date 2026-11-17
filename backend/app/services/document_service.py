@@ -34,10 +34,18 @@ class MockDocumentService:
         return DocumentList.model_validate(self._examples.get("documents"))
 
     def get_unit(self, unit_id: str) -> Unit:
+        if self._corpus is not None:
+            return self._corpus.get_unit(unit_id)
         unit = self._units.get(unit_id)
         if unit is None:
             raise not_found(MSG_UNIT_NOT_FOUND)
         return Unit.model_validate(unit)
+
+    @cached_property
+    def _corpus(self) -> "CorpusDocumentService | None":
+        """Every unit of `data/corpus/` when present, so each article in the outline opens (it holds the example
+        units too)."""
+        return CorpusDocumentService(self._units_path.parent) if self._units_path.is_file() else None
 
     def get_outline(self, doc_id: str) -> DocumentOutline:
         documents = {d.doc_id: d for d in self.list_documents().items}
