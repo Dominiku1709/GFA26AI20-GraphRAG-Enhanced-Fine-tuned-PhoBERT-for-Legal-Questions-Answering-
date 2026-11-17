@@ -9,9 +9,39 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Picks the MSW scenario for the next questions (PRD_FRONTEND 12.2). */
+/** Which server answers: MSW in the browser (default) or the backend in QA_MODE=mock (PRD_FRONTEND 12.2, FS7). */
+export const BACKEND = process.env.E2E_TARGET === "backend";
+// Scenarios of the backend mock (backend/app/core/config.py MockScenarioName); the others exist only in MSW.
+const BACKEND_SCENARIOS = new Set([
+  "answered",
+  "fallback",
+  "refused",
+  "partial_refusal",
+  "llm_unavailable",
+  "failed",
+  "busy",
+  "queued",
+]);
+const scenarioOf = new WeakMap<Page, string>();
+
+/**
+ * Picks the scenario for the next questions: localStorage for MSW; the X-Mock-Scenario header on POST …/messages
+ * for the backend. MSW-only scenarios skip the test on the backend. Can be called again mid-test to switch.
+ */
 export async function useScenario(page: Page, name: string): Promise<void> {
+  test.skip(BACKEND && !BACKEND_SCENARIOS.has(name), `scenario "${name}" exists only in MSW`);
+  if (BACKEND) {
+    if (!scenarioOf.has(page)) {
+      await page.route("**/api/v1/conversations/*/messages", (route) => {
+        const headers = { ...route.request().headers(), "x-mock-scenario": scenarioOf.get(page)! };
+        return route.request().method() === "POST" ? route.continue({ headers }) : route.continue();
+      });
+    }
+    scenarioOf.set(page, name);
+    return;
+  }
   await page.addInitScript((scenario) => localStorage.setItem("lqa.mockScenario", scenario), name);
+  if (page.url().startsWith("http")) await page.evaluate((s) => localStorage.setItem("lqa.mockScenario", s), name);
 }
 
 /** A fresh contract-valid username: 3–32 of [a-z0-9._]. */
@@ -63,7 +93,8 @@ export async function seedConversations(page: Page, titles: string[]): Promise<v
   }, titles);
 }
 
-/** Turns the mock delays back on (stages and queue need real timing to be seen). Call before page.goto. */
+/** Turns the MSW delays back on (stages and queue need real timing to be seen). Call before page.goto.
+ * The backend mock always has its delays (MOCK_DELAY_MIN/MAX in playwright.config.ts). */
 export async function withRealDelays(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.removeItem("lqa.mockNoDelay"));
 }

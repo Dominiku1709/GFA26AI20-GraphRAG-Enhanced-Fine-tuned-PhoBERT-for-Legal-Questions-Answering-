@@ -1,4 +1,4 @@
-import { expect, login, logout, PASSWORD, registerUser, test } from "./fixtures";
+import { BACKEND, expect, login, logout, PASSWORD, registerUser, test } from "./fixtures";
 
 const stored = (page: import("@playwright/test").Page) =>
   page.evaluate(() => ({
@@ -66,6 +66,7 @@ test("E2: /chat without logging in → /login?next=/chat → back to /chat", asy
 });
 
 test("token expired on the server ⇒ 401 ⇒ logged out with a toast, ?next= kept (FS2 DoD)", async ({ page }) => {
+  test.skip(BACKEND, "edits the MSW database");
   await registerUser(page);
   // Expire every session in the mock db (PRD_FRONTEND FS2 DoD: edit expires_at in lqa.mockdb).
   await page.evaluate(() => {

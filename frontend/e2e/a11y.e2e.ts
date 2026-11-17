@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import type { Page } from "@playwright/test";
 
-import { ask, expect, registerUser, test } from "./fixtures";
+import { ask, expect, registerUser, test, useScenario } from "./fixtures";
 
 // PRD_FRONTEND FG5 / 12.1: no serious or critical axe violation on any screen, in both themes.
 const PUBLIC = ["/", "/login", "/register", "/khong-co"];
@@ -15,7 +15,7 @@ const ANSWERS = ["answered", "fallback", "refused", "partial_refusal", "llm_unav
 async function conversationWithEveryAnswer(page: Page): Promise<string> {
   await page.goto("/chat");
   for (const [i, scenario] of ANSWERS.entries()) {
-    await page.evaluate((s) => localStorage.setItem("lqa.mockScenario", s), scenario);
+    await useScenario(page, scenario);
     await ask(page, `Câu hỏi thử số ${i + 1}`);
     const done = page.getByRole("button", { name: /^(Câu trả lời hữu ích|Thử lại)$/ });
     await expect(done).toHaveCount(i + 1);

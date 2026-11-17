@@ -1,7 +1,36 @@
-// E2E against the MSW mock (PRD_FRONTEND 12.2). The backend target (E2E_TARGET=backend) comes with FS7.
+// E2E (PRD_FRONTEND 12.2): one set of specs, two targets. Default: MSW in the browser (`npm run dev:mock`).
+// E2E_TARGET=backend (`npm run test:e2e:backend`): `npm run dev` proxying to the backend in QA_MODE=mock.
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5174; // not 5173, so a dev server left running does not get reused by mistake
+const API_PORT = 8010; // not 8000, same reason
+const BACKEND = process.env.E2E_TARGET === "backend";
+
+const web = (command: string, env: Record<string, string> = {}) => ({
+  command: `${command} -- --port ${PORT} --strictPort`,
+  url: `http://localhost:${PORT}`,
+  env,
+  reuseExistingServer: !process.env.CI,
+});
+
+// Backend mock, no database or model. Env overrides the root .env; limits are raised for the many E2E users
+// coming from one address, and delays are short so stages still show.
+const api = {
+  command: `uv run uvicorn app.main:app --port ${API_PORT}`,
+  cwd: "../backend",
+  url: `http://localhost:${API_PORT}/api/v1/health`,
+  reuseExistingServer: false,
+  env: {
+    APP_ENV: "dev",
+    QA_MODE: "mock",
+    MOCK_SCENARIO: "answered",
+    MOCK_DELAY_MIN: "0.3",
+    MOCK_DELAY_MAX: "0.6",
+    REGISTER_RATE_LIMIT: "10000/minute",
+    USER_LOGIN_RATE_LIMIT: "10000/minute",
+    RATE_LIMIT_LOOKUP: "10000/minute",
+  },
+};
 
 export default defineConfig({
   testDir: "e2e",
@@ -20,9 +49,7 @@ export default defineConfig({
     { name: "1024", use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 } } },
     { name: "1440", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   ],
-  webServer: {
-    command: `npm run dev:mock -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: BACKEND
+    ? [api, web("npm run dev", { VITE_PROXY_TARGET: `http://localhost:${API_PORT}` })]
+    : web("npm run dev:mock"),
 });

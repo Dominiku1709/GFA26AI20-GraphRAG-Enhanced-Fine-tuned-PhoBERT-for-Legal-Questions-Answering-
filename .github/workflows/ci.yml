@@ -78,3 +78,32 @@ jobs:
         run: |
           npm run build
           npm run check:no-msw
+
+  frontend-e2e-backend:
+    # The same E2E specs against the backend in QA_MODE=mock (PRD_FRONTEND 12.1, 12.2): no database, no model.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: |
+          (cd ../backend && uv sync --locked)
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: E2E (Playwright + backend mock)
+        run: npm run test:e2e:backend

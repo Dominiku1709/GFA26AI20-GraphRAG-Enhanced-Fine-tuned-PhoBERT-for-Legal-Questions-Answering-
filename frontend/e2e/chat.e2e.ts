@@ -35,8 +35,8 @@ test("E3: answered — stages shown in order, then the checked answer; the conve
   await expect(answeredBadge(page)).toBeVisible({ timeout: 30_000 });
 
   const stages = await page.evaluate(() => (window as unknown as { stages: string[] }).stages);
+  // "Đang xếp hàng…" comes only when there is a queue (contract 4.2), so it is not required here.
   const expected = [
-    "Đang xếp hàng…",
     "Đang phân tích câu hỏi…",
     "Đang tìm điều luật liên quan…",
     "Đang mở rộng theo đồ thị tri thức…",
@@ -64,7 +64,7 @@ test("E8: failed — error box, “Thử lại” sends the same question again"
   await ask(page, QUESTION);
   const box = page.getByRole("alert").filter({ hasText: "Đã xảy ra lỗi khi xử lý câu hỏi" });
   await expect(box).toBeVisible();
-  await page.evaluate(() => localStorage.setItem("lqa.mockScenario", "answered"));
+  await useScenario(page, "answered");
   const posts = countQuestionPosts(page);
   await box.getByRole("button", { name: "Thử lại" }).click();
   await expect(answeredBadge(page)).toBeVisible();
@@ -76,7 +76,8 @@ test("E9: busy — toast, send locked for Retry-After, the question goes back in
   await useScenario(page, "busy");
   await registerUser(page);
   await ask(page, QUESTION);
-  await expect(page.getByText("Hệ thống đang bận, vui lòng thử lại sau 10 giây.")).toBeVisible();
+  // Retry-After is the server's choice (MSW 10 s, backend mock 15 s)
+  await expect(page.getByText(/^Hệ thống đang bận, vui lòng thử lại sau \d+ giây\.$/)).toBeVisible();
   await expect(page.getByText(/Vui lòng thử lại sau \d+ giây\./)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Câu hỏi" })).toHaveValue(QUESTION);
   await expect(page.getByRole("button", { name: "Gửi câu hỏi" })).toBeDisabled();

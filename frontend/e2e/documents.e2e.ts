@@ -1,7 +1,7 @@
 // Technical panel and document reader, reached from an answer (PRD_FRONTEND 9.8, 9.9, 12.2 E14–E15).
 import type { Page } from "@playwright/test";
 
-import { ask, expect, registerUser, test, useScenario } from "./fixtures";
+import { ask, BACKEND, expect, registerUser, test, useScenario } from "./fixtures";
 
 async function answer(page: Page): Promise<void> {
   await registerUser(page);
@@ -27,6 +27,9 @@ test("E14: technical panel of a fallback answer shows the first draft and its E6
 test("E15: from a citation card to Điều 9 with the clause highlighted; outline; previous / next article", async ({
   page,
 }) => {
+  // Backend mock serves only the units of the contract examples, while its outline lists the whole corpus
+  // (docs/logs/frontend/FS7.md, "Vấn đề cho backend"). Remove once the backend serves every unit.
+  test.fixme(BACKEND, "backend mock: GET /units/{id} is 404 for units outside the examples");
   await answer(page);
   const answerUrl = page.url();
   await page.getByRole("link", { name: "Xem toàn văn Điều 9 →" }).first().click();

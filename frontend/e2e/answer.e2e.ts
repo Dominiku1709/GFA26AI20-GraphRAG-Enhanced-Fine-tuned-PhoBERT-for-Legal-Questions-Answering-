@@ -1,7 +1,7 @@
 // How a finished answer looks and what it lets the reader do (PRD_FRONTEND 9.5.2–9.5.4, 12.2 E3–E7, E13).
 import type { Page } from "@playwright/test";
 
-import { ask, expect, registerUser, test, useScenario } from "./fixtures";
+import { ask, BACKEND, expect, registerUser, test, useScenario } from "./fixtures";
 
 const QUESTION = "Nộp hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng thì chờ bao lâu?";
 const badge = (page: Page, text: string) => page.getByText(text, { exact: true });
@@ -15,6 +15,9 @@ async function answer(page: Page): Promise<void> {
 }
 
 test("E3: chips jump to their card; the graph card has its label and reason; the article link", async ({ page }) => {
+  // Backend mock serves only the units of the contract examples, while its outline lists the whole corpus
+  // (docs/logs/frontend/FS7.md, "Vấn đề cho backend"). Remove once the backend serves every unit.
+  test.fixme(BACKEND, "backend mock: GET /units/{id} is 404 for units outside the examples");
   await useScenario(page, "answered");
   await answer(page);
   await expect(badge(page, "Đã kiểm tra trích dẫn")).toBeVisible();
