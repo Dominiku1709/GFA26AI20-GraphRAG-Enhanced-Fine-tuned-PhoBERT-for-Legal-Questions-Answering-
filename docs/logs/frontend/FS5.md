@@ -1,4 +1,4 @@
-# FS5 — Hiển thị câu trả lời (2026-11-16) — CHỜ SIGN-OFF
+# FS5 — Hiển thị câu trả lời (2026-11-16) — XONG, đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS5), 9.5, 9.5.2–9.5.4, 10.5, 10.7, 12.1, 12.2 (E3–E7, E13). Mọi code nằm trong `frontend/`, cộng thêm 1 dòng ở job `frontend` của `.github/workflows/ci.yml`. Không chạm `backend/`.
 
@@ -52,7 +52,7 @@
 ## DoD FS5 (PRD 1.3 mục 13)
 - [x] Mọi file ví dụ hiển thị không lỗi ở cả 2 theme. Bằng chứng là E2E + axe trong trình duyệt thật (không phải component test, xem quyết định ở trên). `pending` và `failed` đã có từ FS4 (E8, E10).
 - [x] Thẻ đồ thị có màu teal, nhãn chữ và câu lý do (E3 + ảnh chụp).
-- [ ] CI xanh trên GitHub: chờ người dùng push và xác nhận.
+- [x] CI xanh trên GitHub (người dùng xác nhận 2026-11-17).
 
 ## Lệch PRD / ghi chú
 - **Ô góp ý khi chọn 👎**: PRD ghi "popover". Tôi làm khung mở ngay dưới thanh đánh giá: cùng nội dung và hành vi, không có lớp nổi (trên điện thoại popover dễ bị bàn phím che).
@@ -68,4 +68,4 @@
 - Không chạy backend trong phiên này nên không có mục "Vấn đề cho backend".
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-17 | Ghi chú: Duyệt sau khi CI xanh
