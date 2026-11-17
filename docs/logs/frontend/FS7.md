@@ -1,0 +1,81 @@
+# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17) — ĐANG LÀM (chờ Docker cho 7.4, 7.5)
+
+Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS7), 11.1, 11.3, 11.4, 12.1, 12.2. Code nằm trong `frontend/`, cộng thêm service `web` trong `docker-compose.yml` và job `frontend-e2e-backend` trong `.github/workflows/ci.yml` (chỉ thêm khối mới). Không sửa `backend/`: chỉ **chạy** backend chế độ mock để test.
+
+## Quyết định của người dùng (2026-11-17)
+- Duyệt FS6. Duyệt danh sách việc FS7, kể cả việc thêm service `web` vào `docker-compose.yml` dùng chung.
+
+## Đã làm
+- **7.1** Ghép nối với backend `QA_MODE=mock`:
+  - `npm run test:e2e:backend` chạy **cùng bộ spec** với đích backend. Playwright tự bật backend (`uv run uvicorn`, cổng 8010, không cần DB) và `npm run dev` (không MSW) proxy tới đó.
+    - Biến môi trường ghi đè `.env` gốc: `APP_ENV=dev`, `MOCK_SCENARIO=answered`, độ trễ 0,3–0,6 s, giới hạn tần suất nới rộng vì E2E đăng ký rất nhiều tài khoản từ cùng một địa chỉ.
+    - Script gọi thẳng CLI của Playwright, không qua shell, nên chạy được trên cmd/PowerShell và giữ nguyên tham số như `-g "E16|E17"`.
+  - `useScenario` dùng cho cả 2 đích: MSW thì đặt `localStorage`; backend thì gắn header `X-Mock-Scenario` vào `POST …/messages`. Kịch bản chỉ MSW có (`drop`, `rate_limited`, `not_ready`) ⇒ `test.skip`, đúng 12.2. Gọi lại giữa test để đổi kịch bản (E8, test axe).
+  - Test làm hết hạn phiên bằng cách sửa `lqa.mockdb` ⇒ chỉ chạy với MSW.
+  - CI: thêm job `frontend-e2e-backend`, dùng lại đúng version action của các job đang có (`setup-uv@v10.3.3`, `setup-node@v7`).
+  - ESLint: tắt `react-hooks/rules-of-hooks` cho `e2e/`. Thư mục này không có React, nhưng luật hiểu nhầm helper `useScenario` là hook.
+  - Các chỗ lệch tìm được, và bên sai **so với contract**:
+
+    | Hiện tượng | Bên sai | Đã làm |
+    |---|---|---|
+    | E3 đòi bước "Đang xếp hàng…" | **test**: contract 4.2 ghi `queued` "chỉ khi phải xếp hàng" | E3 chỉ còn đòi 5 bước xử lý |
+    | E9 đòi đúng "sau 10 giây" | **test**: `Retry-After` do server chọn (MSW 10, backend 15) | khớp mọi số giây |
+    | `GET /units/ND332_2026.D9` (và `D12.K4`) trả 404, trong khi mục lục của chính backend liệt kê Điều 9 | **backend mock** | ghi ở "Vấn đề cho backend"; E3 (phần câu lý do, link Điều) và E15 đánh `test.fixme` khi chạy với backend. App xử lý đúng: hiện mã khi không tải được vị trí, ẩn link khi không tìm được Điều |
+
+  - Không phải sửa MSW: không thấy chỗ nào MSW làm khác contract.
+- **7.2** E2E:
+  - **E16** (mới): chọn Tối ⇒ tải lại ⇒ khung hình đầu đã tối (ghi lúc `DOMContentLoaded`: `html.dark` + `color-scheme: dark`, nền body tối). "Theo hệ thống" đổi theo hệ điều hành ngay, không cần tải lại.
+  - **E17** (đã có từ FS3): thêm trang hội thoại có câu trả lời và trang đọc Điều có khoản được tô.
+  - E1–E17 chạy ở 3 khổ trên cả 2 đích (bảng kết quả ở dưới).
+- **7.3** Trợ năng, giảm chuyển động, trạng thái chung:
+  - `prefers-reduced-motion`: spinner của khung tiến trình thành **chấm đứng yên**; sheet, menu, dialog hiện ra không trượt, không mờ dần; không cuộn mượt (đã có từ FS5). Có E2E cho cái chấm.
+  - Rà 11.1:
+    - không có `onClick` trên `div`/`span`;
+    - focus ring 2 px `--accent` toàn cục;
+    - dialog/sheet của Radix tự đưa focus vào, `Esc` để đóng, đóng xong trả focus về nút mở;
+    - axe phủ mọi màn ở cả 2 theme (từ FS5–FS6).
+  - Trạng thái chung (9.10) đã có đủ: skeleton, "Không tải được dữ liệu." + "Thử lại", hội thoại không tồn tại, banner mất mạng, trang 404.
+- **7.4** Đóng gói. Ảnh image đã kiểm trên Docker Hub ngày 2026-11-17: `node:24.22.3-alpine3.24`, `nginx:1.30.6-alpine3.24`.
+  - `frontend/Dockerfile` 2 tầng: build bằng Node (kèm `check:no-msw` và `check:csp`), rồi chép `dist/` sang nginx. Build context là thư mục gốc.
+  - `frontend/Dockerfile.dockerignore`: `.dockerignore` gốc (của backend) loại trừ `frontend/`, nên file này thay thế nó khi build image web. Không sửa file dùng chung.
+  - `frontend/nginx.conf`:
+    - `try_files $uri /index.html`;
+    - `/api/` chuyển sang `http://api:8000` với `proxy_buffering off`, `proxy_cache off`, `proxy_read_timeout 300s`, HTTP/1.1, có gửi `X-Forwarded-For`;
+    - header CSP đúng 11.3 (script theme cho phép bằng `sha256`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
+  - `npm run check:csp`: báo lỗi khi script theme trong `index.html` đổi mà CSP chưa cập nhật. Chạy trong CI và trong Docker build.
+  - `docker-compose.yml`: service `web` (profile `app`, cổng `127.0.0.1:${WEB_PORT:-8080}`, phụ thuộc `api`).
+  - **Chưa build thử image**: Docker Desktop đang tắt.
+- **7.6** `frontend/README.md` viết lại: cài đặt, 3 cách chạy (`dev:mock`, `dev`, Docker), kịch bản mock (MSW và backend), đổi tên thương hiệu, bảng lệnh, xử lý sự cố.
+
+## Còn lại
+- **7.4**: build thử `docker compose --profile app up -d --build` rồi mở http://localhost:8080. Xem các bước xử lý có đổi theo thời gian thực qua nginx không (DoD), và console có lỗi CSP không.
+- **7.5**: chạy tay với backend thật trên máy demo (1 câu `llm`, 1 câu `extractive`). Cần Docker (PostgreSQL, Neo4j, Redis), Ollama và artifacts.
+
+## Kiểm tra (2026-11-17)
+- `lint`, `prettier --check`, `typecheck`, `test` (55/55), `build`, `check:no-msw`, `check:csp` đều pass; `gen:api` không tạo diff.
+- `test:e2e` (MSW): **87/87** (29 kịch bản × 3 khổ, khoảng 2,7 phút).
+- `test:e2e:backend`: **69 qua, 18 bỏ qua** (6 kịch bản × 3 khổ):
+  - 3 kịch bản chỉ MSW có (`drop`, `rate_limited`, `not_ready`);
+  - hết hạn phiên (sửa `lqa.mockdb`);
+  - 2 `fixme` (E3 phần câu lý do/link Điều, E15) do backend mock thiếu unit.
+- JS tải ban đầu: 188,7 KB gzip (≤ 250 KB).
+- `git diff 122e0b8 -- backend/`: rỗng.
+
+## DoD FS7 (PRD 1.3 mục 13)
+- [~] E2E pass trên cả MSW và backend mock, không sửa code app: MSW pass hết; backend pass trừ 2 `fixme` chờ backend sửa (không sửa app để chiều theo).
+- [ ] `docker compose --profile app up` mở được app: chờ Docker.
+- [ ] SSE qua nginx không bị dồn cục: chờ Docker.
+- [x] axe pass (cả 2 theme, cả panel kỹ thuật).
+- [x] Bản build không chứa MSW.
+- [ ] CI xanh trên GitHub: chờ người dùng push. Lần này có thêm job `frontend-e2e-backend`.
+
+## Lệch PRD / ghi chú
+- Toast (sonner) không có `role="status"` trên từng toast; thư viện đặt `aria-live="polite"` trên vùng chứa toast. Trình đọc màn hình đọc như nhau, nên giữ nguyên.
+- nginx chưa đặt header cache cho `assets/`. `shortcut`: ổn với khoảng 6 người dùng; thêm `Cache-Control` dài hạn cho `assets/` (tên file có mã băm) nếu cần nhanh hơn.
+
+## Vấn đề cho backend
+1. **Mock `GET /units/{id}` chỉ có unit của contract examples** (`document_service.py`, `_collect_units`), trong khi `GET /documents/{id}/outline` dựng từ cả `data/corpus/units.jsonl`. Hậu quả: mục lục liệt kê "Điều 9" nhưng mở ra 404; thẻ căn cứ không có link "Xem toàn văn Điều"; câu lý do GraphRAG hiện mã `ND332_2026.D12.K4` thay vì vị trí. Đề nghị: khi có `units.jsonl` thì phục vụ mọi unit từ file đó (như mock MSW của frontend). Sửa xong thì bỏ 2 `test.fixme` trong `e2e/answer.e2e.ts` và `e2e/documents.e2e.ts`.
+2. **Sau nginx, mọi request tới API có cùng địa chỉ nguồn** (container `web`). `REGISTER_RATE_LIMIT` (theo IP) vì vậy dùng chung cho mọi người dùng. nginx đã gửi `X-Forwarded-For`, nhưng uvicorn mặc định chỉ tin header này từ `127.0.0.1`. Đề nghị: chạy uvicorn với `--forwarded-allow-ips` là mạng compose (hoặc đặt `FORWARDED_ALLOW_IPS`), vẫn không lưu IP. Việc này quan trọng hơn khi có Cloudflare Tunnel.
+
+## Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
