@@ -126,3 +126,17 @@ test("E11b: not_ready — re-sent automatically exactly once after Retry-After",
   await expect(answeredBadge(page)).toBeVisible({ timeout: 15_000 });
   expect(posts()).toBe(2);
 });
+
+test("Reduced motion: the stage spinner is a still dot (PRD 11.1)", async ({ page }) => {
+  await withRealDelays(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await registerUser(page);
+  await ask(page, QUESTION);
+  const spinner = page.locator("[aria-live=polite]").locator("xpath=preceding-sibling::span[1]");
+  await expect(spinner).toBeVisible();
+  const style = await spinner.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return `${s.animationName} ${s.width} ${s.borderTopWidth}`;
+  });
+  expect(style).toBe("none 10px 0px");
+});

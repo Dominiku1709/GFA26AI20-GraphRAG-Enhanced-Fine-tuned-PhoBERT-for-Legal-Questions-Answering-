@@ -143,11 +143,14 @@
   transition: none !important;
 }
 
+/* PRD 11.1: no smooth scroll, no spinning; sheets, menus and dialogs appear without sliding or fading. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .animate-spin {
+  .animate-spin,
+  .animate-in,
+  .animate-out {
     animation: none;
   }
 }

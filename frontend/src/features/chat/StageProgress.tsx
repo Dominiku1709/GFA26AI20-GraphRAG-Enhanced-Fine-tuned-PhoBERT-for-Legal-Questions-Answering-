@@ -41,7 +41,7 @@ export function StageProgress({ state }: { state: StageState }) {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="size-[18px] shrink-0 animate-spin rounded-full border-[2.5px] border-accent-soft border-t-accent"
+          className="size-[18px] shrink-0 animate-spin rounded-full border-[2.5px] border-accent-soft border-t-accent motion-reduce:m-1 motion-reduce:size-2.5 motion-reduce:border-0 motion-reduce:bg-accent"
         />
         <span className="font-display text-2xl font-semibold" aria-live="polite">
           {STAGE_LABELS[state.stage]}
