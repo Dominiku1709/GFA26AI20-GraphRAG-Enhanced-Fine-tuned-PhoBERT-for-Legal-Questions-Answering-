@@ -78,6 +78,7 @@ jobs:
         run: |
           npm run build
           npm run check:no-msw
+          npm run check:csp
 
   frontend-e2e-backend:
     # The same E2E specs against the backend in QA_MODE=mock (PRD_FRONTEND 12.1, 12.2): no database, no model.

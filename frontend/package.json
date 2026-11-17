@@ -16,7 +16,8 @@
     "test:e2e:backend": "node scripts/e2e-backend.ts",
     "gen:api": "openapi-typescript ../contract/openapi.yaml -o src/api/schema.d.ts",
     "gen:mock-corpus": "node scripts/gen-mock-corpus.ts",
-    "check:no-msw": "node scripts/check-no-msw.ts"
+    "check:no-msw": "node scripts/check-no-msw.ts",
+    "check:csp": "node scripts/check-csp.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

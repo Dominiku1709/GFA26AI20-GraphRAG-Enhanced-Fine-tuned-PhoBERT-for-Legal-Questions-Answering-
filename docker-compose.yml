@@ -1,6 +1,6 @@
 # Hạ tầng cho backend (PRD D6, 11.4): postgres + pgvector, neo4j, redis. Ollama chạy native trên máy, không ở đây.
 #   docker compose up -d postgres neo4j redis      # hạ tầng (mặc định)
-#   docker compose --profile app up -d --build     # thêm API trong container (tuỳ chọn)
+#   docker compose --profile app up -d --build     # thêm API + web (nginx, cổng 8080) trong container (tuỳ chọn)
 # Biến lấy từ .env ở thư mục gốc (chép từ .env.example). Cổng chỉ mở trên 127.0.0.1.
 # Tag image đã kiểm trên Docker Hub ngày 2026-11-06.
 
@@ -92,6 +92,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Web app (frontend/Dockerfile: built app + nginx, /api proxied to `api`). Open http://localhost:8080
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
     restart: unless-stopped
 
 volumes:
