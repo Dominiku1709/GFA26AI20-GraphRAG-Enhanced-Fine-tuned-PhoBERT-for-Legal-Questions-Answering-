@@ -22,7 +22,7 @@ npx playwright install chromium   # chỉ khi chạy E2E
 | Với backend đang chạy ở `localhost:8000` (mock hoặc thật) | `npm run dev`                                               | http://localhost:5173 |
 | Demo trong Docker (web + API)                             | ở thư mục gốc: `docker compose --profile app up -d --build` | http://localhost:8080 |
 
-- `npm run dev` chuyển `/api` sang `VITE_PROXY_TARGET` (mặc định `http://localhost:8000`, đặt trong `frontend/.env`). Cách bật backend: `README.md` ở thư mục gốc.
+- `npm run dev` chuyển `/api` sang `VITE_PROXY_TARGET` (mặc định `http://localhost:8000`; muốn đổi thì chép `frontend/.env.example` thành `frontend/.env` rồi sửa). Cách bật backend: `README.md` ở thư mục gốc.
 - Bản Docker: `frontend/Dockerfile` build app rồi chép sang nginx. `frontend/nginx.conf` phục vụ app và chuyển `/api/` sang service `api`, tắt bộ đệm để các bước xử lý hiện đúng lúc. Đổi cổng bằng `WEB_PORT` trong `.env` ở thư mục gốc. Service `api` cần PostgreSQL, Neo4j, Redis trong cùng compose (mật khẩu đặt trong `.env`).
 
 ## Mock trong trình duyệt (MSW)
