@@ -34,7 +34,7 @@ function Lazy({ children }: { children: ReactNode }) {
   );
 }
 
-// PRD_FRONTEND 9.1. Chat and documents still show dummy data until FS3–FS6.
+// PRD_FRONTEND 9.1.
 export const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
   {
