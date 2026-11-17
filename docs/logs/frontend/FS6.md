@@ -1,4 +1,4 @@
-# FS6 — Panel kỹ thuật + Tra cứu văn bản (2026-11-17) — CHỜ SIGN-OFF
+# FS6 — Panel kỹ thuật + Tra cứu văn bản (2026-11-17) — XONG, đã sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS6), 9.8, 9.9, 9.10, 10.7, 12.2 (E14, E15). Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -48,4 +48,4 @@
 - Không chạy backend trong phiên này nên không có mục "Vấn đề cho backend".
 
 ## Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-11-17 | Ghi chú: Duyệt sau khi CI xanh
