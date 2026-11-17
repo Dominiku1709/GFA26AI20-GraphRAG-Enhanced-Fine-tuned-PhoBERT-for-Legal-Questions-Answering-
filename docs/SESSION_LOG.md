@@ -408,3 +408,22 @@ Việc (PRD 2.0 S4 + 12.4):
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-16 | Ghi chú: duyệt S4 bản rút gọn (bỏ bộ c). Chạy lại load test khi có bộ câu thật.
 
 **Sau S4: hết các session của chế độ tra cứu. Còn lại: C1–C3 (khi nhóm có đầu vào nhánh tình huống), rồi chạy lại load test có bộ (c).** Pha B (1.8): đã bỏ hẳn (2026-11-16).
+
+## Sau S4 — Sửa 2 vấn đề FS7 + chạy thử app trong Docker (2026-11-17)
+Người dùng duyệt qua chat ("okay làm đi, chọn (a)"). Không đổi contract, không đụng engine, không sửa `frontend/`.
+
+### Đã làm
+- `7c0a29a` Mock `GET /units/{id}`: khi có `data/corpus/` thì trả mọi unit từ đó (corpus chứa đủ unit của examples); không có corpus thì như cũ. Test `test_unit_from_corpus` (`ND332_2026.D9`, `ND332_2026.D12.K4`). Giải quyết vấn đề 1 của `docs/logs/frontend/FS7.md`.
+- `2784e9d` Service `api` trong compose đặt `FORWARDED_ALLOW_IPS: "*"`: uvicorn lấy IP từ `X-Forwarded-For` của nginx, giới hạn đăng ký tính theo từng người. Chọn `*` (phương án a) vì cổng API chỉ mở trên `127.0.0.1`. IP chỉ để đếm; access log của uvicorn vẫn tắt. Kiểm tay: 2 IP khác nhau đều 201, IP lặp 429. Giải quyết vấn đề 2 của FS7.
+- Build image API lần đầu (3,69 GB) và chạy `--profile app` với `QA_MODE=real APP_ENV=demo` (qua file override tạm, không sửa `.env`):
+  - `/health` mọi thành phần `up`, `/meta` đúng `b1907aa72cee` / `b4c24a0975c8`;
+  - image không có `data/qa`;
+  - 1 câu `llm` (answered, 4–5 trích dẫn, 10–14 s) và 1 câu `extractive` (fallback, 0,3 s), trực tiếp và qua nginx;
+  - SSE qua nginx tới từng bước (0 → 1,0 → 7,3 → 13,6 s), không dồn cục;
+  - nginx: `/` và route SPA trả 200; có CSP, `nosniff`, `no-referrer`.
+
+### Vấn đề tồn đọng
+- Cổng 8080 trên máy demo bị `AgentService` (phần mềm khác) chiếm; chạy web bằng `WEB_PORT=8090`.
+- `.env` đang `QA_MODE=mock`, `APP_ENV=dev`: muốn chạy thật bằng Docker phải đổi 2 dòng này (hoặc dùng override).
+- Tài khoản thử mới `dod.docker.*`: đã nằm trong lệnh dọn của RUNBOOK mục 4.
+- Phần frontend (bỏ 2 `test.fixme`, ký 7.4/7.5) thuộc chat frontend.
