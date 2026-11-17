@@ -36,7 +36,7 @@
 ## DoD FS6 (PRD 1.3 mục 13)
 - [x] Từ một câu trả lời mở được panel kỹ thuật (E14) và Điều gốc có khoản được tô (E15).
 - [x] Tải lười đúng chunk: `DebugPanel-*.js`, `DocumentsLayout-*.js`, `DocumentOutlinePage-*.js`, `UnitReaderPage-*.js` không nằm trong `index.html`.
-- [ ] CI xanh trên GitHub: chờ người dùng push và xác nhận.
+- [x] CI xanh trên GitHub (người dùng xác nhận 2026-11-17).
 
 ## Lệch PRD / ghi chú
 - Trang đọc chỉ hiện Điều khi đã tải đủ Khoản và Điểm (PRD không nói). Đổi lại, trang không nhảy và cuộn đúng chỗ.
