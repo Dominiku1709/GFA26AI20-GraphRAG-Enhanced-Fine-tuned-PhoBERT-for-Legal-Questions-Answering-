@@ -40,5 +40,10 @@ for (const scheme of ["light", "dark"] as const) {
     await registerUser(page);
     for (const path of APP) await check(path);
     await check(await conversationWithEveryAnswer(page));
+    // Technical panel of the first answer (inline at 1440, a sheet below 1280)
+    await page.getByRole("button", { name: "Chi tiết kỹ thuật" }).first().click();
+    await expect(page.getByRole("heading", { name: "Phân tích câu hỏi" })).toBeVisible();
+    const url = new URL(page.url());
+    await check(url.pathname + url.search);
   });
 }
