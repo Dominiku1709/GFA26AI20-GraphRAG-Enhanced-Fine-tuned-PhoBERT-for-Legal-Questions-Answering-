@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 
 import type { Document } from "@/api/types";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,21 @@ export function DocumentInfo({ doc }: { doc: Document }) {
           <span className="sr-only">(mở tab mới)</span>
         </a>
       )}
+    </div>
+  );
+}
+
+/** Loading state of the "paper page" (PRD_FRONTEND 9.10: skeleton shaped like the page). */
+export function PaperSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      className="mx-auto flex max-w-[820px] flex-col gap-4 px-3 py-6 sm:px-9 sm:py-8"
+      role="status"
+      aria-label={label}
+    >
+      <Skeleton className="h-10 w-2/3" />
+      <Skeleton className="h-6 w-full" />
+      <Skeleton className="h-64 w-full" />
     </div>
   );
 }

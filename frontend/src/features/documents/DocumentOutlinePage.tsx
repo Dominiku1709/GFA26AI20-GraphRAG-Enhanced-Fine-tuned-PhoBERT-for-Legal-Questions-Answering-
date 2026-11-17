@@ -3,9 +3,11 @@ import { Link, Navigate, useParams } from "react-router";
 
 import type { OutlineNode } from "@/api/types";
 import { Ornament } from "@/components/brand/Ornament";
-import { documents, outlines } from "@/dummy/data";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/features/system/LoadError";
 
-import { DocumentInfo } from "./DocumentInfo";
+import { DocumentInfo, PaperSkeleton } from "./DocumentInfo";
+import { useDocuments, useOutline } from "./units";
 
 const LEVEL_WORD = { chapter: "Chương", section: "Mục", article: "Điều", clause: "Khoản", point: "Điểm" } as const;
 
@@ -40,9 +42,12 @@ function Node({ node, docId }: { node: OutlineNode; docId: string }) {
 /** /documents/:docId — information + table of contents (PRD_FRONTEND 9.9), on the "paper page". */
 export default function DocumentOutlinePage() {
   const { docId = "" } = useParams();
-  const doc = documents.find((d) => d.doc_id === docId);
+  const documents = useDocuments();
+  const outline = useOutline(docId);
+  if (documents.isPending) return <PaperSkeleton label="Đang tải văn bản" />;
+  if (documents.isError) return <LoadError onRetry={() => void documents.refetch()} />;
+  const doc = documents.data.find((d) => d.doc_id === docId);
   if (!doc || !doc.has_full_text) return <Navigate to="/documents" replace />;
-  const outline = outlines[docId];
 
   return (
     <div className="px-3 py-6 sm:px-9 sm:py-8">
@@ -55,16 +60,14 @@ export default function DocumentOutlinePage() {
           <h3 className="font-display text-[26px] font-bold">Mục lục</h3>
           <Ornament />
         </div>
-        {outline ? (
+        {outline.isPending && <Skeleton className="h-64 w-full" />}
+        {outline.isError && <LoadError onRetry={() => void outline.refetch()} />}
+        {outline.data && (
           <ul>
-            {outline.items.map((n) => (
+            {outline.data.items.map((n) => (
               <Node key={n.id} node={n} docId={docId} />
             ))}
           </ul>
-        ) : (
-          <p className="text-center text-base text-fg-muted italic">
-            [Dummy] Mới có mục lục của NĐ 332/2026 (contract/examples/document_outline.json).
-          </p>
         )}
       </article>
     </div>

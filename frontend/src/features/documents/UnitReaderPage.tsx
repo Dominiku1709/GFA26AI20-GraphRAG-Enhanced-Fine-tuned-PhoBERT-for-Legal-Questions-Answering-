@@ -1,13 +1,14 @@
 import { ChevronLeft, Waypoints } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
 import type { OutlineNode, Unit } from "@/api/types";
 import { Ornament } from "@/components/brand/Ornament";
-import { documents, getUnit, outlines } from "@/dummy/data";
+import { LoadError } from "@/features/system/LoadError";
 import { cn } from "@/lib/utils";
 
-import { DocumentFacts } from "./DocumentInfo";
+import { DocumentFacts, PaperSkeleton } from "./DocumentInfo";
+import { useDocuments, useOutline, useUnit, useUnits } from "./units";
 
 interface FromState {
   from?: string;
@@ -26,35 +27,41 @@ function ownText(u: Unit): string {
   return u.children_ids.length > 0 ? (u.text.split("\n")[0] ?? "") : u.text;
 }
 
-function Clause({ unit, highlighted, graph }: { unit: Unit; highlighted: Set<string>; graph: boolean }) {
+interface ClauseProps {
+  unit: Unit;
+  units: Map<string, Unit>;
+  highlighted: Set<string>;
+  graph: boolean;
+  /** Ref for the first highlighted unit: scrolls it into view once it is on screen. */
+  reveal: (el: HTMLElement | null) => void;
+}
+
+function Clause({ unit, units, highlighted, graph, reveal }: ClauseProps) {
+  const points = unit.children_ids.flatMap((id) => units.get(id) ?? []);
+  const first = [...highlighted][0];
   const hl = highlighted.has(unit.id);
   const body = (
     <>
       <p>
         <strong>{unit.number}.</strong> {ownText(unit)}
       </p>
-      {unit.children_ids.map((id) => {
-        const p = getUnit(id);
-        return (
-          p && (
-            <p key={id} className={cn("pl-7", highlighted.has(id) && "bg-accent-soft")}>
-              {p.number}) {p.text}
-            </p>
-          )
-        );
-      })}
+      {points.map((p) => (
+        <p
+          key={p.id}
+          ref={p.id === first ? reveal : undefined}
+          className={cn("scroll-mt-24 pl-7", highlighted.has(p.id) && (graph ? "bg-graph-soft" : "bg-accent-soft"))}
+        >
+          {p.number}) {p.text}
+        </p>
+      ))}
     </>
   );
   if (!hl) {
-    return (
-      <div id={`u-${unit.id}`} className="flex scroll-mt-24 flex-col gap-1">
-        {body}
-      </div>
-    );
+    return <div className="flex flex-col gap-1">{body}</div>;
   }
   return (
     <div
-      id={`u-${unit.id}`}
+      ref={unit.id === first ? reveal : undefined}
       className={cn(
         "flex scroll-mt-24 flex-col gap-1.5 border px-5 py-4",
         graph ? "border-graph-border bg-graph-soft" : "border-accent-border bg-accent-soft",
@@ -82,18 +89,25 @@ export default function UnitReaderPage() {
   const { docId = "", unitId = "" } = useParams();
   const [params] = useSearchParams();
   const state = (useLocation().state ?? {}) as FromState;
-  const doc = documents.find((d) => d.doc_id === docId);
-  const article = getUnit(unitId);
+  const documents = useDocuments();
+  const unit = useUnit(unitId);
+  const outline = useOutline(docId);
+  const article = unit.data;
+  // The whole article (clauses + points) is loaded before it is shown: no jumping, and the scroll to the
+  // highlighted unit happens on the final layout.
+  const clauses = useUnits(article?.children_ids ?? []);
+  const points = useUnits(clauses.units.flatMap((k) => k.children_ids));
+  const ready = !!article && clauses.done && points.done;
+  const units = new Map([...clauses.units, ...points.units].map((u) => [u.id, u]));
   const highlighted = new Set((params.get("hl") ?? "").split(",").filter(Boolean));
-  const firstHl = [...highlighted][0];
+  const reveal = useCallback((el: HTMLElement | null) => el?.scrollIntoView({ block: "center" }), []);
 
-  useEffect(() => {
-    if (firstHl) document.getElementById(`u-${firstHl}`)?.scrollIntoView({ block: "center" });
-  }, [firstHl, unitId]);
-
+  if (documents.isPending) return <PaperSkeleton label="Đang tải điều luật" />;
+  if (documents.isError) return <LoadError onRetry={() => void documents.refetch()} />;
+  const doc = documents.data.find((d) => d.doc_id === docId);
   if (!doc) return <Navigate to="/documents" replace />;
 
-  const siblings = articlesOf(outlines[docId]?.items ?? []);
+  const siblings = articlesOf(outline.data?.items ?? []);
   const pos = siblings.findIndex((a) => a.id === unitId);
   const prev = pos > 0 ? siblings[pos - 1] : undefined;
   const next = pos >= 0 ? siblings[pos + 1] : undefined;
@@ -114,7 +128,7 @@ export default function UnitReaderPage() {
                 {doc.short_title}
               </Link>
             </li>
-            {article?.path.slice(0, -1).map((p) => (
+            {article?.path.map((p) => (
               <li key={p} className="before:mr-1.5 before:content-['›']">
                 {p}
               </li>
@@ -125,7 +139,9 @@ export default function UnitReaderPage() {
 
         <DocumentFacts doc={doc} />
 
-        {article ? (
+        {(unit.isPending || (article && !ready)) && <PaperSkeleton label="Đang tải điều luật" />}
+        {unit.isError && <LoadError onRetry={() => void unit.refetch()} />}
+        {article && ready && (
           <>
             <div className="flex flex-col items-center gap-2.5 text-center">
               <h2 className="font-display text-[28px] leading-[1.2] font-bold sm:text-[34px]">
@@ -134,14 +150,18 @@ export default function UnitReaderPage() {
               <Ornament />
             </div>
             <div className="flex flex-col gap-3.5 text-lg leading-[1.8] hyphens-auto sm:text-justify">
-              {article.children_ids.map((id) => {
-                const k = getUnit(id);
-                return k && <Clause key={id} unit={k} highlighted={highlighted} graph={state.source === "graph"} />;
-              })}
+              {clauses.units.map((k) => (
+                <Clause
+                  key={k.id}
+                  unit={k}
+                  units={units}
+                  highlighted={highlighted}
+                  graph={state.source === "graph"}
+                  reveal={reveal}
+                />
+              ))}
             </div>
           </>
-        ) : (
-          <p className="text-center text-base text-fg-muted italic">[Dummy] Mới có nguyên văn Điều 9 NĐ 332/2026.</p>
         )}
 
         <div className="flex flex-wrap justify-between gap-3 border-t pt-5">

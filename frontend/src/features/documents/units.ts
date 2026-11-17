@@ -1,5 +1,6 @@
-// Legal units by id (GET /units/{id}); the corpus does not change while the app runs, so they never go stale.
-import { useQuery } from "@tanstack/react-query";
+// Documents, outlines and legal units (PRD_FRONTEND 9.9, 10.7). The corpus does not change while the app runs,
+// so none of them ever goes stale.
+import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { queryClient } from "@/api/queryClient";
@@ -11,6 +12,34 @@ const unitQuery = (id: string) => ({
   queryFn: async (): Promise<Unit> => (await api.GET("/units/{unit_id}", { params: { path: { unit_id: id } } })).data!,
   staleTime: Infinity,
 });
+
+export function useDocuments() {
+  return useQuery({
+    queryKey: queryKeys.documents,
+    queryFn: async () => (await api.GET("/documents")).data!.items,
+    staleTime: Infinity,
+  });
+}
+
+export function useOutline(docId: string) {
+  return useQuery({
+    queryKey: queryKeys.outline(docId),
+    queryFn: async () => (await api.GET("/documents/{doc_id}/outline", { params: { path: { doc_id: docId } } })).data!,
+    staleTime: Infinity,
+  });
+}
+
+/** Several units in parallel (the clauses of an article, the points of a clause). `done` once every request has
+ * finished; a unit that failed to load is left out. */
+export function useUnits(ids: string[]): { units: Unit[]; done: boolean } {
+  return useQueries({
+    queries: ids.map(unitQuery),
+    combine: (results) => ({
+      units: results.flatMap((q) => (q.data ? [q.data] : [])),
+      done: results.every((q) => !q.isPending),
+    }),
+  });
+}
 
 export function useUnit(id: string | null | undefined) {
   return useQuery({ ...unitQuery(id ?? ""), enabled: !!id });

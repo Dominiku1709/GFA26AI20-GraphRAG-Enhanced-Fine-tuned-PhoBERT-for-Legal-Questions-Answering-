@@ -4,10 +4,13 @@ import { Link, Outlet, useParams } from "react-router";
 
 import type { Document, DocumentLayer } from "@/api/types";
 import { TopBar } from "@/components/layout/TopBar";
-import { documents } from "@/dummy/data";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/features/system/LoadError";
 import { formatDate, formatLongDate } from "@/lib/format";
 import { LAYER_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+
+import { useDocuments } from "./units";
 
 const LAYERS: DocumentLayer[] = ["core", "supplementary", "historical"];
 
@@ -50,8 +53,9 @@ function DocItem({ doc, active }: { doc: Document; active: boolean }) {
 
 function DocumentList({ activeId }: { activeId?: string }) {
   const [q, setQ] = useState("");
+  const documents = useDocuments();
   const needle = fold(q.trim());
-  const shown = documents.filter(
+  const shown = (documents.data ?? []).filter(
     (d) => !needle || [d.short_title, d.number, d.title].some((f) => fold(f).includes(needle)),
   );
 
@@ -71,6 +75,14 @@ function DocumentList({ activeId }: { activeId?: string }) {
         </label>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        {documents.isPending && (
+          <div className="mt-3 flex flex-col gap-2" role="status" aria-label="Đang tải danh sách văn bản">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-14 w-full" />
+            ))}
+          </div>
+        )}
+        {documents.isError && <LoadError onRetry={() => void documents.refetch()} />}
         {LAYERS.map((layer) => {
           const items = shown.filter((d) => d.layer === layer);
           if (items.length === 0) return null;
@@ -87,7 +99,9 @@ function DocumentList({ activeId }: { activeId?: string }) {
             </section>
           );
         })}
-        {shown.length === 0 && <p className="px-3 py-6 text-base text-fg-muted italic">Không có văn bản phù hợp.</p>}
+        {documents.isSuccess && shown.length === 0 && (
+          <p className="px-3 py-6 text-base text-fg-muted italic">Không có văn bản phù hợp.</p>
+        )}
       </div>
     </div>
   );
