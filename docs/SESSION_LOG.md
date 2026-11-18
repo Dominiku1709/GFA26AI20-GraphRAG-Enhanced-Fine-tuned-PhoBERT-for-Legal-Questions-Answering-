@@ -428,7 +428,7 @@ Người dùng duyệt qua chat ("okay làm đi, chọn (a)"). Không đổi con
 - Tài khoản thử mới `dod.docker.*`: đã nằm trong lệnh dọn của RUNBOOK mục 4.
 - Phần frontend (bỏ 2 `test.fixme`, ký 7.4/7.5) thuộc chat frontend.
 
-## X1 — Câu xã giao, contract v2.1.0 (2026-11-18) — DoD đạt, chờ sign-off
+## X1 — Câu xã giao, contract v2.1.0 (2026-11-18) — DoD đạt (phần backend)
 Nguyên nhân: hỏi "xin chào" trên bản Docker thì nhận một câu trả lời về giấy phép ở NĐ 332/2026, gắn nhãn "Đã kiểm tra trích dẫn". Engine (đóng băng) không có cổng chặn theo độ liên quan nên vẫn truy hồi 6 đoạn; Qwen tóm tắt các đoạn đó; bước kiểm tra trích dẫn chỉ kiểm mã, không kiểm câu trả lời có khớp câu hỏi hay không.
 Người dùng đã duyệt qua chat: cách "A + G" (luật cố định ở service + gợi ý ở giao diện); phương án (ii), tức trạng thái riêng `chitchat`; có nhóm câu không có chữ; có câu "luật sư / người thật" trong nhóm hỏi về hệ thống; giữ nguyên câu trả lời nháp; vẫn cho bấm 👍/👎. Ngoài PRD 2.1 ⇒ ghi thành PRD 2.2.0 (D31, phụ lục D, session X1).
 
@@ -462,4 +462,4 @@ Câu "bạn là ai" ghi **12 văn bản đang có hiệu lực** (đếm văn b�
 - So khớp câu xã giao theo embedding (dùng lại PhoBERT) nếu thấy danh sách cố định bỏ sót nhiều cách nói.
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-18 | Ghi chú: duyệt phần backend; phần hiển thị `chitchat` và gợi ý (D.5) do chat frontend làm.
