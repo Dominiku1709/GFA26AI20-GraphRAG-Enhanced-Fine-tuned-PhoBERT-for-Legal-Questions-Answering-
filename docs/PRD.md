@@ -2,11 +2,11 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.1.1 |
-| Ngày | 2026-11-11 (2.0: 2026-11-06) |
+| Phiên bản | 2.2.0 |
+| Ngày | 2026-11-18 (2.1: 2026-11-11, 2.0: 2026-11-06) |
 | Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
 | Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
-| Contract đích | **v2.1.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
+| Contract đích | **v2.2.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + v2.1.0 (câu xã giao, phụ lục D, **đã làm**) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
 | Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
 | Người đọc | Claude Code + nhóm phát triển |
 
@@ -16,6 +16,7 @@
 1. Người dùng cuối có **tài khoản tối giản** (tên đăng nhập + mật khẩu, JWT), thay cho định danh ẩn danh `X-Client-Id`.
 2. Thêm chế độ **phân tích tình huống** (IRAC) bên cạnh chế độ tra cứu. Chế độ tra cứu và engine đã đóng băng **không đổi**.
 3. Hàng đợi chặn theo thời gian chờ ước lượng; rate limit riêng cho câu tình huống.
+4. (2.2.0) **Câu xã giao** ("xin chào", "bạn là ai", "cảm ơn"…) nhận câu trả lời soạn sẵn, không qua engine (phụ lục D, D31).
 
 ---
 
@@ -31,7 +32,7 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 ### 1.1 Mục tiêu
 | ID | Mục tiêu | Đo bằng |
 |---|---|---|
-| G1 | API đúng `contract/openapi.yaml` v2.1.0 | Test hợp đồng pass; CI xanh |
+| G1 | API đúng `contract/openapi.yaml` v2.2.0 | Test hợp đồng pass; CI xanh |
 | G2 | Dữ liệu trong cơ sở dữ liệu thật: PostgreSQL + pgvector (người dùng, vector, hội thoại, phản hồi, nhật ký) và Neo4j (đồ thị) | Lúc chạy không đọc file `faiss.index` |
 | G3 | **Chế độ tra cứu trùng engine đã đóng băng** — đổi hạ tầng và thêm nhánh tình huống không được đổi kết quả tra cứu | Parity 50/50 câu (mục 12.2), chạy lại sau khi thêm nhánh tình huống |
 | G4 | Phục vụ nhiều người dùng có kiểm soát: hàng đợi có ETA, cache, rate limit, báo bận | Load test có p50/p95 (mục 12.4) |
@@ -62,7 +63,7 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 ## 2. Phạm vi
 
 ### 2.1 Trong phạm vi
-- Endpoint theo contract v2.1.0: hệ thống (`/health`, `/meta`), xác thực (`/auth/register`, `/auth/login`, `/auth/me`), văn bản (`/documents`, `/documents/{doc_id}/outline`, `/units/{id}`), hội thoại, tin nhắn (SSE + JSON, lấy lại một tin nhắn, tham số `mode`), phản hồi, admin chỉ đọc.
+- Endpoint theo contract v2.2.0: hệ thống (`/health`, `/meta`), xác thực (`/auth/register`, `/auth/login`, `/auth/me`), văn bản (`/documents`, `/documents/{doc_id}/outline`, `/units/{id}`), hội thoại, tin nhắn (SSE + JSON, lấy lại một tin nhắn, tham số `mode`), phản hồi, admin chỉ đọc.
 - Engine tra cứu: port 12 module đã đóng băng (mục 8.1–8.6).
 - Engine tình huống: port 4 module của Ch.20B **bản đã tích hợp** ở repo nghiên cứu (mục 8.7).
 - Hạ tầng: PostgreSQL + pgvector, Neo4j, Redis (cache + rate limit), Ollama native.
@@ -145,6 +146,7 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | **D28** | Hàng đợi **chặn theo thời gian chờ ước lượng**: `eta_seconds` > `QA_MAX_WAIT_SECONDS` (150) hoặc đã đủ `QA_MAX_QUEUE` (8) ⇒ 503 `BUSY`; ETA tính **riêng theo chế độ** | Câu tình huống chậm gấp 2–3 lần; frontend chỉ chờ khôi phục có giới hạn |
 | **D29** | Rate limit theo `user_id`: tra cứu 10 câu/phút, tình huống 3 câu/phút; `/auth/login` theo username, `/auth/register` theo IP (chỉ bộ đếm Redis TTL 60 giây, không ghi IP vào DB/log) | Một câu tình huống tốn GPU gấp 2–3 lần |
 | **D30** | Nhánh tình huống bật/tắt bằng `CASE_ANALYSIS_ENABLED`; `/meta.case_analysis.enabled` báo cho frontend; tắt ⇒ `mode = case_analysis` trả 409 `MODE_UNAVAILABLE` | Tắt nhanh tính năng thử nghiệm khi demo có sự cố |
+| **D31** | **Câu xã giao** trả lời bằng câu soạn sẵn ở lớp service, **trước** cache / hàng đợi / engine; trạng thái mới `chitchat` (contract v2.1.0). Chỉ khớp **cả câu** với danh sách cố định | Engine không có cổng độ liên quan: "xin chào" vẫn truy hồi 6 đoạn và LLM tóm tắt chúng, kiểm tra trích dẫn vẫn đạt. Không sửa engine (D20), không gọi thêm LLM (GPU 6 GB). Duyệt 2026-11-18, phụ lục D |
 
 ---
 
@@ -167,6 +169,7 @@ FastAPI (backend/app)
 ```
 POST /conversations/{id}/messages  {content, generator, mode, debug}
  → xác thực JWT → validate (rỗng? > 1000 ký tự? mode hợp lệ & đang bật?) → rate limit theo user_id + mode
+ → câu xã giao (phụ lục D)? → lưu + trả lời soạn sẵn ngay (status chitchat), bỏ qua cache / hàng đợi / engine
  → tra cache (Redis, key có mode)
  → (miss) ước lượng eta theo mode; vượt QA_MAX_WAIT_SECONDS hoặc đủ QA_MAX_QUEUE → 503 BUSY (TRƯỚC khi mở stream)
  → lưu tin nhắn user (đã che PII) + tạo tin nhắn assistant state=pending, mode → SSE message.created
@@ -462,7 +465,7 @@ Không cache khi: `state = failed`; có `system_warnings`; tình huống rơi v�
 
 ## 10. API
 
-**Nguồn chuẩn: `contract/openapi.yaml` v2.1.0.** Hướng dẫn: `contract/API_CONTRACT.md`. **Khi khác nhau, contract thắng.**
+**Nguồn chuẩn: `contract/openapi.yaml` v2.2.0.** Hướng dẫn: `contract/API_CONTRACT.md`. **Khi khác nhau, contract thắng.**
 
 | Nhóm | Endpoint | Xác thực |
 |---|---|---|
@@ -524,7 +527,7 @@ Log JSON có `request_id`; không log `user_id` kèm nội dung. Token, thời g
 |---|---|---|
 | unit | privacy; JWT (hai secret, hết hạn, sai chữ ký); argon2; quy tắc username; ánh xạ schema; **case_mapper** (mọi enum phụ lục B.3, `content` 8.7.6, `status`); cache key (có mode); rate limit; ETA (theo mode, chặn 150 s); `rrf`; `PgVectorIndex`; `llm_client` (`json_mode=False` không có khoá `format`, `LLMError`); test port từ `test_case.py` (router chỉ test hàm, trích tình tiết, `build_queries`, `case_context`, parse/validate IRAC, 8 test phương án A, KL1, khung dự phòng không bị giả mạo cờ `khung`, giới hạn E5) | Có |
 | api | mọi endpoint ở `QA_MODE=mock`, mọi kịch bản mock (kể cả `case_*`), mã lỗi (`UNAUTHORIZED`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `MODE_UNAVAILABLE`, `BUSY` có `eta_seconds`) | Có |
-| contract | `/openapi.json` khớp `contract/openapi.yaml` v2.1.0; `validate_examples.py`; mọi response trong test api được validate | Có |
+| contract | `/openapi.json` khớp `contract/openapi.yaml` v2.2.0; `validate_examples.py`; mọi response trong test api được validate | Có |
 | hồi quy tra cứu | request không có `mode` và `mode = lookup` ⇒ kết quả **giống hệt** khi chưa có nhánh tình huống (tương đương `test_tra_cuu_giong_het_legalqa`) | Có (với engine mock) / `-m parity` |
 | integration (`-m integration`) | Postgres / Neo4j / Redis thật; Ollama tắt ⇒ tình huống ra khung dự phòng + `LLM_UNAVAILABLE`, không 500; LLM timeout giữa chừng ⇒ `LLM_FAILED`; 2 request đồng thời (1 tra cứu `llm`, 1 tình huống `extractive`) không ảnh hưởng nhau | Không |
 | parity (`-m parity`) | 12.2 | Không |
@@ -571,12 +574,24 @@ Nếu contract lúc đó đã là v2.0.0 trở lên thì làm theo contract đó
 - 2.3: hàng đợi theo **D28** (chặn theo ETA) và ETA theo chế độ (lúc này mới có tra cứu).
 - 2.5: tài nguyên lọc theo `user_id`; repository `user_repo`.
 
-### C1 — Contract v2.1.0 (nhánh tình huống)
+### X1 — Câu xã giao, contract v2.1.0 (phụ lục D) — làm 2026-11-18, sau S4
+| # | Việc |
+|---|---|
+| X1.1 | PRD 2.2.0: D31, phụ lục D; nhánh tình huống dời sang contract v2.2.0 |
+| X1.2 | Contract v2.1.0: `AnswerStatus.chitchat`, `AdminStats.questions.chitchat`, ví dụ, `API_CONTRACT.md` mục 4.2, 5.1, 6, 8, 12 |
+| X1.3 | `app/services/small_talk.py` + test (50 câu `qa_dev` không khớp) |
+| X1.4 | Gắn vào `QaService`; migration 0004 (ràng buộc `status`); bỏ câu xã giao khỏi ETA |
+| X1.5 | `/admin/stats`: đếm riêng `questions.chitchat`, loại khỏi mọi số khác |
+| X1.6 | Kiểm tra (CI, integration, parity), chạy thử Docker, SESSION_LOG |
+
+DoD: đủ 5 nhóm ở D.1; câu có nội dung khác ("xin chào, cho hỏi…") vẫn vào engine; parity 50/50; frontend: việc của chat frontend (D.5).
+
+### C1 — Contract v2.2.0 (nhánh tình huống)
 | # | Việc |
 |---|---|
 | C1.1 | Áp dụng **phụ lục B** vào `contract/openapi.yaml` |
 | C1.2 | Ví dụ: `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (dựng bằng khung dự phòng **không cần LLM**, chạy trên engine thật ở máy nhóm), `assistant_message_case_answered.json` + `sse_case_answered.txt` (**từ lần chạy thật S5**; chưa có ⇒ để trống, ghi TODO trong SESSION_LOG, **không** viết tay) |
-| C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 6 (enum mới), 8 (quy tắc 12–15 ở B.6), 12 (dòng v2.1.0) |
+| C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 6 (enum mới), 8 (quy tắc 12–15 ở B.6), 12 (dòng v2.2.0) |
 | C1.4 | `openapi-spec-validator` + `validate_examples.py` |
 
 **DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.0.0; mục 12 ghi rõ thay đổi `Usage.llm_calls` (max 3) và `DebugInfo.check` (nullable).
@@ -646,7 +661,7 @@ Nếu contract lúc đó đã là v2.0.0 trở lên thì làm theo contract đó
 ## Phụ lục A — Contract v2.0.0 (tài khoản)
 Nguồn: `docs/PRD_FRONTEND.md` **phụ lục A** (A.1–A.6). Backend hiện thực đúng phần đó ở session SA. Tóm tắt: bỏ `X-Client-Id` / `CLIENT_ID_REQUIRED`; thêm `UserBearer`; thêm `/auth/register`, `/auth/login`, `/auth/me`, `/documents/{doc_id}/outline`; schema `User`, `RegisterRequest`, `LoginRequest` (`remember`), `AuthToken`, `DocumentOutline`, `OutlineNode`; mã lỗi `USERNAME_TAKEN` (409); `/documents*`, `/units/*` cần đăng nhập; `/meta`, `/health` công khai.
 
-## Phụ lục B — Contract v2.1.0 (nhánh tình huống) — chỉ THÊM, tương thích ngược
+## Phụ lục B — Contract v2.2.0 (nhánh tình huống) — chỉ THÊM, tương thích ngược
 
 ### B.1 Request
 `SendMessageRequest` thêm `mode: AnswerMode` (mặc định `lookup`). `AnswerMode` = `lookup | case_analysis`.
@@ -739,9 +754,51 @@ Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: 
 14. `case_analysis` không bao giờ chứa lời kể tự do của người dùng.
 15. Hàng đợi chặn theo ETA (D28); ETA theo chế độ.
 
+## Phụ lục D — Câu xã giao (contract v2.1.0) — chỉ THÊM
+Người dùng duyệt qua chat ngày 2026-11-18 (cách "A + G", hiển thị bằng trạng thái riêng). Ngoài phạm vi PRD 2.1 ban đầu.
+
+### D.1 Nhận diện (`app/services/small_talk.py`)
+- Chuẩn hoá: chữ thường, bỏ dấu tiếng Việt (`đ` → `d`), chỉ giữ chữ và số, bỏ từ đệm ở hai đầu (`ơi`, `ạ`, `vậy`, `nhé`…).
+- **Khớp cả câu** với danh sách cách nói cố định của từng nhóm. Câu còn nội dung khác ("xin chào, cho hỏi mức phạt…", "chào bán dữ liệu…") **không khớp** ⇒ đi vào engine như cũ.
+- Test bắt buộc: 50 câu `qa_dev` không câu nào khớp.
+
+| Nhóm | Ví dụ cách nói | Câu trả lời |
+|---|---|---|
+| `greeting` | xin chào, chào bạn, hello, hi, alo | Chào, giới thiệu một câu, gợi ý 2 câu hỏi mẫu |
+| `about` | bạn là ai, bạn làm được gì, LegalQA là gì, bạn có phải luật sư không, bạn là người thật à | Hệ thống máy, không phải luật sư; phạm vi; số văn bản có toàn văn (lấy từ `/documents`); câu ngoài phạm vi ⇒ "Không tìm thấy căn cứ"; câu miễn trừ |
+| `thanks` | cảm ơn, cám ơn, thanks, ok | Cảm ơn, mời hỏi tiếp |
+| `goodbye` | tạm biệt, bye, hẹn gặp lại | Chào tạm biệt |
+| `empty` | không có chữ/số nào: "?", "...", "👍" | Chưa hiểu câu hỏi, gợi ý 1 câu hỏi mẫu |
+
+Câu trả lời là hằng số tiếng Việt trong code (không gọi LLM). Câu hỏi mẫu do nhóm tự đặt, không lấy từ `qa_test`.
+
+### D.2 Xử lý
+- Sau xác thực, validate, kiểm engine sẵn sàng và **rate limit** (vẫn tính như một câu hỏi). Bỏ qua: cache, kiểm tra `BUSY`, hàng đợi, engine, LLM.
+- Lưu như câu hỏi thường (che PII, đặt tiêu đề hội thoại). Tin nhắn trả lời: `state = completed`, `status = chitchat`, `generator = null`, `citations = []`, `as_of = null`, `usage = null`, `cache_hit = false`, `timings_ms` có (`queue_wait = retrieval = 0`), `debug = null` kể cả khi xin debug. Phản hồi 👍/👎 vẫn được.
+- SSE: `message.created` → `answer` → `done` (không có `status`).
+- Không ghi cache; không tính vào ETA hàng đợi. Chế độ mock xử lý giống hệt.
+
+### D.3 Contract v2.1.0 (tương thích ngược về request; client phải hiểu giá trị enum mới)
+- `AnswerStatus` thêm `chitchat`; `AdminStats.questions` thêm `chitchat` (bắt buộc).
+- Ví dụ `assistant_message_chitchat.json`, `sse_chitchat.txt`; `admin_stats.json` thêm trường.
+- `API_CONTRACT.md`: 4.2 (luồng ngắn), 5.1 (hiển thị), 6 (enum), 8 (quy tắc 17), 12 (lịch sử).
+- DB: migration 0004 mở rộng ràng buộc `ck_messages_status`.
+
+### D.4 Thống kê admin
+`questions.chitchat` đếm riêng. Câu xã giao **không** tính vào `questions.total` và mọi số khác (generator, phản hồi, đồ thị, token, thời gian, `llm_calls_avg`, `check_issues`).
+
+### D.5 Frontend (việc của chat frontend, `docs/PRD_FRONTEND.md`)
+- Hiển thị `chitchat` như tin nhắn thường: không nhãn trạng thái, không chip/thẻ căn cứ, không thêm câu miễn trừ, không panel kỹ thuật; vẫn có 👍/👎.
+- (G) Gợi ý trong ô nhập và câu hỏi mẫu bấm được ở hội thoại trống.
+
+### D.6 Không làm
+- Câu vu vơ ngoài danh sách ("hôm nay ăn gì") và câu hỏi luật ngoài phạm vi vẫn qua engine; có thể nhận câu trả lời gượng ⇒ ghi là hạn chế trong luận văn.
+- Không sửa engine, prompt, ngưỡng (D20); không dùng LLM để phân loại; so khớp theo embedding để làm hướng phát triển.
+
 ## Phụ lục C — Lịch sử thay đổi PRD
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.2.0 | 2026-11-18 | Câu xã giao (D31, phụ lục D, session X1) → contract v2.1.0; nhánh tình huống dời sang contract **v2.2.0** (phụ lục B, C1–C3) |
 | 2.1.1 | 2026-11-16 | Sửa cho khớp code đã qua parity: hoà điểm tìm vector xếp `ordinal DESC` (bản 2.0 ghi ASC, sai so với FAISS); thêm psycopg vào tech stack |
 | 2.1 | 2026-11-11 | Tài khoản người dùng (D21, session SA, bảng `users`, phụ lục A); nhánh phân tích tình huống Ch.20B (D22–D30, mục 8.7, session C1–C3, phụ lục B) theo báo cáo bàn giao ngày 11/11 kèm 7 điểm sửa: contract v2.1.0 thay v1.2.0; `content` văn bản thuần; `llm_calls` max 3; hàng đợi chặn theo ETA 150 s; rate limit riêng 3/phút; bỏ `auto` / `mode_requested`; không lưu đầu ra thô và trường chữ tự do; bỏ pilot, `debug.case`, thống kê theo chế độ |
 | 2.0 | 2026-11-06 | Viết lại chỉ cho repo app; mục 3 đầu vào |
