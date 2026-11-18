@@ -2,7 +2,8 @@
 
 The pending assistant message is stored before `message.created`; processing runs in its own task so a client
 disconnect never stops it, and the stored message is the source of truth for recovery (`GET .../messages/{id}`).
-Every question goes through the queue (PRD 11.2): one LLM call at a time on the demo GPU.
+Every question goes through the queue (PRD 11.2): one LLM call at a time on the demo GPU. Small talk (PRD appendix D)
+skips cache, queue and engine.
 """
 
 import asyncio
@@ -30,6 +31,7 @@ from app.services.engine_result import EngineAnswer, StageCallback
 from app.services.mappers import to_assistant_message, to_user_message
 from app.services.queue import ETA_HISTORY_SIZE, QaQueue, QueueFull, Ticket
 from app.services.rate_limit import RateLimiter
+from app.services.small_talk import SmallTalk
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +72,7 @@ class QaService:
         repo: Repository,
         engine: AnswerEngine,
         question_limiter: RateLimiter,
+        small_talk: SmallTalk,
         config_version: str | None = None,
         cache: AnswerCache | None = None,
     ) -> None:
@@ -77,6 +80,7 @@ class QaService:
         self._repo = repo
         self._engine = engine
         self._limiter = question_limiter
+        self._small_talk = small_talk
         self._config_version = config_version
         self._cache = cache
         self._queue = QaQueue(settings.qa_max_concurrency, settings.qa_max_queue, settings.qa_max_wait_seconds)
@@ -104,13 +108,14 @@ class QaService:
         retry_after = await self._limiter.hit(f"{MODE_LOOKUP}:{user_id}")
         if retry_after is not None:
             raise rate_limited(retry_after, f"Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {retry_after} giây.")
-        if scenario == "busy":
+        small_talk = self._small_talk.reply(request.content)
+        if scenario == "busy" and small_talk is None:
             raise _busy_error(self._settings.qa_max_queue, max(1, self._queue.eta_seconds(1)))
         today = date.today()
         lookup_started = time.perf_counter()
-        cached, cache_down = await self._cached(request, today)
+        cached, cache_down = (None, False) if small_talk is not None else await self._cached(request, today)
         ticket: Ticket | None = None
-        if cached is None:
+        if cached is None and small_talk is None:
             try:
                 ticket = self._queue.enter()  # before anything is stored: a full queue answers 503, not a stream
             except QueueFull as full:
@@ -147,7 +152,7 @@ class QaService:
         events.put_nowait(
             ("message.created", SseMessageCreated(user_message=user_message, assistant_message_id=assistant.id))
         )
-        job = _Job(request, scenario, today, ticket, cached, cache_down, lookup_started)
+        job = _Job(request, scenario, today, ticket, cached, cache_down, lookup_started, small_talk)
         task = asyncio.create_task(self._process(conversation, assistant, job, events))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -181,6 +186,11 @@ class QaService:
         job: "_Job",
         events: asyncio.Queue[SseEvent],
     ) -> AssistantMessage:
+        if job.small_talk is not None:  # fixed reply: nothing retrieved, generated or cached; not part of the ETA
+            assistant.state, assistant.status, assistant.content = "completed", "chitchat", job.small_talk
+            assistant.ms_retrieval = 0.0
+            started = job.lookup_started
+            return await self._complete(conversation, assistant, job, events, started, started, time.perf_counter())
         if job.cached is not None:  # cache hit: no queue, no engine (PRD 5.2); total = cache read + storing
             started = job.lookup_started
             _fill_answer(assistant, job.cached)
@@ -270,10 +280,11 @@ class _Job:
     request: SendMessageRequest
     scenario: str
     today: date
-    ticket: Ticket | None  # None on a cache hit
+    ticket: Ticket | None  # None on a cache hit and for small talk
     cached: EngineAnswer | None
     cache_down: bool
     lookup_started: float  # perf_counter before the cache read
+    small_talk: str | None  # fixed reply (PRD appendix D), else None
 
 
 def _queued(position: int, eta_seconds: int) -> SseEvent:

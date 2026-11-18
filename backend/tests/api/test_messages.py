@@ -324,3 +324,38 @@ def test_questions_rate_limited_per_user(make_client: Callable[..., TestClient])
     assert ask(client, other, bob).status_code == 200  # counted per user_id
     history = client.get(f"{API}/conversations/{conversation_id}/messages", headers=alice).json()
     assert len(history["items"]) == 4  # the refused question was not stored
+
+
+# ---------------------------------------------------------------------- small talk (PRD appendix D, contract 8.17)
+def test_small_talk_matches_example(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    frames = parse_sse(ask(client, conversation_id, headers, sse=True, content="Xin chào!").text)
+    assert event_shape(frames) == event_shape(example_sse("sse_chitchat.txt"))  # no status events
+    assert stable(frames[1][1]) == stable(example_json("assistant_message_chitchat.json"))
+    conversation = client.get(f"{API}/conversations/{conversation_id}", headers=headers).json()
+    assert (conversation["title"], conversation["message_count"]) == ("Xin chào!", 2)
+
+
+def test_small_talk_skips_queue_and_engine(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    for scenario in ("busy", "failed"):  # neither the full queue nor an engine error reaches small talk
+        body = ask(client, conversation_id, headers, scenario=scenario, content="cảm ơn", debug=True).json()
+        assert (body["state"], body["status"], body["generator"], body["usage"], body["debug"]) == (
+            "completed",
+            "chitchat",
+            None,
+            None,
+            None,
+        )
+
+
+def test_greeting_with_a_question_goes_to_the_engine(
+    client: TestClient, headers: dict[str, str], conversation_id: str
+) -> None:
+    assert ask(client, conversation_id, headers, content=f"Xin chào, {QUESTION}").json()["status"] == "answered"
+
+
+def test_small_talk_counts_for_the_rate_limit(make_client: Callable[..., TestClient]) -> None:
+    client = make_client(rate_limit_lookup="1/minute")
+    headers = auth_headers(client)
+    conversation_id = client.post(f"{API}/conversations", headers=headers).json()["id"]
+    assert ask(client, conversation_id, headers, content="xin chào").status_code == 200
+    assert ask(client, conversation_id, headers).status_code == 429

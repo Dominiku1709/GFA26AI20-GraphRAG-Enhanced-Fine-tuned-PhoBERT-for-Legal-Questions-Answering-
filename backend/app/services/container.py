@@ -25,6 +25,7 @@ from app.services.lookup_engine import LookupEngine, question_key
 from app.services.mock_engine import MockEngine
 from app.services.qa_service import MSG_PROCESSING_FAILED, AnswerEngine, QaService
 from app.services.rate_limit import InMemoryRateLimiter, RateLimiter, RedisRateLimiter
+from app.services.small_talk import SmallTalk
 from app.services.stats_service import MockStatsService, StatsService
 from app.services.system_service import MockSystemService, SystemService
 from app.services.user_auth import UserAuth
@@ -118,16 +119,22 @@ def _users(settings: Settings, repo: Repository, limiters: _Limiters) -> UserAut
     )
 
 
+def _small_talk(documents: MockDocumentService | CorpusDocumentService, disclaimer: str) -> SmallTalk:
+    return SmallTalk(sum(d.has_full_text for d in documents.list_documents().items), disclaimer)
+
+
 def build_mock_services(settings: Settings) -> Services:
     examples = ContractExamples(settings.contract_dir)
     repo = InMemoryRepository()
     engine = MockEngine(examples, settings.mock_delay_min, settings.mock_delay_max)
     limiters = _in_memory_limiters(settings)
+    documents = MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl")
+    small_talk = _small_talk(documents, examples.get("meta")["texts"]["disclaimer"])
     return Services(
         system=MockSystemService(settings, examples),
-        documents=MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl"),
+        documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, limiters.question),
+        qa=QaService(settings, repo, engine, limiters.question, small_talk),
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
@@ -162,11 +169,15 @@ def build_real_services(settings: Settings) -> Services:
     redis = Redis.from_url(settings.redis_url, socket_connect_timeout=0.5, socket_timeout=1)
     limiters = _redis_limiters(settings, redis)
     cache = AnswerCache(redis, settings.cache_ttl_seconds, version, question_key)
+    from app.engine.answer_gen import DISCLAIMER
+
+    documents = CorpusDocumentService(settings.data_dir / "corpus")
+    small_talk = _small_talk(documents, DISCLAIMER)
     return Services(
         system=SystemService(settings, db, lookup, version),
-        documents=CorpusDocumentService(settings.data_dir / "corpus"),
+        documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, limiters.question, version, cache),
+        qa=QaService(settings, repo, engine, limiters.question, small_talk, version, cache),
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=StatsService(StatsRepository(sessions)),

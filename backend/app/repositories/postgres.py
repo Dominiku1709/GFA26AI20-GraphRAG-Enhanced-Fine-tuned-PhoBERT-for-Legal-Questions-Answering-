@@ -146,13 +146,14 @@ class PostgresRepository:
             return [_message(row) for row in (await session.execute(statement)).scalars()]
 
     async def recent_totals_ms(self, n: int) -> list[float]:
-        """`ms_total` of the latest `n` completed, non-cached answers (for `eta_seconds`, contract 8.9)."""
+        """`ms_total` of the latest `n` completed, non-cached, non-small-talk answers (`eta_seconds`, contract 8.9)."""
         statement = (
             select(Message.ms_total)
             .where(
                 Message.role == "assistant",
                 Message.state == "completed",
                 Message.cache_hit.is_(False),
+                Message.status.is_distinct_from("chitchat"),
                 Message.ms_total.is_not(None),
             )
             .order_by(Message.seq.desc())

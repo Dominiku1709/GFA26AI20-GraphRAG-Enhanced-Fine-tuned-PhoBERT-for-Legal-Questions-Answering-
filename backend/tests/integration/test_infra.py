@@ -50,7 +50,7 @@ async def conn() -> AsyncIterator[AsyncConnection]:
 
 async def test_schema_is_migrated(conn: AsyncConnection) -> None:
     version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0003"
+    assert version == "0004"
     assert (await conn.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'"))).scalar_one()
     tables = set((await conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))).scalars())
     assert {"users", "conversations", "messages", "feedback", "passages"} <= tables

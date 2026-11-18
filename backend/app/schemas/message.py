@@ -28,6 +28,7 @@ class AnswerStatus(StrEnum):
     answered = "answered"
     fallback = "fallback"
     refused = "refused"
+    chitchat = "chitchat"  # v2.1.0: small talk, fixed reply (PRD appendix D)
 
 
 class SendMessageRequest(ApiModel):

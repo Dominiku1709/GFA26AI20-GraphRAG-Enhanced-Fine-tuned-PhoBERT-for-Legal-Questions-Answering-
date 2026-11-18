@@ -62,7 +62,7 @@ class Message(Base):
     __table_args__ = (
         CheckConstraint("role IN ('user', 'assistant')", name="role"),
         CheckConstraint("state IN ('pending', 'completed', 'failed')", name="state"),
-        CheckConstraint("status IN ('answered', 'fallback', 'refused')", name="status"),
+        CheckConstraint("status IN ('answered', 'fallback', 'refused', 'chitchat')", name="status"),
         CheckConstraint("generator IN ('llm', 'extractive')", name="generator"),
     )
 
