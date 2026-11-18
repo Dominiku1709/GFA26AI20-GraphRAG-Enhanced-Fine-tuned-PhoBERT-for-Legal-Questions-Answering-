@@ -1,8 +1,8 @@
-# API Contract v2.0.0 — GraphRAG-PhoBERT-LegalQA
+# API Contract v2.1.0 — GraphRAG-PhoBERT-LegalQA
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
+| Phiên bản contract | 2.1.0 (2026-11-18): thêm trạng thái `chitchat` cho câu xã giao. Bản trước: 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
 | Nguồn chuẩn | `contract/openapi.yaml` (OpenAPI 3.1) |
 | Ví dụ | `contract/examples/` — mọi file đã được kiểm khớp schema (`validate_examples.py`) |
 | Thay thế | PRD mục 10 (PRD giờ chỉ trỏ về đây) |
@@ -108,6 +108,8 @@ Frontend                                   Backend
 Nếu lỗi sau khi stream đã mở: `message.created → status… → error` rồi đóng (không có `done`).
 Ví dụ thật: `examples/sse_answered.txt` (có GraphRAG), `examples/sse_fallback.txt` (sinh lại rồi dự phòng), `examples/sse_error.txt`.
 
+**Câu xã giao** (v2.1.0, quy tắc 8.17): sau rate limit, không qua cache / hàng đợi / engine, không có `status`: `message.created → answer (status = chitchat) → done`. Ví dụ: `examples/sse_chitchat.txt`.
+
 ### 4.3 Định dạng khung SSE
 ```
 event: status
@@ -201,13 +203,14 @@ Lỗi riêng của `/auth/*` (không xuất hiện ở endpoint #11): `INVALID_C
 | `completed` | `answered` | Câu trả lời bình thường |
 | `completed` | `fallback` | Nhãn "Trích nguyên văn" (câu trả lời là các đoạn luật ghép lại, không diễn đạt lại) |
 | `completed` | `refused` | Nhãn "Không tìm thấy căn cứ"; `citations` rỗng |
+| `completed` | `chitchat` | (v2.1.0) Tin nhắn thường: **không** nhãn trạng thái, không chip/thẻ căn cứ, không thêm câu miễn trừ, không panel gỡ lỗi; vẫn cho 👍/👎. `citations` rỗng; `generator`, `as_of`, `usage`, `debug` = `null` |
 
 Thêm: `partial_refusal = true` → nhãn "Trả lời một phần"; `system_warnings` không rỗng → banner vàng hiện `message`; `effective_note` khác rỗng → khung lưu ý **phía trên** câu trả lời; `cache_hit = true` → (tuỳ chọn) biểu tượng ⚡.
 
 ### 5.2 Mã trích dẫn trong `content`
 - `content` chứa mã dạng `[ND332_2026.D9.K5]`; đôi khi LLM gộp nhiều mã trong một ngoặc `[A; B]`.
 - Cách xử lý: tìm `\[([^\[\]]+)\]`, tách theo `;` hoặc `,`, giữ token nào **có trong `citations[].id`** → thay bằng chip bấm được (mở thẻ căn cứ / gọi `/units/{id}`). Token không khớp thì để nguyên chữ.
-- `content` **đã có sẵn câu miễn trừ** ở cuối (trừ khi `refused`) — không thêm lần nữa. Văn bản cố định lấy ở `/meta.texts`.
+- `content` **đã có sẵn câu miễn trừ** ở cuối (trừ khi `refused` hoặc `chitchat`) — không thêm lần nữa. Văn bản cố định lấy ở `/meta.texts`.
 
 ### 5.3 Thẻ căn cứ (`citations[]`)
 Hiển thị `location`, `document_short_title`, `text`, `status`, `effective_from`. Nếu `source = graph` thì thêm nhãn "Từ đồ thị tri thức" và câu lý do:
@@ -238,7 +241,7 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 
 | Enum | Giá trị → nhãn tiếng Việt |
 |---|---|
-| `AnswerStatus` | `answered` Đã trả lời · `fallback` Trích nguyên văn · `refused` Không tìm thấy căn cứ |
+| `AnswerStatus` | `answered` Đã trả lời · `fallback` Trích nguyên văn · `refused` Không tìm thấy căn cứ · `chitchat` Câu xã giao (v2.1.0, không hiện nhãn) |
 | `MessageState` | `pending` Đang xử lý · `completed` Hoàn tất · `failed` Lỗi |
 | `Generator` | `llm` Mô hình ngôn ngữ (Qwen3.5-4B) · `extractive` Trích nguyên văn |
 | `CitationSource` | `first_stage` Tìm trực tiếp · `graph` Đồ thị tri thức |
@@ -312,6 +315,7 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 14. **Hai secret:** token người dùng và token admin ký bằng hai secret khác nhau; token loại này gửi tới endpoint của loại kia → `401 UNAUTHORIZED`.
 15. **Rate limit:** câu hỏi theo `user_id`; `/auth/login` theo username; `/auth/register` theo IP, chỉ là bộ đếm Redis TTL 60 giây, **không ghi IP vào DB hay log**. Vượt → `429 RATE_LIMITED` + `Retry-After`.
 16. **`/documents/{doc_id}/outline`:** cây Chương → Mục → Điều dựng từ corpus (`chuong`/`muc`/`dieu`), con xếp theo thứ tự trong văn bản; không gồm Khoản/Điểm. Gốc là các Chương, hoặc các Điều với văn bản không chia chương. Văn bản không tồn tại hoặc `has_full_text = false` → `404 NOT_FOUND`.
+17. **Câu xã giao (v2.1.0, PRD phụ lục D):** cả câu (sau khi bỏ dấu, dấu câu, từ đệm ở hai đầu) khớp danh sách cố định (chào hỏi, hỏi về hệ thống, cảm ơn, tạm biệt) hoặc không có chữ/số nào ⇒ trả lời soạn sẵn, `status = chitchat`. Vẫn tính rate limit; không cache, không hàng đợi (không `BUSY`), không engine/LLM, không tính vào ETA. Câu còn nội dung khác ("xin chào, cho hỏi…") đi luồng thường. `AdminStats.questions.chitchat` đếm riêng; câu xã giao không tính vào mọi số khác của `AdminStats`.
 
 ---
 
@@ -353,7 +357,7 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
   - `reason` của các đoạn đồ thị được tính lại bằng `build_context` và **khớp đúng ngữ cảnh** đã ghi trong kết quả Ch.19.
   - `timings_ms` / `usage` lấy từ lần chạy dev Ch.19 trên Kaggle (`keep_alive = 0`, nạp lại model mỗi câu) → trên máy demo với `keep_alive = 30m` thời gian sẽ khác. Số tham khảo chính thức là của test Ch.21 (mục 4.5).
   - `eta_seconds` trong `sse_answered.txt` tính theo công thức mục 8.9 với trung bình 14,19 giây của test Ch.21.
-- **Minh hoạ** (không phải số liệu thật): `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
+- **Minh hoạ** (không phải số liệu thật): `assistant_message_chitchat.json`, `sse_chitchat.txt` (nội dung là câu soạn sẵn thật của nhóm `greeting`), `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
 
 ---
 
@@ -364,7 +368,7 @@ pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
 openapi-spec-validator contract/openapi.yaml
 python contract/validate_examples.py .        # chạy ở thư mục gốc repo
 ```
-Trạng thái lúc phát hành v2.0.0: spec hợp lệ (`openapi-spec-validator` 0.9.0); **67 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi**.
+Trạng thái lúc phát hành v2.1.0: **71 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
 
 ---
 
@@ -372,6 +376,7 @@ Trạng thái lúc phát hành v2.0.0: spec hợp lệ (`openapi-spec-validator`
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.1.0 | 2026-11-18 | Câu xã giao (PRD 2.2.0 phụ lục D, D31). Thêm `AnswerStatus.chitchat`, `AdminStats.questions.chitchat` (bắt buộc; `total` và các số khác không gồm câu xã giao); quy tắc 8.17; luồng SSE ngắn ở 4.2; ví dụ `assistant_message_chitchat.json`, `sse_chitchat.txt`. Không thêm/bớt endpoint, request không đổi. **Frontend phải hiểu giá trị enum mới** (mục 5.1). Nhánh tình huống (PRD phụ lục B) dời sang v2.2.0 |
 | 2.0.0 | 2026-11-06 | **Breaking change** (`docs/PRD_FRONTEND.md` phụ lục A). Bỏ định danh ẩn danh `X-Client-Id` (security scheme `ClientId`, mã `CLIENT_ID_REQUIRED`, response `ClientIdRequired`, ví dụ `error_client_id_required.json`). Thay bằng tài khoản người dùng (tên đăng nhập + mật khẩu) và JWT Bearer `UserBearer`, là security mặc định; `/documents`, `/units/*` giờ cũng phải đăng nhập. Mọi endpoint người dùng khai báo `401 Unauthorized` thay cho `400`. Thêm 4 endpoint `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /documents/{doc_id}/outline`; 6 schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`; mã `USERNAME_TAKEN` (409). Quy tắc mục 7.1, 8.12–8.16; CORS bỏ `X-Client-Id`, thêm `X-Request-Id`. Endpoint admin, SSE và các schema còn lại không đổi. **Backend phải đổi theo** (bảng `users`, `conversations.user_id`, router `/auth`, outline): việc của nhánh backend, theo phụ lục C của PRD frontend |
 | 1.1.0 | 2026-11-05 | Theo báo cáo Ch.21–22. Thêm: `SseStatus.eta_seconds`; `AdminStats.graph` (tần suất GraphRAG vào ngữ cảnh / được trích); `Meta.prompt_sha`. Đổi công thức `config_version` dùng `prompt_sha` thay chuỗi "v2" (giá trị `5fcd7fa00dba` → `b4c24a0975c8`). Ghi thời gian tham khảo của test chính thức; quy tắc không lọc mã thừa. Không thêm/bớt endpoint; tương thích ngược (chỉ thêm trường) |
 | 1.0.0 | 2026-11-04 | Bản đầu. So với PRD v1.0 mục 10: enum tiếng Anh (`in_force`/`expired`, `direction`); thêm `refused`, `partial_refusal`, `self_written_refusal` vào check + `partial_refusal` cấp ngoài; `warnings` cấp ngoài → `system_warnings` dạng `{code, message}`; thêm `GET /conversations/{id}/messages/{mid}`, `DELETE /messages/{mid}/feedback`; thêm `state` (pending/completed/failed) cho tin nhắn trả lời; thêm stage `expanding_graph`, `queued` kèm vị trí; thêm `timings_ms.queue_wait`; thêm 4 endpoint admin (phương án B, mỗi admin một tài khoản); `debug` có thể lấy lại qua `include_debug`; chỉ định rõ `CheckIssue`, E8, W4 |

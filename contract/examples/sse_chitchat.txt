@@ -1,0 +1,9 @@
+event: message.created
+data: {"user_message": {"id": "90fb5980-72b6-50b3-91c2-593e7cfe28ea", "conversation_id": "cd217e99-0a12-58be-9673-b36f362bdee3", "role": "user", "content": "Xin chào!", "created_at": "2026-10-01T09:20:00.000Z"}, "assistant_message_id": "ce3233ba-d38d-5915-8222-d9b5ed10b2dd"}
+
+event: answer
+data: {"id": "ce3233ba-d38d-5915-8222-d9b5ed10b2dd", "conversation_id": "cd217e99-0a12-58be-9673-b36f362bdee3", "role": "assistant", "reply_to": "90fb5980-72b6-50b3-91c2-593e7cfe28ea", "state": "completed", "status": "chitchat", "generator": null, "content": "Xin chào! Tôi là LegalQA, trợ lý tra cứu pháp luật Việt Nam về bảo vệ dữ liệu cá nhân và an ninh mạng. Bạn hãy đặt câu hỏi cụ thể, ví dụ: “Dữ liệu cá nhân nhạy cảm gồm những gì?” hoặc “Doanh nghiệp phải thông báo vi phạm dữ liệu cá nhân trong bao lâu?”", "effective_note": "", "partial_refusal": false, "as_of": null, "citations": [], "system_warnings": [], "cache_hit": false, "usage": null, "timings_ms": {"queue_wait": 0.0, "retrieval": 0.0, "total": 3.1}, "feedback": null, "error": null, "debug": null, "created_at": "2026-10-01T09:20:00.020Z", "completed_at": "2026-10-01T09:20:00.024Z"}
+
+event: done
+data: {"assistant_message_id": "ce3233ba-d38d-5915-8222-d9b5ed10b2dd", "timings_ms": {"queue_wait": 0.0, "retrieval": 0.0, "total": 3.1}}
+

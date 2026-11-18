@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GraphRAG-PhoBERT-LegalQA API
-  version: 2.0.0
+  version: 2.1.0
   summary: Legal QA over Vietnam's Personal Data Protection Law and Cybersecurity Law, with verified citations.
   description: |
     Contract v2 between the frontend and the serving backend. This file is the source of truth:
@@ -896,11 +896,13 @@ components:
       enum: [pending, completed, failed]
     AnswerStatus:
       type: string
-      enum: [answered, fallback, refused]
+      enum: [answered, fallback, refused, chitchat]
       description: |
         `answered`: LLM answer that passed citation verification.
         `fallback`: verbatim quotes (LLM failed verification twice, `extractive` chosen, or LLM unavailable).
         `refused`: no legal basis found in the corpus.
+        `chitchat` (v2.1.0): small talk ("xin chào", "bạn là ai", "cảm ơn"...) answered with a fixed reply, without
+        the engine: no citations, no disclaimer added, `generator`, `as_of`, `usage` and `debug` are null.
     UserMessage:
       type: object
       required: [id, conversation_id, role, content, created_at]
@@ -946,13 +948,13 @@ components:
           description: Null unless `state = completed`.
           anyOf: [{ $ref: "#/components/schemas/AnswerStatus" }, { type: "null" }]
         generator:
-          description: Generator actually used (may differ from the request, see `system_warnings`). Null while pending.
+          description: Generator actually used (may differ from the request, see `system_warnings`). Null while pending and for `chitchat`.
           anyOf: [{ $ref: "#/components/schemas/Generator" }, { type: "null" }]
         content:
           type: [string, "null"]
           description: |
             Final verified answer (Vietnamese). Every claim carries citation markers such as `[ND332_2026.D9.K5]`
-            that match `citations[].id`. Ends with the disclaimer except for refusals. Null unless completed.
+            that match `citations[].id`. Ends with the disclaimer except for refusals and `chitchat`. Null unless completed.
         effective_note:
           type: string
           description: Note shown above the answer when the question mentions an expired document; empty string otherwise.
@@ -966,7 +968,7 @@ components:
         citations:
           type: array
           items: { $ref: "#/components/schemas/Citation" }
-          description: Cited units in order of first appearance. Empty for refusals and while pending.
+          description: Cited units in order of first appearance. Empty for refusals, `chitchat` and while pending.
         system_warnings:
           type: array
           items: { $ref: "#/components/schemas/SystemWarning" }
@@ -1306,16 +1308,19 @@ components:
             to: { type: string, format: date }
         questions:
           type: object
-          required: [total, answered, fallback, refused, failed, partial_refusal, cache_hits]
+          required: [total, answered, fallback, refused, failed, partial_refusal, cache_hits, chitchat]
           additionalProperties: false
           properties:
-            total: { type: integer }
+            total: { type: integer, description: "Legal questions only: `chitchat` replies are not counted here." }
             answered: { type: integer }
             fallback: { type: integer }
             refused: { type: integer }
             failed: { type: integer }
             partial_refusal: { type: integer }
             cache_hits: { type: integer }
+            chitchat:
+              type: integer
+              description: Small-talk replies (v2.1.0). Excluded from every other number of `AdminStats`.
         generator:
           type: object
           required: [llm, extractive]
