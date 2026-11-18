@@ -63,6 +63,8 @@ ANSWERS: dict[str, dict[str, Any]] = {
     ),
     "failed": dict(state="failed", error={"code": "INTERNAL", "message": "x"}),
     "pending": dict(state="pending"),
+    # small talk: only `questions.chitchat` counts it (PRD appendix D)
+    "chitchat": dict(state="completed", status="chitchat", ms_total=3, ms_retrieval=0, ms_queue_wait=0),
 }  # fmt: skip
 
 
@@ -102,6 +104,7 @@ async def fx() -> AsyncIterator[Fixture]:
 
 
 async def test_stats_match_hand_counts(fx: Fixture) -> None:
+    await fx.repo.upsert_feedback(fx.ids["chitchat"], 1, None, T0 + timedelta(hours=3))  # not counted either
     stats = (await fx.stats.stats(date(2001, 1, 1), date(2001, 1, 31), date(2001, 1, 31))).model_dump(
         mode="json", by_alias=True
     )
@@ -109,6 +112,7 @@ async def test_stats_match_hand_counts(fx: Fixture) -> None:
     assert stats["period"] == {"from": "2001-01-01", "to": "2001-01-31"}
     assert stats["questions"] == {
         "total": 5, "answered": 2, "fallback": 1, "refused": 1, "failed": 1, "partial_refusal": 1, "cache_hits": 1,
+        "chitchat": 1,
     }  # fmt: skip
     assert stats["generator"] == {"llm": 3, "extractive": 1}
     assert stats["feedback"] == {"up": 1, "down": 1}

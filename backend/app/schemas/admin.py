@@ -60,6 +60,7 @@ class StatsQuestions(ApiModel):
     failed: int
     partial_refusal: int
     cache_hits: int
+    chitchat: int  # v2.1.0: small talk, excluded from every other number
 
 
 class StatsGenerator(ApiModel):

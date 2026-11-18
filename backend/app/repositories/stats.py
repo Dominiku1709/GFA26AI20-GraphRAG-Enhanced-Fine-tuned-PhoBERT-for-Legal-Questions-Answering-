@@ -3,6 +3,7 @@
 Statistics cover the assistant messages created in [start, end) (UTC); pending ones are not counted yet.
 * questions / generator / graph / check_issues: completed (+ failed for `total`) answers, cache hits included.
 * tokens: answers with at least one LLM call. latency_ms and llm_calls_avg: completed answers not served from cache.
+* small talk (`status = chitchat`, PRD appendix D): only `chitchat` counts it; every other number leaves it out.
 """
 
 from datetime import datetime
@@ -50,8 +51,10 @@ SELECT
     avg(m.llm_calls) FILTER (WHERE m.state = 'completed' AND NOT m.cache_hit)         AS llm_calls_avg
 FROM messages m
 LEFT JOIN feedback f ON f.message_id = m.id
-WHERE {_PERIOD}
+WHERE {_PERIOD} AND m.status IS DISTINCT FROM 'chitchat'
 """)
+
+_CHITCHAT = text(f"SELECT count(*) FROM messages m WHERE {_PERIOD} AND m.status = 'chitchat'")
 
 _CHECK_ISSUES = text(f"""
 SELECT issue ->> 'code' AS code, count(*) AS n
@@ -85,9 +88,10 @@ class StatsRepository:
         """(one row of counters / averages / percentiles, {issue code: count})."""
         params = {"start": start, "end": end}
         async with self._sessions() as session:
-            row = (await session.execute(_SUMMARY, params)).mappings().one()
+            row = dict((await session.execute(_SUMMARY, params)).mappings().one())
+            row["chitchat"] = (await session.execute(_CHITCHAT, params)).scalar_one()
             issues = (await session.execute(_CHECK_ISSUES, params)).all()
-        return dict(row), {code: n for code, n in issues}
+        return row, {code: n for code, n in issues}
 
     async def feedback(
         self, score: int | None, limit: int, after: tuple[datetime, UUID] | None
