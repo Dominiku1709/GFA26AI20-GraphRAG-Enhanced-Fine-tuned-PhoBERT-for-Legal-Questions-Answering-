@@ -427,3 +427,39 @@ Người dùng duyệt qua chat ("okay làm đi, chọn (a)"). Không đổi con
 - `.env` đang `QA_MODE=mock`, `APP_ENV=dev`: muốn chạy thật bằng Docker phải đổi 2 dòng này (hoặc dùng override).
 - Tài khoản thử mới `dod.docker.*`: đã nằm trong lệnh dọn của RUNBOOK mục 4.
 - Phần frontend (bỏ 2 `test.fixme`, ký 7.4/7.5) thuộc chat frontend.
+
+## X1 — Câu xã giao, contract v2.1.0 (2026-11-18) — DoD đạt, chờ sign-off
+Nguyên nhân: hỏi "xin chào" trên bản Docker thì nhận một câu trả lời về giấy phép ở NĐ 332/2026, gắn nhãn "Đã kiểm tra trích dẫn". Engine (đóng băng) không có cổng chặn theo độ liên quan nên vẫn truy hồi 6 đoạn; Qwen tóm tắt các đoạn đó; bước kiểm tra trích dẫn chỉ kiểm mã, không kiểm câu trả lời có khớp câu hỏi hay không.
+Người dùng đã duyệt qua chat: cách "A + G" (luật cố định ở service + gợi ý ở giao diện); phương án (ii), tức trạng thái riêng `chitchat`; có nhóm câu không có chữ; có câu "luật sư / người thật" trong nhóm hỏi về hệ thống; giữ nguyên câu trả lời nháp; vẫn cho bấm 👍/👎. Ngoài PRD 2.1 ⇒ ghi thành PRD 2.2.0 (D31, phụ lục D, session X1).
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| X1.1 PRD 2.2.0: D31, phụ lục D, session X1; nhánh tình huống dời sang contract v2.2.0 | `1449422` |
+| X1.2 Contract v2.1.0: `AnswerStatus.chitchat`, `AdminStats.questions.chitchat`, quy tắc 8.17, luồng SSE ngắn, ví dụ `assistant_message_chitchat.json` + `sse_chitchat.txt`. `validate_examples.py`: 71 payload, 0 lỗi; `openapi-spec-validator`: OK | `0fd90cd` |
+| X1.3 `app/services/small_talk.py`: 5 nhóm (`greeting`, `about`, `thanks`, `goodbye`, `empty`), khớp cả câu sau khi bỏ dấu và từ đệm ở hai đầu. 32 test; **50 câu `qa_dev` không câu nào khớp** | `60edb67` |
+| X1.4 `QaService`: câu xã giao đi sau rate limit, bỏ qua cache / `BUSY` / hàng đợi / engine, lưu như tin nhắn thường. Migration 0004 cho ràng buộc `status` (đã thử downgrade/upgrade). Bỏ khỏi ETA. 4 test API | `987f50a` |
+| X1.5 `/admin/stats`: `questions.chitchat` đếm riêng; mọi số khác bỏ câu xã giao (kể cả phản hồi). Test tích hợp có hàng `chitchat` kèm phản hồi | `dfc8500` |
+
+Câu "bạn là ai" ghi **12 văn bản đang có hiệu lực** (đếm văn bản có toàn văn từ `/documents`), không ghi "16 văn bản" như bản nháp, vì 4 văn bản hết hiệu lực chỉ có metadata.
+
+### DoD
+- [x] Đủ 5 nhóm của D.1; "xin chào, cho hỏi…" vẫn vào engine (test API và Docker).
+- [x] Engine không đổi (`git diff` rỗng ở `app/engine`, `data/config`); **parity 50/50 ĐẠT** (Neo4j).
+- [x] Chạy thử Docker chế độ thật qua nginx: 6 câu xã giao trả lời trong khoảng 0,05 s, đúng thứ tự `message.created → answer → done`; câu có lời chào kèm câu hỏi được trả lời bằng LLM (12 s, có trích dẫn).
+- [ ] Frontend hiển thị `chitchat` và phần G: việc của chat frontend (PRD D.5).
+
+### Kết quả kiểm tra
+`ruff check`, `ruff format --check`: sạch. `pytest -m "not integration and not parity"`: 322 passed. `pytest -m integration`: 26 passed (sau `alembic upgrade head` lên 0004). Parity: ĐẠT.
+
+### Vấn đề tồn đọng
+- **Frontend chưa hiểu `chitchat`.** Cho tới khi chat frontend cập nhật lên contract v2.1.0, giao diện có thể hiện sai câu xã giao. Kiểu TypeScript sinh từ contract cũ không có giá trị này.
+- DB demo phải chạy `alembic upgrade head` (lên 0004) trước khi chạy bản mới; nếu không, lưu câu xã giao sẽ lỗi ràng buộc.
+- Câu vu vơ ngoài danh sách ("hôm nay ăn gì") và câu hỏi luật ngoài phạm vi vẫn qua engine, có thể nhận câu trả lời gượng. Đây là hạn chế cần ghi trong luận văn (D.6).
+- Tài khoản thử mới `dod.x1.*` đã nằm trong lệnh dọn của RUNBOOK mục 4.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- So khớp câu xã giao theo embedding (dùng lại PhoBERT) nếu thấy danh sách cố định bỏ sót nhiều cách nói.
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
