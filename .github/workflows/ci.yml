@@ -74,6 +74,14 @@ jobs:
           npm run gen:mock-corpus
           npm run test:e2e
 
+      - name: Playwright traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-msw
+          path: frontend/test-results/
+          retention-days: 7
+
       - name: Build without MSW
         run: |
           npm run build
@@ -108,3 +116,11 @@ jobs:
 
       - name: E2E (Playwright + backend mock)
         run: npm run test:e2e:backend
+
+      - name: Playwright traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-backend
+          path: frontend/test-results/
+          retention-days: 7
