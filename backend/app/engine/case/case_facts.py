@@ -21,9 +21,9 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from llm_backends import LLMError, parse_json  # noqa: E402
-from text_norm import normalize_text  # noqa: E402
+# Pha A (PRD 8.7.2): package-relative imports instead of sys.path
+from ..llm_backends import LLMError, parse_json  # noqa: E402
+from ..text_norm import normalize_text  # noqa: E402
 
 SCHEMA = {
     "vai_tro": ["ben_kiem_soat", "ben_xu_ly", "ben_thu_ba", "co_quan_nha_nuoc", "chu_the_du_lieu", "khong_ro"],
@@ -214,7 +214,7 @@ def _pham_vi_regex():
           du lieu ca nhan, he thong thong tin, khong gian mang...) - qua chung de gan nhan nhung DUNG de nhan pham vi;
       (3) tu vung chung cua nguoi hoi ve du lieu / mang (danh sach _CHUNG ben duoi, theo dac ta S6 muc 4.2).
     Khong lay nhan CHU_THE/CO_QUAN (vd "tre em", "nguoi lao dong", "chinh phu") vi xuat hien ca o cau ngoai pham vi."""
-    from ner_rules import GAZETTEER
+    from ..ner_rules import GAZETTEER
     terms = set()
     for ten, (nhan, khac) in GAZETTEER.items():
         if nhan == "KHAI_NIEM":

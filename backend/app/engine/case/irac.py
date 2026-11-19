@@ -17,9 +17,9 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from case_facts import nhan_vn, nhan_vn_list  # noqa: E402
-from citation_check import CITE, check  # noqa: E402
+# Pha A (PRD 8.7.2): package-relative imports instead of sys.path
+from .case_facts import nhan_vn, nhan_vn_list  # noqa: E402
+from ..citation_check import CITE, check  # noqa: E402
 
 LABELS = ["vi_pham", "khong_vi_pham", "phai_thuc_hien", "can_them_thong_tin", "ngoai_pham_vi"]
 VERDICTS = ["ĐÁP ỨNG", "KHÔNG ĐÁP ỨNG", "CHƯA RÕ"]

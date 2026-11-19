@@ -29,6 +29,8 @@ REFERENCE_FIELDS = frozenset(
 )
 PARITY_QUESTIONS = 50
 ENGINE_COMMIT_SUBJECT = "chore(engine): vendor frozen engine source"
+CASE_COMMIT_SUBJECT = "chore(engine): vendor case-reasoning source (Ch.20B)"  # PRD 3, C2
+CASE_SAMPLE_LINES = {"cases_mau.jsonl": 16, "mock_llm.jsonl": 10}
 MANIFEST_NAME = "manifest.json"
 _CHECKSUM_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 _SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"}
@@ -240,29 +242,43 @@ def find_forbidden_test_files(repo_dir: Path) -> list[CheckResult]:
     return found
 
 
-def verify_engine_vendored(repo_dir: Path, engine_dir: Path) -> list[CheckResult]:
+def verify_engine_vendored(
+    repo_dir: Path, engine_dir: Path, subject: str = ENGINE_COMMIT_SUBJECT, name: str = "engine"
+) -> list[CheckResult]:
     sources = [p for p in engine_dir.glob("*.py") if p.name != "__init__.py"] if engine_dir.is_dir() else []
     try:
         run = subprocess.run(
-            ["git", "log", "--fixed-strings", "--format=%h %s", f"--grep={ENGINE_COMMIT_SUBJECT}"],
+            ["git", "log", "--fixed-strings", "--format=%h %s", f"--grep={subject}"],
             cwd=repo_dir,
             capture_output=True,
             text=True,
             encoding="utf-8",
         )
     except OSError as exc:
-        return [CheckResult("error", "engine", f"không chạy được git: {exc}")]
+        return [CheckResult("error", name, f"không chạy được git: {exc}")]
     if run.returncode != 0 and "does not have any commits" not in run.stderr:
-        return [CheckResult("error", "engine", f"git log lỗi: {run.stderr.strip()[:200]}")]
+        return [CheckResult("error", name, f"git log lỗi: {run.stderr.strip()[:200]}")]
     log = run.stdout.strip()
-    commit = next((line for line in log.splitlines() if line.split(" ", 1)[-1] == ENGINE_COMMIT_SUBJECT), None)
+    commit = next((line for line in log.splitlines() if line.split(" ", 1)[-1] == subject), None)
     if commit is None:
-        return [CheckResult("missing", "engine", f"chưa có commit '{ENGINE_COMMIT_SUBJECT}'")]
+        return [CheckResult("missing", name, f"chưa có commit '{subject}'")]
     if not sources:
-        return [
-            CheckResult("error", "engine", f"có commit {commit.split()[0]} nhưng backend/app/engine/ không có file .py")
-        ]
-    return [CheckResult("ok", "engine", f"commit {commit.split()[0]}, {len(sources)} file .py")]
+        return [CheckResult("error", name, f"có commit {commit.split()[0]} nhưng {engine_dir.name}/ không có file .py")]
+    return [CheckResult("ok", name, f"commit {commit.split()[0]}, {len(sources)} file .py")]
+
+
+def verify_case_samples(case_dir: Path) -> list[CheckResult]:
+    """Case-branch samples (PRD 3, smoke test only): present with the expected number of lines."""
+    results = []
+    for file, expected in CASE_SAMPLE_LINES.items():
+        path = case_dir / file
+        if not path.is_file():
+            results.append(CheckResult("missing", f"tests/case/{file}"))
+            continue
+        lines = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+        status = "ok" if lines == expected else "error"
+        results.append(CheckResult(status, f"tests/case/{file}", f"{lines} dòng (cần {expected})"))
+    return results
 
 
 def quick_check(data_dir: Path, artifacts_dir: Path, encoder: str) -> list[CheckResult]:
@@ -275,6 +291,8 @@ def quick_check(data_dir: Path, artifacts_dir: Path, encoder: str) -> list[Check
 # ---------------------------------------------------------------------- prompt_sha / config_version (contract 8.6)
 EXPECTED_PROMPT_SHA = "b1907aa72cee"
 EXPECTED_CONFIG_VERSION = "b4c24a0975c8"
+EXPECTED_CASE_PROMPT_SHAS = ("c5671abff418", "df4fa4223d7a")  # SYSTEM_FACTS, SYSTEM_IRAC at a09a0c2 (PRD 8.7.5)
+EXPECTED_CASE_CONFIG_VERSION = "c8aac2245fe4"
 
 
 def prompt_sha(system_prompt: str) -> str:
@@ -286,3 +304,8 @@ def config_version(retrieval_json: Path, prompt_sha_: str, llm_digest: str) -> s
     """First 12 hex chars of sha256(bytes(retrieval.json) + "\n" + prompt_sha + "\n" + LLM digest)."""
     payload = retrieval_json.read_bytes() + b"\n" + prompt_sha_.encode() + b"\n" + llm_digest.encode()
     return hashlib.sha256(payload).hexdigest()[:12]
+
+
+def case_config_version(config_version_: str, sha_facts: str, sha_irac: str) -> str:
+    """PRD 8.7.5: first 12 hex chars of sha256(config_version + "\n" + sha_facts + "\n" + sha_irac)."""
+    return hashlib.sha256(f"{config_version_}\n{sha_facts}\n{sha_irac}".encode()).hexdigest()[:12]

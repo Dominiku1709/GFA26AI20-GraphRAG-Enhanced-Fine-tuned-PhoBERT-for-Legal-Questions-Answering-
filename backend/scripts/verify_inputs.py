@@ -14,10 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import BACKEND_DIR, REPO_DIR, get_settings  # noqa: E402
 from app.core.integrity import (  # noqa: E402
+    CASE_COMMIT_SUBJECT,
     CheckResult,
     find_forbidden_test_files,
     quick_check,
     verify_artifacts,
+    verify_case_samples,
     verify_data,
     verify_engine_vendored,
     verify_parity_inputs,
@@ -56,6 +58,11 @@ def main() -> int:
             ("Artifacts (artifacts/manifest.json)", verify_artifacts(settings.artifacts_dir, encoder)),
             ("Đầu vào parity", verify_parity_inputs(BACKEND_DIR / "tests" / "parity")),
             ("Mã nguồn engine vendored", verify_engine_vendored(REPO_DIR, BACKEND_DIR / "app" / "engine")),
+            (
+                "Nhánh tình huống vendored",
+                verify_engine_vendored(REPO_DIR, BACKEND_DIR / "app" / "engine" / "case", CASE_COMMIT_SUBJECT, "case")
+                + verify_case_samples(BACKEND_DIR / "tests" / "case"),
+            ),
             ("Không có qa_test*", find_forbidden_test_files(REPO_DIR) or [CheckResult("ok", "không tìm thấy")]),
         ]
         ok = all([report(title, results) for title, results in sections])

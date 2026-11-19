@@ -170,3 +170,22 @@ def test_prompt_sha_and_config_version_of_frozen_inputs() -> None:
     settings = get_settings()
     retrieval = settings.data_dir / "config" / "retrieval.json"
     assert config_version(retrieval, sha, settings.llm_model_digest) == EXPECTED_CONFIG_VERSION
+
+
+def test_case_prompt_shas_and_case_config_version() -> None:
+    from app.core.config import BACKEND_DIR
+    from app.core.integrity import (
+        EXPECTED_CASE_CONFIG_VERSION,
+        EXPECTED_CASE_PROMPT_SHAS,
+        EXPECTED_CONFIG_VERSION,
+        case_config_version,
+        prompt_sha,
+        verify_case_samples,
+    )
+    from app.engine.case.case_facts import SYSTEM_FACTS
+    from app.engine.case.irac import SYSTEM_IRAC
+
+    shas = (prompt_sha(SYSTEM_FACTS), prompt_sha(SYSTEM_IRAC))
+    assert shas == EXPECTED_CASE_PROMPT_SHAS
+    assert case_config_version(EXPECTED_CONFIG_VERSION, *shas) == EXPECTED_CASE_CONFIG_VERSION
+    assert {r.status for r in verify_case_samples(BACKEND_DIR / "tests" / "case")} == {"ok"}

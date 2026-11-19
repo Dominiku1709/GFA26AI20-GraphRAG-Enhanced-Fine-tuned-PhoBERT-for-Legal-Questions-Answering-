@@ -16,9 +16,9 @@ hoi va van ban luat. Chung duoc viet khi da xem 16 tinh huong mau -> phai do lai
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from graph_retrieval import expand  # noqa: E402
-from retrievers import rrf  # noqa: E402
+# Pha A (PRD 8.7.2): package-relative imports instead of sys.path
+from ..graph_retrieval import expand  # noqa: E402
+from ..retrievers import rrf  # noqa: E402
 
 Q_HANH_VI = {
     "thu_thap": "thu thập dữ liệu cá nhân phải được sự đồng ý của chủ thể dữ liệu cá nhân trước khi thu thập",
