@@ -1,9 +1,10 @@
-# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17) — ĐANG LÀM (chờ Docker cho 7.4, 7.5)
+# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — ĐANG LÀM (chờ Docker cho 7.4, 7.5)
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS7), 11.1, 11.3, 11.4, 12.1, 12.2. Code nằm trong `frontend/`, cộng thêm service `web` trong `docker-compose.yml` và job `frontend-e2e-backend` trong `.github/workflows/ci.yml` (chỉ thêm khối mới). Không sửa `backend/`: chỉ **chạy** backend chế độ mock để test.
 
 ## Quyết định của người dùng (2026-11-17)
 - Duyệt FS6. Duyệt danh sách việc FS7, kể cả việc thêm service `web` vào `docker-compose.yml` dùng chung.
+- 2026-11-19: contract lên v2.2.0 (backend X1 "câu xã giao" = v2.1.0, C1 "khung chế độ tình huống" = v2.2.0). Thêm việc **7.7 đồng bộ contract** vào FS7. **FS6b (giao diện tình huống) đợi backend** có ví dụ câu trả lời tình huống thật (C2/C3).
 
 ## Đã làm
 - **7.1** Ghép nối với backend `QA_MODE=mock`:
@@ -47,14 +48,20 @@
   - **Chưa build thử image**: Docker Desktop đang tắt.
 - **7.6** `frontend/README.md` viết lại: cài đặt, 3 cách chạy (`dev:mock`, `dev`, Docker), kịch bản mock (MSW và backend), đổi tên thương hiệu, bảng lệnh, xử lý sự cố.
 
+- **7.7** Đồng bộ contract v2.2.0:
+  - **7.7a** `gen:api`. Tin nhắn chờ (app và mock) có `mode: "lookup"`, `case_analysis: null`. Nhãn mới: bước `extracting_facts` ("Đang trích tình tiết của tình huống…"), nguồn `attached` ("Đính kèm theo quy tắc" / "Đính kèm"); thẻ căn cứ lấy nhãn nguồn theo `source`, không còn mặc định "Tìm trực tiếp". Panel kỹ thuật bỏ mục "Kiểm tra câu trả lời cuối" khi `debug.check = null`. `BUSY.details.eta_seconds` đã được xử lý từ FS4.
+  - **7.7b** Câu xã giao (`status = chitchat`, contract 5.1, quy tắc 8.17) hiện như tin nhắn thường: không nhãn, không dòng phụ (trước đó app ghi sai "Trích nguyên văn"), không thẻ căn cứ, không nút "Chi tiết kỹ thuật", vẫn có 👍/👎 và Sao chép. Dòng "Áp dụng pháp luật tại ngày…" bỏ qua câu không có `as_of`. MSW nhận diện vài câu chào / cảm ơn / tạm biệt (hoặc câu không có chữ, số) như backend, trả `sse_chitchat.txt`, trước mọi kịch bản trừ `rate_limited`. Có unit test.
+  - **7.7c** E2E "Xin chào!" chạy trên cả MSW và backend mock.
+  - Không làm giao diện tình huống (công tắc, thẻ IRAC…): thuộc FS6b. App không gửi `mode`, nên luôn ở chế độ tra cứu (contract quy tắc 8.18).
+
 ## Còn lại
 - **7.4**: build thử `docker compose --profile app up -d --build` rồi mở http://localhost:8080. Xem các bước xử lý có đổi theo thời gian thực qua nginx không (DoD), và console có lỗi CSP không.
 - **7.5**: chạy tay với backend thật trên máy demo (1 câu `llm`, 1 câu `extractive`). Cần Docker (PostgreSQL, Neo4j, Redis), Ollama và artifacts.
 
 ## Kiểm tra (2026-11-17)
-- `lint`, `prettier --check`, `typecheck`, `test` (55/55), `build`, `check:no-msw`, `check:csp` đều pass; `gen:api` không tạo diff.
-- `test:e2e` (MSW): **87/87** (29 kịch bản × 3 khổ, khoảng 2,7 phút).
-- `test:e2e:backend`: **69 qua, 18 bỏ qua** (6 kịch bản × 3 khổ):
+- Sau 7.7 (2026-11-19): `lint`, `prettier --check`, `typecheck`, `test` (56/56), `build`, `check:no-msw`, `check:csp` đều pass; `gen:api` không tạo diff với contract v2.2.0.
+- `test:e2e` (MSW): **90/90** (30 kịch bản × 3 khổ, khoảng 3 phút).
+- `test:e2e:backend`: **72 qua, 18 bỏ qua** (6 kịch bản × 3 khổ):
   - 3 kịch bản chỉ MSW có (`drop`, `rate_limited`, `not_ready`);
   - hết hạn phiên (sửa `lqa.mockdb`);
   - 2 `fixme` (E3 phần câu lý do/link Điều, E15) do backend mock thiếu unit.
