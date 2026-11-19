@@ -464,7 +464,7 @@ Câu "bạn là ai" ghi **12 văn bản đang có hiệu lực** (đếm văn b�
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-18 | Ghi chú: duyệt phần backend; phần hiển thị `chitchat` và gợi ý (D.5) do chat frontend làm.
 
-## R1 — Xuất kết quả trả lời ra JSON (2026-11-19) — DoD đạt, chờ sign-off
+## R1 — Xuất kết quả trả lời ra JSON (2026-11-19) — DoD đạt
 Người dùng muốn mỗi lần hỏi có kết quả lưu lại để xem, và mỗi lần chạy một bộ câu hỏi ra một file JSON. Rà repo: mọi câu hỏi và câu trả lời **đã lưu đủ** ở bảng `messages` (kể cả `analysis`, `context`, `check_result`, `first_draft`, token, thời gian, `config_version`); thứ còn thiếu là cách xem toàn bộ và xuất ra file. Người dùng chọn hướng A (script xuất từ DB, không đổi contract, không làm trang admin) ⇒ PRD 2.3.0 (D32, session R1).
 
 ### Đã làm
@@ -503,4 +503,4 @@ Người dùng muốn mỗi lần hỏi có kết quả lưu lại để xem, v�
 - Trang admin xem và tải câu trả lời (hướng B) khi có PRD host; cần thông báo lưu trữ trên giao diện nếu admin xem câu của người dùng thật.
 
 ### Sign-off
-- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt R1; chưa quyết sửa `contract/examples/meta.json` và xuất thêm Excel.
