@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.logging import JsonFormatter, _RequestIdFilter
 from tests.conftest import API
-from tests.helpers import example_json
+from tests.helpers import contract_spec, example_json
 
 
 def test_health_mock(client: TestClient) -> None:
@@ -31,7 +31,7 @@ def test_request_id_generated_and_echoed(client: TestClient) -> None:
 def test_meta(make_client: Callable[..., TestClient]) -> None:
     body = make_client(rate_limit_lookup="10/minute").get(f"{API}/meta").json()
     assert body["qa_mode"] == "mock"
-    assert body["api_version"] == "2.0.0"
+    assert body["api_version"] == contract_spec()["info"]["version"]  # X1 left it at 2.0.0
     assert body["prompt_sha"] == "b1907aa72cee"
     assert body["config_version"] == "b4c24a0975c8"
     assert body["limits"] == {"max_question_chars": 1000, "questions_per_minute": 10, "max_queue": 8}

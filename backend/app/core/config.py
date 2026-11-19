@@ -12,7 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
 
 APP_VERSION = "0.1.0"
-API_VERSION = "2.0.0"  # contract/openapi.yaml info.version
+API_VERSION = "2.1.0"  # contract/openapi.yaml info.version
 API_PREFIX = "/api/v1"
 
 MockScenarioName = Literal[
