@@ -614,8 +614,9 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 |---|---|
 | C1.1 | Áp dụng **phụ lục B** vào `contract/openapi.yaml` |
 | C1.2 | Ví dụ tình huống **chưa làm ở C1** (cần engine thật, D33): `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` ở **C2.7** (khung dự phòng, `llm = None`), `assistant_message_case_answered.json` + `sse_case_answered.txt` ở **C3.7** (lần chạy thật); **không** viết tay. C1 chỉ thêm ví dụ request `send_message_request_case.json` |
-| C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 6 (enum mới), 8 (quy tắc 12–15 ở B.6), 12 (dòng v2.2.0) |
+| C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 4.7 (`MODE_UNAVAILABLE`), 5.5 (hiển thị tình huống), 6 (enum mới), 8 (quy tắc 18–21 theo B.6), 12 (dòng v2.2.0) |
 | C1.4 | `openapi-spec-validator` + `validate_examples.py` |
+| C1.5 | Backend khớp contract ngay (không đánh dấu test "chờ C3"): `app/schemas/case.py` + trường mới; tra cứu trả `mode = lookup`, `case_analysis = null`; `/meta.case_analysis = null`; `mode = case_analysis` ⇒ 409 `MODE_UNAVAILABLE` tới khi xong C3 |
 
 **DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.0.0/v2.1.0; mục 12 ghi rõ thay đổi `Usage.llm_calls` (max 3) và `DebugInfo.check` (nullable) và ghi "ví dụ tình huống bổ sung ở C2.7, C3.7". Frontend chỉ dùng chế độ tình huống sau C3.
 
@@ -774,9 +775,9 @@ CaseCheckIssue: { required: [code, section, sentence_index, target, score, messa
 - `effective_note` của câu tình huống = cảnh báo hiệu lực của engine (S6), như tra cứu.
 
 ### B.5 `/meta`
-Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: "c5671abff418", prompt_sha_irac: "df4fa4223d7a", config_version: string, default_eta_seconds: integer }`. `texts` thêm `case_refusal` (REFUSAL_CASE).
+Thêm `case_analysis` (bắt buộc, **có thể `null`** khi server chưa có nhánh tình huống): `{ enabled: boolean, experimental: true, prompt_sha_facts: "c5671abff418", prompt_sha_irac: "df4fa4223d7a", config_version: string, default_eta_seconds: integer, refusal: string }`. Câu từ chối chuẩn (REFUSAL_CASE) nằm ở `case_analysis.refusal`, **không** thêm vào `texts` (chốt ở C1, 2026-11-19: backend chưa có engine tình huống thì không có câu này, không chép tay).
 
-### B.6 Quy tắc thêm vào `API_CONTRACT.md` mục 8
+### B.6 Quy tắc thêm vào `API_CONTRACT.md` mục 8 (đánh số 18–21 vì v2.1.0 đã dùng tới 17)
 12. `mode` không gửi ⇒ `lookup`; hành vi giống hệt v2.0.0.
 13. Ánh xạ `status` của tình huống theo 8.7.6 PRD backend; `content` là văn bản thuần theo khuôn 8.7.6.
 14. `case_analysis` không bao giờ chứa lời kể tự do của người dùng.

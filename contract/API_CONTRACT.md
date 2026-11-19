@@ -1,8 +1,8 @@
-# API Contract v2.1.0 — GraphRAG-PhoBERT-LegalQA
+# API Contract v2.2.0 — GraphRAG-PhoBERT-LegalQA
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | 2.1.0 (2026-11-18): thêm trạng thái `chitchat` cho câu xã giao. Bản trước: 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
+| Phiên bản contract | 2.2.0 (2026-11-19): thêm chế độ **phân tích tình huống** (`mode = case_analysis`, thử nghiệm), tương thích ngược. Bản trước: 2.1.0 (2026-11-18), câu xã giao `chitchat`; 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
 | Nguồn chuẩn | `contract/openapi.yaml` (OpenAPI 3.1) |
 | Ví dụ | `contract/examples/` — mọi file đã được kiểm khớp schema (`validate_examples.py`) |
 | Thay thế | PRD mục 10 (PRD giờ chỉ trỏ về đây) |
@@ -136,7 +136,8 @@ Mỗi khung: dòng `event:`, dòng `data:` (JSON 1 dòng), một dòng trống. 
 | `generating` | Đang soạn câu trả lời… |
 | `verifying` | Đang kiểm tra trích dẫn… |
 | `regenerating` | Trích dẫn chưa đạt, đang soạn lại… |
-| `fallback` | Chuyển sang trích nguyên văn điều luật… |
+| `fallback` | Chuyển sang trích nguyên văn điều luật… (tình huống: Chuyển sang khung phân tích theo quy tắc…) |
+| `extracting_facts` | (v2.2.0, chỉ tình huống) Đang trích tình tiết của tình huống… |
 
 ### 4.5 Mẫu code frontend
 ```ts
@@ -185,6 +186,7 @@ Thời gian tham khảo (test chính thức Ch.21, Kaggle T4, `keep_alive = 0`):
 | `ENGINE_NOT_READY` | 503 | "Hệ thống đang khởi động", tự thử lại sau `Retry-After` |
 | `NOT_FOUND` | 404 | Hội thoại đã bị xoá → về danh sách |
 | `UNAUTHORIZED` | 401 | Token thiếu / sai / hết hạn → xoá token, về trang đăng nhập (giữ đường dẫn hiện tại để quay lại) |
+| `MODE_UNAVAILABLE` | 409 | (v2.2.0) Chế độ tình huống đang tắt / chưa có: ẩn lựa chọn này (xem `/meta.case_analysis`), cho gửi lại ở chế độ tra cứu |
 | `INTERNAL` | 500 | Thông báo chung + cho gửi lại |
 
 Lỗi riêng của `/auth/*` (không xuất hiện ở endpoint #11): `INVALID_CREDENTIALS` 401 (đăng nhập; báo chung, không nói sai tên hay sai mật khẩu), `USERNAME_TAKEN` 409 (đăng ký), `RATE_LIMITED` 429, `VALIDATION_ERROR` 422.
@@ -227,6 +229,8 @@ Hiển thị `location`, `document_short_title`, `text`, `status`, `effective_fr
 
 `seed` là mã đơn vị → hiển thị bằng `location` của nó (lấy từ `/units/{seed}` hoặc từ `debug.context`).
 
+`source = attached` (v2.2.0, chỉ tình huống): nhãn "Đính kèm theo quy tắc" (điều về mức phạt cá nhân / tổ chức, thêm vào khi ngữ cảnh có chế tài của NĐ 330/2026); `reason = null`.
+
 ### 5.4 Panel gỡ lỗi (`debug`, dành cho hội đồng)
 Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=true`. Gồm:
 - `analysis`: câu hỏi đã chuẩn hoá, `question_type`, thực thể, `as_of`.
@@ -234,6 +238,18 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 - `check`: kết quả kiểm tra trích dẫn của câu trả lời cuối (`errors`, `warnings`, `cited_ids`).
 - `first_draft`: bản nháp đầu + lỗi khiến nó bị loại (ví dụ thật: E6 trong `assistant_message_fallback_debug.json`).
 - `tries`, `fallback`; cộng với `usage` (token) và `timings_ms` ở cấp ngoài.
+- Chế độ tình huống: `check = null`, `first_draft = null`; kết quả kiểm tra nằm ở `case_analysis.check`.
+
+### 5.5 Câu trả lời tình huống (v2.2.0, thử nghiệm)
+Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ bật lựa chọn này khi `/meta.case_analysis` khác `null` **và** `enabled = true`, và ghi rõ **"thử nghiệm"** (`experimental = true`: chưa có số liệu đánh giá). Không gửi `mode` ⇒ tra cứu, giống hệt v2.1.0.
+- `mode` của câu trả lời = chế độ đã xử lý; `case_analysis` có dữ liệu khi `mode = case_analysis` và `state = completed`.
+- `content` là **văn bản thuần** dựng từ `case_analysis` (Vấn đề / Quy định / Áp dụng / Kết luận / Cần hỏi thêm + câu miễn trừ), vẫn có mã `[...]` để làm chip như 5.2 ⇒ hiển thị được ngay; muốn đẹp hơn thì dựng từ `case_analysis`.
+- `status`: `answered` = phân tích của LLM đã qua kiểm tra; `fallback` = **khung theo quy tắc** (`case_analysis.is_fallback_frame`, nhãn `no_conclusion`); `refused` = ngoài phạm vi (`label = out_of_scope`; `refused_by_rule = true` khi bị chặn bằng quy tắc, không gọi LLM).
+- `case_analysis.facts`: tình tiết dạng giá trị đóng (vai trò, lĩnh vực, loại dữ liệu, hành vi, sự đồng ý, có thu tiền) — **không** có lời kể của người dùng; `facts.source` cho biết từng tình tiết lấy từ quy tắc hay LLM.
+- `application[]`: mỗi dòng ÁP DỤNG có `verdict` (`met` / `not_met` / `unclear`, `null` khi dòng sai dạng) và `citation_ids`.
+- `case_analysis.check`: `format_issues` (F1–F4, LLM), `errors` / `warnings` (mã như 6, thêm `KL1`, kèm `section`); `last_llm_attempt` = kiểm tra lần sinh LLM cuối khi rơi về khung quy tắc.
+- `usage.llm_calls` tối đa 3 (trích tình tiết + tối đa 2 lần IRAC). Một câu tình huống mất khoảng 30–60 s (chưa đo); ETA ở `queued` theo `/meta.case_analysis.default_eta_seconds` khi chưa có lịch sử.
+- Ví dụ câu trả lời tình huống **chưa có** ở v2.2.0: `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (PRD backend C2.7) và `assistant_message_case_answered.json` + `sse_case_answered.txt` (C3.7) được thêm từ engine thật, không viết tay.
 
 ---
 
@@ -244,7 +260,17 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 | `AnswerStatus` | `answered` Đã trả lời · `fallback` Trích nguyên văn · `refused` Không tìm thấy căn cứ · `chitchat` Câu xã giao (v2.1.0, không hiện nhãn) |
 | `MessageState` | `pending` Đang xử lý · `completed` Hoàn tất · `failed` Lỗi |
 | `Generator` | `llm` Mô hình ngôn ngữ (Qwen3.5-4B) · `extractive` Trích nguyên văn |
-| `CitationSource` | `first_stage` Tìm trực tiếp · `graph` Đồ thị tri thức |
+| `CitationSource` | `first_stage` Tìm trực tiếp · `graph` Đồ thị tri thức · `attached` Đính kèm theo quy tắc (v2.2.0) |
+| `AnswerMode` (v2.2.0) | `lookup` Tra cứu · `case_analysis` Phân tích tình huống (thử nghiệm) |
+| `CaseLabel` (v2.2.0) | `violation` Vi phạm · `no_violation` Không vi phạm · `obligation_required` Phải thực hiện nghĩa vụ · `needs_more_info` Cần thêm thông tin · `out_of_scope` Ngoài phạm vi · `no_conclusion` Chưa kết luận (khung theo quy tắc) |
+| `ApplicationVerdict` (v2.2.0) | `met` Đáp ứng · `not_met` Không đáp ứng · `unclear` Chưa rõ |
+| `CaseRole` (v2.2.0) | `controller` Bên kiểm soát dữ liệu · `processor` Bên xử lý dữ liệu · `third_party` Bên thứ ba · `state_agency` Cơ quan nhà nước · `data_subject` Chủ thể dữ liệu · `unknown` Chưa rõ |
+| `CaseDomain` (v2.2.0) | `general` Chung · `advertising` Quảng cáo · `employment` Lao động · `recruitment` Tuyển dụng · `health_insurance` Sức khoẻ, bảo hiểm · `banking_finance` Tài chính, ngân hàng · `social_media` Mạng xã hội · `cloud_computing` Điện toán đám mây · `children` Trẻ em · `other` Khác |
+| `CaseDataType` (v2.2.0) | `basic` Cơ bản · `sensitive` Nhạy cảm · `children` Của trẻ em · `biometric` Sinh trắc học · `location` Vị trí · `unknown` Chưa rõ |
+| `CaseAction` (v2.2.0) | `collection` Thu thập · `sharing_disclosure` Chia sẻ, cung cấp · `trading` Mua bán · `cross_border_transfer` Chuyển ra nước ngoài · `breach` Lộ lọt · `advertising` Quảng cáo · `deletion` Xoá, huỷ · `request_refusal` Từ chối yêu cầu · `monitoring` Giám sát · `storage` Lưu trữ · `consent_withdrawal` Rút lại đồng ý · `credit_scoring` Chấm điểm tín dụng · `document_verification` Xác thực giấy tờ · `public_disclosure` Công khai |
+| `CaseConsent` (v2.2.0) | `given` Có đồng ý · `not_given` Không đồng ý · `silence` Im lặng · `withdrawn` Đã rút lại · `unknown` Chưa rõ |
+| `CaseFactSource` (v2.2.0) | `rule` Theo quy tắc · `llm` Theo LLM · `rule_and_llm` Quy tắc + LLM (chỉ hành vi) |
+| `FormatIssueCode` (v2.2.0) | `F1` Thiếu mục · `F2` Nhãn không hợp lệ · `F3` Dòng QUY ĐỊNH không có mã / gần như chỉ có mã · `F4` Dòng ÁP DỤNG sai dạng · `LLM` Lỗi gọi LLM |
 | `InForceStatus` | `in_force` Còn hiệu lực · `expired` Hết hiệu lực |
 | `DocumentType` | `law` Luật · `resolution` Nghị quyết · `decree` Nghị định · `circular` Thông tư |
 | `DocumentLayer` | `core` Văn bản chính · `supplementary` Văn bản hướng dẫn · `historical` Lịch sử (chỉ metadata) |
@@ -269,6 +295,7 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 | W2 | Cảnh báo | Độ hỗ trợ từ vựng thấp | `score` 0,35–0,5 |
 | W3 | Cảnh báo | Đoạn trích có ngoại lệ mà câu trả lời không nhắc | mã |
 | W4 | Cảnh báo | Từ chối bằng câu tự viết thay vì câu chuẩn | — |
+| KL1 | Cảnh báo | (v2.2.0, tình huống) Kết luận chắc chắn trong khi mọi dòng áp dụng đều "chưa rõ" | — |
 
 `passed = true` khi không có lỗi E nào (cảnh báo W không làm trượt).
 
@@ -316,6 +343,10 @@ Bật khi gửi `debug: true` hoặc tải lịch sử với `?include_debug=tru
 15. **Rate limit:** câu hỏi theo `user_id`; `/auth/login` theo username; `/auth/register` theo IP, chỉ là bộ đếm Redis TTL 60 giây, **không ghi IP vào DB hay log**. Vượt → `429 RATE_LIMITED` + `Retry-After`.
 16. **`/documents/{doc_id}/outline`:** cây Chương → Mục → Điều dựng từ corpus (`chuong`/`muc`/`dieu`), con xếp theo thứ tự trong văn bản; không gồm Khoản/Điểm. Gốc là các Chương, hoặc các Điều với văn bản không chia chương. Văn bản không tồn tại hoặc `has_full_text = false` → `404 NOT_FOUND`.
 17. **Câu xã giao (v2.1.0, PRD phụ lục D):** cả câu (sau khi bỏ dấu, dấu câu, từ đệm ở hai đầu) khớp danh sách cố định (chào hỏi, hỏi về hệ thống, cảm ơn, tạm biệt) hoặc không có chữ/số nào ⇒ trả lời soạn sẵn, `status = chitchat`. Vẫn tính rate limit; không cache, không hàng đợi (không `BUSY`), không engine/LLM, không tính vào ETA. Câu còn nội dung khác ("xin chào, cho hỏi…") đi luồng thường. `AdminStats.questions.chitchat` đếm riêng; câu xã giao không tính vào mọi số khác của `AdminStats`.
+18. **Chế độ (v2.2.0):** `mode` không gửi ⇒ `lookup`, hành vi giống hệt v2.1.0. `mode = case_analysis` khi `/meta.case_analysis` là `null` hoặc `enabled = false` ⇒ `409 MODE_UNAVAILABLE` (trước mọi xử lý khác, sau kiểm tra hội thoại). Câu xã giao vẫn trả `chitchat` ở cả hai chế độ.
+19. **Ánh xạ tình huống** theo PRD backend 8.7.6: `status` (`out_of_scope` ⇒ `refused`, khung quy tắc ⇒ `fallback`, còn lại ⇒ `answered`); `content` là văn bản thuần theo khuôn 8.7.6; `effective_note` = cảnh báo hiệu lực như tra cứu; enum theo phụ lục B.3.
+20. **`case_analysis` không bao giờ chứa lời kể tự do của người dùng** (chỉ giá trị đóng + các dòng IRAC của LLM / khung quy tắc).
+21. **Hàng đợi chặn theo ETA** (PRD D28): nhận khi `eta_seconds ≤ 150` và hàng đợi < 8, ngược lại `503 BUSY` với `details {queue_size, eta_seconds}`; ETA tính theo từng chế độ.
 
 ---
 
@@ -368,7 +399,7 @@ pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
 openapi-spec-validator contract/openapi.yaml
 python contract/validate_examples.py .        # chạy ở thư mục gốc repo
 ```
-Trạng thái lúc phát hành v2.1.0: **71 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
+Trạng thái lúc phát hành v2.2.0: **72 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (v2.1.0: 71; v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
 
 ---
 
@@ -376,6 +407,7 @@ Trạng thái lúc phát hành v2.1.0: **71 payload ví dụ (gồm từng sự 
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.2.0 | 2026-11-19 | Phân tích tình huống, **thử nghiệm** (PRD backend 2.4.0 phụ lục B, D22–D30, D33). Chỉ THÊM: `SendMessageRequest.mode` (`AnswerMode`, mặc định `lookup`); `AssistantMessage.mode` + `case_analysis` (bắt buộc, `null` với tra cứu); 17 schema `Case*`/`ApplicationItem`/`FormatIssue*`; `Meta.case_analysis` (bắt buộc, có thể `null`; câu từ chối chuẩn ở `case_analysis.refusal` thay vì `texts`); `ErrorCode.MODE_UNAVAILABLE` + response 409 ở endpoint #11; `Stage.extracting_facts`; `CitationSource.attached`; `CheckIssueCode.KL1`. Nới: `Usage.llm_calls` tối đa **3**; `DebugInfo.check` có thể `null`; `BUSY.details` thêm `eta_seconds`. Quy tắc 8.18–8.21, mục 5.5. Mọi ví dụ trả lời thêm `mode: "lookup"`, `case_analysis: null`; thêm `send_message_request_case.json`. **Ví dụ câu trả lời tình huống chưa có** (thêm ở C2.7 / C3.7 từ engine thật). Backend hiện trả `case_analysis: null` ở `/meta` và `409` cho `case_analysis` tới khi xong C3. **Frontend:** sinh lại type; chỉ hiện chế độ tình huống khi `/meta.case_analysis.enabled` |
 | 2.1.0 | 2026-11-18 | Câu xã giao (PRD 2.2.0 phụ lục D, D31). Thêm `AnswerStatus.chitchat`, `AdminStats.questions.chitchat` (bắt buộc; `total` và các số khác không gồm câu xã giao); quy tắc 8.17; luồng SSE ngắn ở 4.2; ví dụ `assistant_message_chitchat.json`, `sse_chitchat.txt`. Không thêm/bớt endpoint, request không đổi. **Frontend phải hiểu giá trị enum mới** (mục 5.1). Nhánh tình huống (PRD phụ lục B) dời sang v2.2.0 |
 | 2.0.0 | 2026-11-06 | **Breaking change** (`docs/PRD_FRONTEND.md` phụ lục A). Bỏ định danh ẩn danh `X-Client-Id` (security scheme `ClientId`, mã `CLIENT_ID_REQUIRED`, response `ClientIdRequired`, ví dụ `error_client_id_required.json`). Thay bằng tài khoản người dùng (tên đăng nhập + mật khẩu) và JWT Bearer `UserBearer`, là security mặc định; `/documents`, `/units/*` giờ cũng phải đăng nhập. Mọi endpoint người dùng khai báo `401 Unauthorized` thay cho `400`. Thêm 4 endpoint `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /documents/{doc_id}/outline`; 6 schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`; mã `USERNAME_TAKEN` (409). Quy tắc mục 7.1, 8.12–8.16; CORS bỏ `X-Client-Id`, thêm `X-Request-Id`. Endpoint admin, SSE và các schema còn lại không đổi. **Backend phải đổi theo** (bảng `users`, `conversations.user_id`, router `/auth`, outline): việc của nhánh backend, theo phụ lục C của PRD frontend |
 | 1.1.0 | 2026-11-05 | Theo báo cáo Ch.21–22. Thêm: `SseStatus.eta_seconds`; `AdminStats.graph` (tần suất GraphRAG vào ngữ cảnh / được trích); `Meta.prompt_sha`. Đổi công thức `config_version` dùng `prompt_sha` thay chuỗi "v2" (giá trị `5fcd7fa00dba` → `b4c24a0975c8`). Ghi thời gian tham khảo của test chính thức; quy tắc không lọc mã thừa. Không thêm/bớt endpoint; tương thích ngược (chỉ thêm trường) |
