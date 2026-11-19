@@ -18,7 +18,7 @@ async function conversationWithEveryAnswer(page: Page): Promise<string> {
     await useScenario(page, scenario);
     await ask(page, `Câu hỏi thử số ${i + 1}`);
     const done = page.getByRole("button", { name: /^(Câu trả lời hữu ích|Thử lại)$/ });
-    await expect(done).toHaveCount(i + 1);
+    await expect(done).toHaveCount(i + 1, { timeout: 15_000 }); // over 5 s for the 4th answer on a CI runner
   }
   return new URL(page.url()).pathname;
 }

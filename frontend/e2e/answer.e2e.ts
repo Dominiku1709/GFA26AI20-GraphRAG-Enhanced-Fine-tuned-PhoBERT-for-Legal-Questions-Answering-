@@ -29,8 +29,9 @@ test("E3: chips jump to their card; the graph card has its label and reason; the
   await expect(graphCard).toBeFocused();
   await expect(graphCard).toBeInViewport();
   await expect(graphCard.getByText("Từ đồ thị tri thức")).toBeVisible();
-  // {seed} is shown by its location, loaded from GET /units/{seed}
-  await expect(graphCard.getByText("Được khoản 4 Điều 12 NĐ 332/2026 dẫn chiếu tới")).toBeVisible();
+  // {seed} is shown by its location, loaded from GET /units/{seed}. In MSW that first loads the 4.9 MB mock corpus,
+  // which took over 5 s on a CI runner (the raw id shows until then).
+  await expect(graphCard.getByText("Được khoản 4 Điều 12 NĐ 332/2026 dẫn chiếu tới")).toBeVisible({ timeout: 15_000 });
 
   // Article found by walking parent_id (PRD_FRONTEND 10.7)
   await expect(cards.nth(0).getByRole("link", { name: "Xem toàn văn Điều 9 →" })).toHaveAttribute(
