@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -91,7 +91,7 @@ def test_admin_feedback(client: TestClient, token: str) -> None:
 
 def test_admin_stats(client: TestClient, token: str) -> None:
     body = client.get(f"{API}/admin/stats", headers=bearer(token)).json()
-    today = date.today()
+    today = datetime.now(UTC).date()  # the API's default period is in UTC, not the machine's local date
     assert body["period"] == {"from": (today - timedelta(days=30)).isoformat(), "to": today.isoformat()}
     expected = example_json("admin_stats.json")
     assert {k: v for k, v in body.items() if k != "period"} == {k: v for k, v in expected.items() if k != "period"}
