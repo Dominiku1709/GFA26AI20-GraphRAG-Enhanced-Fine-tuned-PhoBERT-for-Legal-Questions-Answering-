@@ -1,0 +1,218 @@
+{
+  "id": "bfe680f6-022f-4628-8e1f-c2611fcb0f21",
+  "conversation_id": "434bc7bf-8b98-40d2-a204-6cda1ed18edb",
+  "role": "assistant",
+  "reply_to": "da60b9f4-b745-4a19-99eb-f60abec27e22",
+  "state": "completed",
+  "status": "fallback",
+  "generator": "extractive",
+  "content": "Vấn đề: Hành vi (dùng dữ liệu để quảng cáo) của bên kiểm soát dữ liệu có phù hợp quy định về bảo vệ dữ liệu cá nhân không?\n\nQuy định:\n- Điểm p: Không có biện pháp kiểm tra việc đã đồng ý trước một cách rõ ràng của người sử dụng khi gửi tin nhắn quảng cáo, thư điện tử quảng cáo, gọi điện thoại quảng cáo; [ND330_2026.D37.K3.Pp]\n- Khoản 3: Việc xử lý dữ liệu cá nhân của khách hàng để kinh doanh dịch vụ quảng cáo phải được sự đồng ý của khách hàng, trên cơ sở khách hàng biết rõ nội dung, phương thức, hình thức, tần suất giới thiệu sản phẩm; cung cấp phương thức cho khách hàng để có thể ... [L91_2025.D28.K3]\n- Khoản 5: Chủ thể dữ liệu cá nhân có quyền yêu cầu ngừng nhận thông tin từ dịch vụ quảng cáo. Tổ chức, cá nhân kinh doanh dịch vụ quảng cáo phải cung cấp cơ chế và ngừng quảng cáo theo yêu cầu của chủ thể dữ liệu cá nhân. [L91_2025.D28.K5]\n\nÁp dụng:\n- Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [ND330_2026.D37.K3.Pp] → CHƯA RÕ\n- Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [L91_2025.D28.K3] → CHƯA RÕ\n- Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [L91_2025.D28.K5] → CHƯA RÕ\n\nKết luận: Hệ thống chưa tự kết luận được cho tình huống này; các quy định trên là căn cứ cần đối chiếu.\n\nThông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
+  "effective_note": "",
+  "partial_refusal": false,
+  "as_of": "2026-11-19",
+  "citations": [
+    {
+      "id": "L91_2025.D28.K3",
+      "location": "khoản 3 Điều 28 Luật BVDLCN 2025",
+      "document_id": "L91_2025",
+      "document_title": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15",
+      "document_short_title": "Luật BVDLCN 2025",
+      "text": "Việc xử lý dữ liệu cá nhân của khách hàng để kinh doanh dịch vụ quảng cáo phải được sự đồng ý của khách hàng, trên cơ sở khách hàng biết rõ nội dung, phương thức, hình thức, tần suất giới thiệu sản phẩm; cung cấp phương thức cho khách hàng để có thể từ chối nhận các thông tin quảng cáo.",
+      "status": "in_force",
+      "effective_from": "2026-01-01",
+      "source": "first_stage",
+      "reason": null
+    },
+    {
+      "id": "L91_2025.D28.K5",
+      "location": "khoản 5 Điều 28 Luật BVDLCN 2025",
+      "document_id": "L91_2025",
+      "document_title": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15",
+      "document_short_title": "Luật BVDLCN 2025",
+      "text": "Chủ thể dữ liệu cá nhân có quyền yêu cầu ngừng nhận thông tin từ dịch vụ quảng cáo. Tổ chức, cá nhân kinh doanh dịch vụ quảng cáo phải cung cấp cơ chế và ngừng quảng cáo theo yêu cầu của chủ thể dữ liệu cá nhân.",
+      "status": "in_force",
+      "effective_from": "2026-01-01",
+      "source": "first_stage",
+      "reason": null
+    },
+    {
+      "id": "ND330_2026.D37.K3.Pp",
+      "location": "điểm p khoản 3 Điều 37 NĐ 330/2026",
+      "document_id": "ND330_2026",
+      "document_title": "Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân",
+      "document_short_title": "NĐ 330/2026",
+      "text": "Không có biện pháp kiểm tra việc đã đồng ý trước một cách rõ ràng của người sử dụng khi gửi tin nhắn quảng cáo, thư điện tử quảng cáo, gọi điện thoại quảng cáo;",
+      "status": "in_force",
+      "effective_from": "2026-08-19",
+      "source": "first_stage",
+      "reason": null
+    }
+  ],
+  "system_warnings": [],
+  "cache_hit": false,
+  "usage": {
+    "model": "extractive",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "llm_calls": 0
+  },
+  "timings_ms": {
+    "queue_wait": 0.0,
+    "retrieval": 354.8,
+    "total": 372.6
+  },
+  "feedback": null,
+  "error": null,
+  "debug": {
+    "analysis": {
+      "normalized_question": "Ứng dụng giao đồ ăn gửi tin nhắn hỏi khách có đồng ý cho dùng dữ liệu để gửi quảng cáo không. Nhiều khách không trả lời, công ty coi như họ đã đồng ý và bắt đầu gửi quảng cáo. Làm vậy có đúng luật không?",
+      "retrieval_query": "Ứng dụng giao đồ ăn gửi tin nhắn hỏi khách có đồng ý cho dùng dữ liệu để gửi quảng cáo không. Nhiều khách không trả lời, công ty coi như họ đã đồng ý và bắt đầu gửi quảng cáo. Làm vậy có đúng luật không?",
+      "question_type": "other",
+      "document_hint": null,
+      "explicit_refs": [],
+      "entities": [
+        {
+          "label": "KHAI_NIEM",
+          "text": "đồng ý",
+          "canonical": "sự đồng ý"
+        },
+        {
+          "label": "CHU_THE",
+          "text": "công ty",
+          "canonical": "tổ chức"
+        },
+        {
+          "label": "KHAI_NIEM",
+          "text": "đồng ý",
+          "canonical": "sự đồng ý"
+        }
+      ],
+      "as_of": "2026-11-19",
+      "no_diacritics": false
+    },
+    "context": [
+      {
+        "id": "ND330_2026.D37.K3.Pp",
+        "location": "điểm p khoản 3 Điều 37 NĐ 330/2026",
+        "source": "first_stage",
+        "reason": null,
+        "text": "NĐ 330/2026 > Điều 37. Vi phạm quy định liên quan tới thư điện tử, tin nhắn cung cấp thông tin về sản phẩm, dịch vụ > Khoản 3: Phạt tiền từ 30.000.000 đồng đến 50.000.000 đồng đối với một trong các hành vi sau: > Điểm p: Không có biện pháp kiểm tra việc đã đồng ý trước một cách rõ ràng của người sử dụng khi gửi tin nhắn quảng cáo, thư điện tử quảng cáo, gọi điện thoại quảng cáo;"
+      },
+      {
+        "id": "L91_2025.D28.K3",
+        "location": "khoản 3 Điều 28 Luật BVDLCN 2025",
+        "source": "first_stage",
+        "reason": null,
+        "text": "Luật BVDLCN 2025 > Điều 28. Bảo vệ dữ liệu cá nhân trong kinh doanh dịch vụ quảng cáo > Khoản 3: Việc xử lý dữ liệu cá nhân của khách hàng để kinh doanh dịch vụ quảng cáo phải được sự đồng ý của khách hàng, trên cơ sở khách hàng biết rõ nội dung, phương thức, hình thức, tần suất giới thiệu sản phẩm; cung cấp phương thức cho khách hàng để có thể từ chối nhận các thông tin quảng cáo."
+      },
+      {
+        "id": "L91_2025.D28.K5",
+        "location": "khoản 5 Điều 28 Luật BVDLCN 2025",
+        "source": "first_stage",
+        "reason": null,
+        "text": "Luật BVDLCN 2025 > Điều 28. Bảo vệ dữ liệu cá nhân trong kinh doanh dịch vụ quảng cáo > Khoản 5: Chủ thể dữ liệu cá nhân có quyền yêu cầu ngừng nhận thông tin từ dịch vụ quảng cáo. Tổ chức, cá nhân kinh doanh dịch vụ quảng cáo phải cung cấp cơ chế và ngừng quảng cáo theo yêu cầu của chủ thể dữ liệu cá nhân."
+      },
+      {
+        "id": "L91_2025.D9.K4.Pd",
+        "location": "điểm d khoản 4 Điều 9 Luật BVDLCN 2025",
+        "source": "first_stage",
+        "reason": null,
+        "text": "Luật BVDLCN 2025 > Điều 9. Sự đồng ý của chủ thể dữ liệu cá nhân > Khoản 4: Sự đồng ý của chủ thể dữ liệu cá nhân phải bảo đảm các nguyên tắc sau đây: > Điểm d: Sự im lặng hoặc không phản hồi không được coi là sự đồng ý."
+      },
+      {
+        "id": "ND330_2026.D37.K1.Pdd",
+        "location": "điểm đ khoản 1 Điều 37 NĐ 330/2026",
+        "source": "first_stage",
+        "reason": null,
+        "text": "NĐ 330/2026 > Điều 37. Vi phạm quy định liên quan tới thư điện tử, tin nhắn cung cấp thông tin về sản phẩm, dịch vụ > Khoản 1: Phạt tiền từ 10.000.000 đồng đến 20.000.000 đồng đối với một trong các hành vi: > Điểm đ: Gửi tin nhắn đăng ký quảng cáo khi người sử dụng đã từ chối hoặc không trả lời nhận tin nhắn đăng ký quảng cáo;"
+      },
+      {
+        "id": "ND330_2026.D7.K1",
+        "location": "khoản 1 Điều 7 NĐ 330/2026",
+        "source": "attached",
+        "reason": null,
+        "text": "NĐ 330/2026 > Điều 7. Quy định về mức phạt tiền, thẩm quyền xử phạt > Khoản 1: Từ Mục 1 đến Mục 5 Chương II Nghị định này quy định về mức phạt tiền được áp dụng đối với hành vi vi phạm hành chính trong lĩnh vực an ninh mạng do cá nhân thực hiện. Trường hợp tổ chức có cùng hành vi vi phạm, mức phạt tiền được áp dụng với tổ chức bằng hai lần mức phạt tiền áp dụng đối với cá nhân. Mục 6 Chương II Nghị định này quy định về mức phạt tiền được áp dụng đối với hành vi vi phạm hành chính trong lĩnh vực bảo vệ dữ liệu cá nhân do tổ chức thực hiện. Trường hợp cá nhân có cùng hành vi vi phạm, mức phạt tiền được áp dụng với cá nhân bằng một phần hai lần mức phạt tiền áp dụng đối với tổ chức."
+      }
+    ],
+    "check": null,
+    "first_draft": null,
+    "tries": 0,
+    "fallback": true
+  },
+  "created_at": "2026-11-19T09:22:07.699Z",
+  "completed_at": "2026-11-19T09:22:08.074Z",
+  "mode": "case_analysis",
+  "case_analysis": {
+    "label": "no_conclusion",
+    "facts": {
+      "role": "controller",
+      "domain": "advertising",
+      "data_type": "basic",
+      "actions": [
+        "advertising"
+      ],
+      "consent": "silence",
+      "paid": null,
+      "source": {
+        "paid": "rule",
+        "role": "rule",
+        "domain": "rule",
+        "actions": "rule",
+        "consent": "rule",
+        "data_type": "rule"
+      }
+    },
+    "issue": "Hành vi (dùng dữ liệu để quảng cáo) của bên kiểm soát dữ liệu có phù hợp quy định về bảo vệ dữ liệu cá nhân không?",
+    "rules": [
+      "Điểm p: Không có biện pháp kiểm tra việc đã đồng ý trước một cách rõ ràng của người sử dụng khi gửi tin nhắn quảng cáo, thư điện tử quảng cáo, gọi điện thoại quảng cáo; [ND330_2026.D37.K3.Pp]",
+      "Khoản 3: Việc xử lý dữ liệu cá nhân của khách hàng để kinh doanh dịch vụ quảng cáo phải được sự đồng ý của khách hàng, trên cơ sở khách hàng biết rõ nội dung, phương thức, hình thức, tần suất giới thiệu sản phẩm; cung cấp phương thức cho khách hàng để có thể ... [L91_2025.D28.K3]",
+      "Khoản 5: Chủ thể dữ liệu cá nhân có quyền yêu cầu ngừng nhận thông tin từ dịch vụ quảng cáo. Tổ chức, cá nhân kinh doanh dịch vụ quảng cáo phải cung cấp cơ chế và ngừng quảng cáo theo yêu cầu của chủ thể dữ liệu cá nhân. [L91_2025.D28.K5]"
+    ],
+    "application": [
+      {
+        "line": "Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [ND330_2026.D37.K3.Pp] → CHƯA RÕ",
+        "fact": null,
+        "condition": null,
+        "verdict": "unclear",
+        "citation_ids": [
+          "ND330_2026.D37.K3.Pp"
+        ]
+      },
+      {
+        "line": "Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [L91_2025.D28.K3] → CHƯA RÕ",
+        "fact": null,
+        "condition": null,
+        "verdict": "unclear",
+        "citation_ids": [
+          "L91_2025.D28.K3"
+        ]
+      },
+      {
+        "line": "Tình tiết: hành vi dùng dữ liệu để quảng cáo; sự đồng ý: im lặng/không phản hồi → Điều kiện: cần đối chiếu với [L91_2025.D28.K5] → CHƯA RÕ",
+        "fact": null,
+        "condition": null,
+        "verdict": "unclear",
+        "citation_ids": [
+          "L91_2025.D28.K5"
+        ]
+      }
+    ],
+    "conclusion": "Hệ thống chưa tự kết luận được cho tình huống này; các quy định trên là căn cứ cần đối chiếu.",
+    "follow_up_questions": [],
+    "is_fallback_frame": true,
+    "refused_by_rule": false,
+    "check": {
+      "passed": true,
+      "refused": false,
+      "format_issues": [],
+      "errors": [],
+      "warnings": [],
+      "cited_ids": [
+        "L91_2025.D28.K3",
+        "L91_2025.D28.K5",
+        "ND330_2026.D37.K3.Pp"
+      ],
+      "last_llm_attempt": null
+    }
+  }
+}

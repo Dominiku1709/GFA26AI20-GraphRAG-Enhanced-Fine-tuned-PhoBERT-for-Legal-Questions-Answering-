@@ -1,6 +1,7 @@
 """Ask every question of a file through the running API, then export the answers to one JSON file (PRD D32).
 
-Questions: `.jsonl` (`qid` + `question`) or `.xlsx` (header row with `qid` + `cau_hoi` or `question`). One account
+Questions: `.jsonl` (`qid` + `question`, or `id` + `cau_hoi` as in tests/case/cases_mau.jsonl) or `.xlsx` (header
+row with `qid` + `cau_hoi` or `question`). `--mode case_analysis` asks in case-analysis mode. One account
 `e2e.r.<name>.<random>` asks everything (one conversation per generator); `runs/<name>.progress.jsonl` records each
 answer, so a rerun with the same `--name` only asks what is missing. Needs the app running (any QA_MODE) and postgres.
 
@@ -43,7 +44,9 @@ def read_questions(path: Path) -> list[tuple[str, str]]:
         raise SystemExit(f"Từ chối: {path.name} là dữ liệu TEST của luận văn.")
     if path.suffix == ".jsonl":
         rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        pairs = [(str(r["qid"]), r["question"]) for r in rows]
+        pairs = [
+            (str(r["qid"] if "qid" in r else r["id"]), r["question"] if "question" in r else r["cau_hoi"]) for r in rows
+        ]
     elif path.suffix == ".xlsx":
         from openpyxl import load_workbook
 
@@ -90,6 +93,7 @@ def ask_all(
     generators: list[str],
     progress: Path,
     log: Callable[[str], None] = print,
+    mode: str = "lookup",
 ) -> dict[str, str]:
     """Ask what `progress` does not have yet; return message id → qid for every answer of this run."""
     done = [json.loads(line) for line in progress.read_text(encoding="utf-8").splitlines()] if progress.exists() else []
@@ -101,7 +105,8 @@ def ask_all(
         conversation = asker.post("/conversations", {"title": f"batch {generator}"})["id"]
         for i, (qid, text) in enumerate(todo, 1):
             started = time.monotonic()
-            answer = asker.post(f"/conversations/{conversation}/messages", {"content": text, "generator": generator})
+            body = {"content": text, "generator": generator, "mode": mode}
+            answer = asker.post(f"/conversations/{conversation}/messages", body)
             record = {"qid": qid, "generator": generator, "message_id": answer["id"], "status": answer["status"]}
             with progress.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record) + "\n")
@@ -128,6 +133,7 @@ def main() -> int:
     parser.add_argument("--name", required=True, help="tên lần chạy: chữ thường, số, _ (tối đa 19 ký tự)")
     parser.add_argument("--questions", type=Path, required=True, help=".jsonl (qid, question) hoặc .xlsx")
     parser.add_argument("--generators", nargs="+", choices=["llm", "extractive"], default=["llm"])
+    parser.add_argument("--mode", choices=["lookup", "case_analysis"], default="lookup", help="chế độ hỏi (v2.2.0)")
     parser.add_argument("--keep-cache", action="store_true", help="không xoá cache câu trả lời trước khi chạy")
     args = parser.parse_args()
     if not NAME.match(args.name):
@@ -151,7 +157,7 @@ def main() -> int:
         if new:
             client.post("/auth/register", json=account).raise_for_status()
         asker.login()
-        labels = ask_all(asker, questions, args.generators, progress)
+        labels = ask_all(asker, questions, args.generators, progress, mode=args.mode)
 
     engine = create_sync_engine(settings)
     try:
@@ -172,6 +178,7 @@ def main() -> int:
                 "count": len(questions),
             },
             "generators": args.generators,
+            "mode": args.mode,
             "cache_cleared": cache_cleared,
             "user": account["username"],
         },

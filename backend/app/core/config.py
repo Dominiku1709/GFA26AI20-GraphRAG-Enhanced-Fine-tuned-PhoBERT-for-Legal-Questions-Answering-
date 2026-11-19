@@ -16,7 +16,18 @@ API_VERSION = "2.2.0"  # contract/openapi.yaml info.version
 API_PREFIX = "/api/v1"
 
 MockScenarioName = Literal[
-    "answered", "fallback", "refused", "partial_refusal", "llm_unavailable", "failed", "busy", "queued", "random"
+    "answered",
+    "fallback",
+    "refused",
+    "partial_refusal",
+    "llm_unavailable",
+    "failed",
+    "busy",
+    "queued",
+    "case_answered",
+    "case_fallback",
+    "case_out_of_scope",
+    "random",
 ]
 
 
@@ -93,7 +104,7 @@ class Settings(BaseSettings):
 
     # --- Case analysis (PRD 8.7, D30): experimental, off unless switched on ---
     case_analysis_enabled: bool = False
-    case_default_eta_seconds: int = Field(default=45, ge=1)  # assumption until measured (C3.7)
+    case_default_eta_seconds: int = Field(default=24, ge=1)  # median of 15 real case answers (C3.7)
 
     # --- SSE ---
     sse_ping_seconds: float = Field(default=15, gt=0)

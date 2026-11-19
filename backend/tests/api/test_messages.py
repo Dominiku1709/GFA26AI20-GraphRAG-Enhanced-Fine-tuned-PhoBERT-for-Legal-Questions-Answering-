@@ -199,13 +199,58 @@ def test_unreadable_body(client: TestClient, headers: dict[str, str], conversati
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_case_analysis_unavailable_until_c3(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+def test_case_analysis_switched_off(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    """D30: CASE_ANALYSIS_ENABLED=false (default) -> 409 MODE_UNAVAILABLE; lookup unchanged."""
     body, url = example_json("send_message_request_case.json"), f"{API}/conversations/{conversation_id}/messages"
     response = client.post(url, json=body, headers=headers)
     assert response.status_code == 409 and response.json()["error"]["code"] == "MODE_UNAVAILABLE"
-    assert client.get(f"{API}/meta").json()["case_analysis"] is None
+    assert client.get(f"{API}/meta").json()["case_analysis"]["enabled"] is False
     answer = client.post(url, json={**body, "mode": "lookup"}, headers=headers)
     assert answer.json()["mode"] == "lookup" and answer.json()["case_analysis"] is None
+
+
+@pytest.fixture
+def case_client(make_client: Callable[..., TestClient]) -> TestClient:
+    return make_client(case_analysis_enabled=True)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "generator", "example", "stages"),
+    [
+        (None, "llm", "assistant_message_case_answered.json", ["generating", "verifying"]),
+        (None, "extractive", "assistant_message_case_fallback.json", ["fallback"]),
+        ("case_out_of_scope", "llm", "assistant_message_case_out_of_scope.json", []),
+    ],
+)
+def test_case_analysis_mock(
+    case_client: TestClient, scenario: str | None, generator: str, example: str, stages: list[str]
+) -> None:
+    headers = auth_headers(case_client)
+    cid = case_client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
+    response = ask(case_client, cid, headers, sse=True, scenario=scenario, generator=generator, mode="case_analysis")
+    frames = parse_sse(response.text)
+    assert [p["stage"] for e, p in frames if e == "status"] == ["analyzing", "extracting_facts", "retrieving", *stages]
+    answer = next(p for e, p in frames if e == "answer")
+    expected = example_json(example)
+    assert (answer["mode"], answer["status"], answer["case_analysis"]) == (
+        "case_analysis",
+        expected["status"],
+        expected["case_analysis"],
+    )
+    assert answer["debug"] is None and answer["content"] == expected["content"]
+    stored = case_client.get(f"{API}/conversations/{cid}/messages/{answer['id']}?include_debug=true", headers=headers)
+    assert stored.json()["debug"]["check"] is None and stored.json()["mode"] == "case_analysis"
+    assert case_client.get(f"{API}/meta").json()["case_analysis"]["enabled"] is True
+
+
+def test_case_rate_limit_is_separate(make_client: Callable[..., TestClient]) -> None:
+    """D29: RATE_LIMIT_CASE counts case questions only."""
+    client = make_client(case_analysis_enabled=True, rate_limit_case="1/minute")
+    headers = auth_headers(client)
+    cid = client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
+    assert ask(client, cid, headers, mode="case_analysis").status_code == 200
+    assert ask(client, cid, headers, mode="case_analysis").status_code == 429
+    assert ask(client, cid, headers).status_code == 200  # lookup has its own counter
 
 
 def test_send_unknown_conversation(client: TestClient, headers: dict[str, str]) -> None:

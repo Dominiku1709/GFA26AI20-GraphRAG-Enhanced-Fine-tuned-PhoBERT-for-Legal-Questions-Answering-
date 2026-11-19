@@ -248,8 +248,9 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
 - `case_analysis.facts`: tình tiết dạng giá trị đóng (vai trò, lĩnh vực, loại dữ liệu, hành vi, sự đồng ý, có thu tiền) — **không** có lời kể của người dùng; `facts.source` cho biết từng tình tiết lấy từ quy tắc hay LLM.
 - `application[]`: mỗi dòng ÁP DỤNG có `verdict` (`met` / `not_met` / `unclear`, `null` khi dòng sai dạng) và `citation_ids`.
 - `case_analysis.check`: `format_issues` (F1–F4, LLM), `errors` / `warnings` (mã như 6, thêm `KL1`, kèm `section`); `last_llm_attempt` = kiểm tra lần sinh LLM cuối khi rơi về khung quy tắc.
-- `usage.llm_calls` tối đa 3 (trích tình tiết + tối đa 2 lần IRAC). Một câu tình huống mất khoảng 30–60 s (chưa đo); ETA ở `queued` theo `/meta.case_analysis.default_eta_seconds` khi chưa có lịch sử.
-- Ví dụ câu trả lời tình huống **chưa có** ở v2.2.0: `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (PRD backend C2.7) và `assistant_message_case_answered.json` + `sse_case_answered.txt` (C3.7) được thêm từ engine thật, không viết tay.
+- `usage.llm_calls` tối đa 3 (trích tình tiết + tối đa 2 lần IRAC). Một câu tình huống mất khoảng 15–55 s trên máy demo (trung vị 24 s, 15 câu thật); ETA ở `queued` theo `/meta.case_analysis.default_eta_seconds` khi chưa có lịch sử.
+- Ví dụ (từ máy demo, mục 10): `assistant_message_case_answered.json` + `sse_case_answered.txt` (`answered`), `assistant_message_case_fallback.json` (khung theo quy tắc, `extractive`), `assistant_message_case_out_of_scope.json` (`refused_by_rule`).
+- Khi rơi về khung theo quy tắc, "Cần hỏi thêm" chỉ giữ các câu do quy tắc soạn; câu do LLM viết về tình tiết bị bỏ (PRD D25).
 
 ---
 
@@ -388,6 +389,11 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
   - `reason` của các đoạn đồ thị được tính lại bằng `build_context` và **khớp đúng ngữ cảnh** đã ghi trong kết quả Ch.19.
   - `timings_ms` / `usage` lấy từ lần chạy dev Ch.19 trên Kaggle (`keep_alive = 0`, nạp lại model mỗi câu) → trên máy demo với `keep_alive = 30m` thời gian sẽ khác. Số tham khảo chính thức là của test Ch.21 (mục 4.5).
   - `eta_seconds` trong `sse_answered.txt` tính theo công thức mục 8.9 với trung bình 14,19 giây của test Ch.21.
+- **Chạy thật trên máy demo** (2026-11-19, PRD backend C3.7: Docker, `QA_MODE=real`, Qwen3.5-4B qua Ollama, 16 tình huống mẫu `backend/tests/case/cases_mau.jsonl`; không viết tay):
+  - `assistant_message_case_answered.json` + `sse_case_answered.txt`: C02 (bán danh sách số điện thoại khách hàng), ghi qua SSE với `debug: true`, nhãn `violation`.
+  - `assistant_message_case_fallback.json`: C02 với `generator = extractive` (khung theo quy tắc, không gọi LLM IRAC); xuất bằng `backend/scripts/export_answers.py`.
+  - `assistant_message_case_out_of_scope.json`: C16 (tranh chấp đất đai) — từ chối bằng quy tắc (`refused_by_rule`), LLM chỉ được gọi để trích tình tiết.
+  - `meta.json` → `case_analysis` lấy từ `/meta` thật; `default_eta_seconds` = 24 (trung vị 15 câu chạy thật).
 - **Minh hoạ** (không phải số liệu thật): `assistant_message_chitchat.json`, `sse_chitchat.txt` (nội dung là câu soạn sẵn thật của nhóm `greeting`), `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
 
 ---
@@ -399,7 +405,7 @@ pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
 openapi-spec-validator contract/openapi.yaml
 python contract/validate_examples.py .        # chạy ở thư mục gốc repo
 ```
-Trạng thái lúc phát hành v2.2.0: **72 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (v2.1.0: 71; v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
+Trạng thái v2.2.0 sau khi thêm ví dụ tình huống (2026-11-19): **83 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (lúc phát hành v2.2.0: 72; v2.1.0: 71; v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
 
 ---
 
@@ -407,7 +413,7 @@ Trạng thái lúc phát hành v2.2.0: **72 payload ví dụ (gồm từng sự 
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
-| 2.2.0 | 2026-11-19 | Phân tích tình huống, **thử nghiệm** (PRD backend 2.4.0 phụ lục B, D22–D30, D33). Chỉ THÊM: `SendMessageRequest.mode` (`AnswerMode`, mặc định `lookup`); `AssistantMessage.mode` + `case_analysis` (bắt buộc, `null` với tra cứu); 17 schema `Case*`/`ApplicationItem`/`FormatIssue*`; `Meta.case_analysis` (bắt buộc, có thể `null`; câu từ chối chuẩn ở `case_analysis.refusal` thay vì `texts`); `ErrorCode.MODE_UNAVAILABLE` + response 409 ở endpoint #11; `Stage.extracting_facts`; `CitationSource.attached`; `CheckIssueCode.KL1`. Nới: `Usage.llm_calls` tối đa **3**; `DebugInfo.check` có thể `null`; `BUSY.details` thêm `eta_seconds`. Quy tắc 8.18–8.21, mục 5.5. Mọi ví dụ trả lời thêm `mode: "lookup"`, `case_analysis: null`; thêm `send_message_request_case.json`. **Ví dụ câu trả lời tình huống chưa có** (thêm ở C2.7 / C3.7 từ engine thật). Backend hiện trả `case_analysis: null` ở `/meta` và `409` cho `case_analysis` tới khi xong C3. **Frontend:** sinh lại type; chỉ hiện chế độ tình huống khi `/meta.case_analysis.enabled` |
+| 2.2.0 | 2026-11-19 | Phân tích tình huống, **thử nghiệm** (PRD backend 2.4.0 phụ lục B, D22–D30, D33). Chỉ THÊM: `SendMessageRequest.mode` (`AnswerMode`, mặc định `lookup`); `AssistantMessage.mode` + `case_analysis` (bắt buộc, `null` với tra cứu); 17 schema `Case*`/`ApplicationItem`/`FormatIssue*`; `Meta.case_analysis` (bắt buộc, có thể `null`; câu từ chối chuẩn ở `case_analysis.refusal` thay vì `texts`); `ErrorCode.MODE_UNAVAILABLE` + response 409 ở endpoint #11; `Stage.extracting_facts`; `CitationSource.attached`; `CheckIssueCode.KL1`. Nới: `Usage.llm_calls` tối đa **3**; `DebugInfo.check` có thể `null`; `BUSY.details` thêm `eta_seconds`. Quy tắc 8.18–8.21, mục 5.5. Mọi ví dụ trả lời thêm `mode: "lookup"`, `case_analysis: null`; thêm `send_message_request_case.json`. Ví dụ câu trả lời tình huống thêm ngày 2026-11-19 từ lần chạy thật (mục 10; không đổi schema); `error_busy.json` thêm `eta_seconds`. Backend làm đủ từ C3 (2026-11-19); chế độ tình huống bật bằng `CASE_ANALYSIS_ENABLED` (mặc định tắt ⇒ `409`). **Frontend:** sinh lại type; chỉ hiện chế độ tình huống khi `/meta.case_analysis.enabled` |
 | 2.1.0 | 2026-11-18 | Câu xã giao (PRD 2.2.0 phụ lục D, D31). Thêm `AnswerStatus.chitchat`, `AdminStats.questions.chitchat` (bắt buộc; `total` và các số khác không gồm câu xã giao); quy tắc 8.17; luồng SSE ngắn ở 4.2; ví dụ `assistant_message_chitchat.json`, `sse_chitchat.txt`. Không thêm/bớt endpoint, request không đổi. **Frontend phải hiểu giá trị enum mới** (mục 5.1). Nhánh tình huống (PRD phụ lục B) dời sang v2.2.0 |
 | 2.0.0 | 2026-11-06 | **Breaking change** (`docs/PRD_FRONTEND.md` phụ lục A). Bỏ định danh ẩn danh `X-Client-Id` (security scheme `ClientId`, mã `CLIENT_ID_REQUIRED`, response `ClientIdRequired`, ví dụ `error_client_id_required.json`). Thay bằng tài khoản người dùng (tên đăng nhập + mật khẩu) và JWT Bearer `UserBearer`, là security mặc định; `/documents`, `/units/*` giờ cũng phải đăng nhập. Mọi endpoint người dùng khai báo `401 Unauthorized` thay cho `400`. Thêm 4 endpoint `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /documents/{doc_id}/outline`; 6 schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`; mã `USERNAME_TAKEN` (409). Quy tắc mục 7.1, 8.12–8.16; CORS bỏ `X-Client-Id`, thêm `X-Request-Id`. Endpoint admin, SSE và các schema còn lại không đổi. **Backend phải đổi theo** (bảng `users`, `conversations.user_id`, router `/auth`, outline): việc của nhánh backend, theo phụ lục C của PRD frontend |
 | 1.1.0 | 2026-11-05 | Theo báo cáo Ch.21–22. Thêm: `SseStatus.eta_seconds`; `AdminStats.graph` (tần suất GraphRAG vào ngữ cảnh / được trích); `Meta.prompt_sha`. Đổi công thức `config_version` dùng `prompt_sha` thay chuỗi "v2" (giá trị `5fcd7fa00dba` → `b4c24a0975c8`). Ghi thời gian tham khảo của test chính thức; quy tắc không lọc mã thừa. Không thêm/bớt endpoint; tương thích ngược (chỉ thêm trường) |

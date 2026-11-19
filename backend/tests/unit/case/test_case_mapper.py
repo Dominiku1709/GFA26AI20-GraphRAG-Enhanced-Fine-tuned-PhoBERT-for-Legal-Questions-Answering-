@@ -92,6 +92,7 @@ def test_llm_down_gives_frame_and_warning(engine: Any) -> None:
     for facts_ok, code in ((False, "LLM_UNAVAILABLE"), (True, "LLM_FAILED")):
         _, m = _answer(engine, case_question("C02"), _FailingLLM(facts_ok))
         assert m["status"] == "fallback" and [w["code"] for w in m["system_warnings"]] == [code]
+        assert m["generator"] == "extractive"  # the frame is rule-based, as lookup reports after an LLM failure
         assert m["case_analysis"]["is_fallback_frame"]
 
 
@@ -99,3 +100,31 @@ def test_pii_masked_in_case_analysis(engine: Any) -> None:
     question = "Thủ tục ly hôn đơn phương gồm những bước nào? Gọi tôi 0912345678."  # out of scope: issue = question
     _, m = _answer(engine, question, None)
     assert "0912345678" not in str(m["case_analysis"]) and "0912345678" not in m["content"]
+
+
+class _FactsLLM:
+    """Valid facts with a free-text `thong_tin_con_thieu`, then an unusable IRAC draft -> fallback frame."""
+
+    usage = {"model": "ollama:qwen3.5:4b", "in_tok": 0, "out_tok": 0, "lan_goi": []}
+
+    def reset_usage(self) -> None:
+        pass
+
+    def generate(self, system: str, user: str, json_mode: bool = False, max_tokens: int = 800) -> str:
+        if json_mode:
+            return (
+                '{"vai_tro": "ben_kiem_soat", "linh_vuc": "chung", "loai_du_lieu": "co_ban", "hanh_vi": [],'
+                ' "dong_y": "khong_ro", "co_thu_tien": null, "su_kien": ["Ông Nam ở quận 3"], "cau_hoi_phap_ly": "",'
+                ' "thong_tin_con_thieu": ["Ông Nam đã ký hợp đồng chưa?"]}'
+            )
+        return "không đúng định dạng"
+
+    def describe(self) -> str:
+        return "facts"
+
+
+def test_llm_free_text_never_leaves_the_frame(engine: Any) -> None:
+    """D25: the frame's follow-up questions come from the facts; LLM-written ones are dropped."""
+    _, m = _answer(engine, case_question("C02"), _FactsLLM())
+    assert m["case_analysis"]["is_fallback_frame"] and m["case_analysis"]["follow_up_questions"] == []
+    assert "Ông Nam" not in str(m) and "Cần hỏi thêm" not in m["content"]

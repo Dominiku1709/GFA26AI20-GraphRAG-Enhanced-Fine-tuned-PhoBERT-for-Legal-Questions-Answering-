@@ -130,6 +130,15 @@ def _facts(f: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _follow_up(out: dict[str, Any]) -> list[str]:
+    """The fallback frame asks the facts' `thong_tin_con_thieu`: kept only when the rules wrote it (fixed sentences);
+    LLM-written ones are free text about the user's situation and never leave the engine (D25)."""
+    p = out["irac"]
+    if p.get("khung") and out["facts"]["nguon"].get("thong_tin_con_thieu") != "quy_tac":
+        return []
+    return list(p.get("hoi_lai", []))
+
+
 def case_analysis(out: dict[str, Any]) -> dict[str, Any]:
     p = out["irac"]
     return {
@@ -148,7 +157,7 @@ def case_analysis(out: dict[str, Any]) -> dict[str, Any]:
             for it in p["ap_dung_items"]
         ],
         "conclusion": FOLLOW_UP.sub("", p["ket_luan"]).strip(),
-        "follow_up_questions": list(p.get("hoi_lai", [])),
+        "follow_up_questions": _follow_up(out),
         "is_fallback_frame": bool(p.get("khung")),
         "refused_by_rule": out.get("ly_do_tu_choi") == "ngoai_pham_vi_quy_tac",
         "check": map_case_check(out["check"]),
@@ -188,7 +197,8 @@ def to_case_answer(qa: Any, out: dict[str, Any], disclaimer: str) -> EngineAnswe
     warning = llm_warning(out)
     return EngineAnswer(
         status=status,
-        generator="llm" if out["tries"] else "extractive",  # 8.7.6: llm only when the IRAC LLM was called
+        # 8.7.6: llm only when the IRAC LLM answered; an LLM failure leaves the rule-based frame (as lookup does)
+        generator="llm" if out["tries"] and warning is None else "extractive",
         content=render_content(ca, out["luu_y_hieu_luc"], disclaimer, refused),
         citations=map_citations(qa, out),
         check=None,

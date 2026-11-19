@@ -54,6 +54,10 @@ class MockSystemService:
             graph_backend=s.graph_backend,
             limits=_limits(s),
         )
+        if data["case_analysis"] is not None:  # D30: same switch as in real mode
+            data["case_analysis"].update(
+                enabled=s.case_analysis_enabled, default_eta_seconds=s.case_default_eta_seconds
+            )
         return Meta.model_validate(data)
 
 

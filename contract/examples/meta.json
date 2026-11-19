@@ -26,5 +26,13 @@
     "disclaimer": "Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
     "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để trả lời câu hỏi này."
   },
-  "case_analysis": null
+  "case_analysis": {
+    "enabled": true,
+    "experimental": true,
+    "prompt_sha_facts": "c5671abff418",
+    "prompt_sha_irac": "df4fa4223d7a",
+    "config_version": "c8aac2245fe4",
+    "default_eta_seconds": 24,
+    "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để phân tích tình huống này."
+  }
 }

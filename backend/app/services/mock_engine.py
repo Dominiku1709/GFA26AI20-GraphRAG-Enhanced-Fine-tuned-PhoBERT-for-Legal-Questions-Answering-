@@ -21,7 +21,12 @@ _EXAMPLE = {
     "partial_refusal": "assistant_message_partial_refusal",
     "llm_unavailable": "assistant_message_llm_unavailable",
     "extractive": "assistant_message_llm_unavailable",
+    # case analysis (contract v2.2.0): real answers of the demo machine (C3.7)
+    "case_answered": "assistant_message_case_answered",
+    "case_fallback": "assistant_message_case_fallback",
+    "case_out_of_scope": "assistant_message_case_out_of_scope",
 }
+CASE_SCENARIOS = ("case_answered", "case_fallback", "case_out_of_scope")
 
 _RETRIEVAL = ["analyzing", "retrieving", "expanding_graph"]
 _STAGES = {
@@ -32,6 +37,9 @@ _STAGES = {
     "llm_unavailable": [*_RETRIEVAL, "generating", "fallback"],
     "extractive": _RETRIEVAL,
     "failed": ["analyzing", "retrieving"],
+    "case_answered": ["analyzing", "extracting_facts", "retrieving", "generating", "verifying"],
+    "case_fallback": ["analyzing", "extracting_facts", "retrieving", "fallback"],
+    "case_out_of_scope": ["analyzing", "extracting_facts", "retrieving"],
 }
 
 
@@ -41,7 +49,7 @@ class MockEngineError(RuntimeError):
 
 class MockEngine:
     ready = True
-    supports_case = False  # shortcut: case scenarios come with the real case examples (C3.5)
+    supports_case = True
 
     def __init__(
         self, examples: ContractExamples, delay_min: float, delay_max: float, rng: random.Random | None = None
@@ -50,8 +58,16 @@ class MockEngine:
         self._delay = (delay_min, max(delay_min, delay_max))
         self._rng = rng or random.Random()
 
-    def resolve(self, scenario: str, generator: str) -> str:
-        """Concrete behaviour for a scenario: `random` picks an answer kind, `queued` answers normally."""
+    def resolve(self, scenario: str, generator: str, mode: str = "lookup") -> str:
+        """Concrete behaviour for a scenario: `random` picks an answer kind, `queued` answers normally.
+        PRD 10.1: `case_*` only for `mode = case_analysis`; any other scenario there -> case_answered (case_fallback
+        with `extractive`, which never calls the LLM). `failed` keeps failing in both modes."""
+        if mode == "case_analysis":
+            if scenario in CASE_SCENARIOS or scenario == "failed":
+                return scenario
+            return "case_fallback" if generator == "extractive" else "case_answered"
+        if scenario in CASE_SCENARIOS:
+            scenario = "random"
         if scenario == "queued":
             return "answered"
         if scenario == "random":
@@ -68,7 +84,7 @@ class MockEngine:
         on_stage: StageCallback,
         mode: str = "lookup",
     ) -> EngineAnswer:
-        kind = self.resolve(scenario, generator)
+        kind = self.resolve(scenario, generator, mode)
         stages = _STAGES[kind]
         step = self._rng.uniform(*self._delay) / (len(stages) + 1)
         for stage in stages:
@@ -91,6 +107,8 @@ class MockEngine:
             "retrieval_query": question.strip(),
             "as_of": today.isoformat(),
         }
+        if kind in CASE_SCENARIOS:
+            return self._build_case(example, question, today)
         return EngineAnswer(
             status=example["status"],
             generator=example["generator"],
@@ -108,6 +126,31 @@ class MockEngine:
             fallback=debug["fallback"],
             usage=usage,
             retrieval_ms=example["timings_ms"]["retrieval"],
+        )
+
+    def _build_case(self, example: dict[str, Any], question: str, today: date) -> EngineAnswer:
+        """Case examples are exported with their debug block (PRD D32), so nothing is synthesized."""
+        debug = example["debug"]
+        analysis = {**debug["analysis"], "normalized_question": question.strip(), "retrieval_query": question.strip()}
+        return EngineAnswer(
+            status=example["status"],
+            generator=example["generator"],
+            content=example["content"],
+            citations=example["citations"],
+            check=None,
+            context=debug["context"],
+            analysis={**analysis, "as_of": today.isoformat()},
+            first_draft=None,
+            system_warnings=example["system_warnings"],
+            effective_note=example["effective_note"],
+            partial_refusal=False,
+            as_of=today,
+            tries=debug["tries"],
+            fallback=debug["fallback"],
+            usage=example["usage"],
+            retrieval_ms=example["timings_ms"]["retrieval"],
+            mode="case_analysis",
+            case_analysis=example["case_analysis"],
         )
 
 
