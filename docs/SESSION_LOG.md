@@ -505,7 +505,7 @@ Người dùng muốn mỗi lần hỏi có kết quả lưu lại để xem, v�
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt R1; chưa quyết sửa `contract/examples/meta.json` và xuất thêm Excel.
 
-## C1 — Contract v2.2.0, nhánh phân tích tình huống (2026-11-19) — DoD đạt, chờ sign-off
+## C1 — Contract v2.2.0, nhánh phân tích tình huống (2026-11-19) — DoD đạt
 Người dùng quyết bắt đầu nhánh tình huống (C1–C3) với nguồn ở repo nghiên cứu `a09a0c2` và thay S5 bằng lần chạy thật trên máy demo (chọn "a, có"). Trước C1 đã cập nhật PRD 2.4.0 (`faa7445`): rà repo nghiên cứu (chỉ tên file, phần import, changelog, hướng dẫn S5/S6; không mở `finetune/ket_qua/ch19/` và file `data/e2e_*_test.jsonl`). Kết quả: có đủ mã nguồn + 16 tình huống mẫu + `mock_llm.jsonl`; commit `166e5ee` không còn (lịch sử đã gộp), dùng HEAD `a09a0c2` (đã gồm S6, không đổi file tra cứu); `llm_backends.py` của app trùng byte với bản nghiên cứu nên đã có adapter; S5 chưa từng được gửi. Sha prompt tính lại từ code: `SYSTEM_FACTS` `c5671abff418`, `SYSTEM_IRAC` `df4fa4223d7a`. Enum tình tiết khớp 100% phụ lục B.3.
 
 ### Đã làm
@@ -533,4 +533,4 @@ Người dùng quyết bắt đầu nhánh tình huống (C1–C3) với nguồn
 - Nhãn tiếng Việt của enum trong `API_CONTRACT.md` mục 6 là gợi ý; nhánh nghiên cứu có bảng `NHAN_VN` riêng, sẽ đối chiếu ở C2.
 
 ### Sign-off
-- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C1, đồng ý backend khớp contract ngay (409 tới C3) và `Meta.case_analysis.refusal`; cho làm C2 luôn.
