@@ -2,8 +2,8 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.2.0 |
-| Ngày | 2026-11-18 (2.1: 2026-11-11, 2.0: 2026-11-06) |
+| Phiên bản | 2.3.0 |
+| Ngày | 2026-11-19 (2.2: 2026-11-18, 2.1: 2026-11-11, 2.0: 2026-11-06) |
 | Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
 | Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
 | Contract đích | **v2.2.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + v2.1.0 (câu xã giao, phụ lục D, **đã làm**) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
@@ -147,6 +147,7 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | **D29** | Rate limit theo `user_id`: tra cứu 10 câu/phút, tình huống 3 câu/phút; `/auth/login` theo username, `/auth/register` theo IP (chỉ bộ đếm Redis TTL 60 giây, không ghi IP vào DB/log) | Một câu tình huống tốn GPU gấp 2–3 lần |
 | **D30** | Nhánh tình huống bật/tắt bằng `CASE_ANALYSIS_ENABLED`; `/meta.case_analysis.enabled` báo cho frontend; tắt ⇒ `mode = case_analysis` trả 409 `MODE_UNAVAILABLE` | Tắt nhanh tính năng thử nghiệm khi demo có sự cố |
 | **D31** | **Câu xã giao** trả lời bằng câu soạn sẵn ở lớp service, **trước** cache / hàng đợi / engine; trạng thái mới `chitchat` (contract v2.1.0). Chỉ khớp **cả câu** với danh sách cố định | Engine không có cổng độ liên quan: "xin chào" vẫn truy hồi 6 đoạn và LLM tóm tắt chúng, kiểm tra trích dẫn vẫn đạt. Không sửa engine (D20), không gọi thêm LLM (GPU 6 GB). Duyệt 2026-11-18, phụ lục D |
+| **D32** | **Xem kết quả trả lời bằng file JSON** (công cụ dev, không phải tính năng cho người dùng): mọi câu hỏi và câu trả lời đã lưu ở bảng `messages` (9.1); `scripts/export_answers.py` đọc DB, xuất **một** file `runs/<tên>.json` (lọc theo ngày, tiền tố tài khoản, chế độ, trạng thái); `scripts/batch_ask.py` gửi một file câu hỏi qua API bằng tài khoản riêng rồi gọi export ⇒ mỗi lần chạy một file. Không đổi contract, không đổi engine, không ghi file mỗi khi có người hỏi | DB đã là nơi lưu; file ghi mỗi câu sẽ trùng dữ liệu và lọt khỏi `purge_logs.py` (11.1) |
 
 ---
 
@@ -250,13 +251,14 @@ graphrag-phobert-legalqa-app/
 │   │   ├── services/             # auth_service, qa_service, queue, cache_service, rate_limit, mock_engine, admin_auth, stats_service, case_mapper
 │   │   └── engine/               # engine tra cứu đã port (mục 8.1–8.6)
 │   │       └── case/             # nhánh tình huống đã port (mục 8.7)
-│   ├── scripts/                  # verify_inputs, migrate_vectors, load_graph, parity_check, hash_password, purge_logs
+│   ├── scripts/                  # verify_inputs, migrate_vectors, load_graph, parity_check, hash_password, purge_logs, export_answers, batch_ask
 │   ├── tests/
 │   │   ├── unit/  api/  contract/  integration/
 │   │   ├── parity/               # qa_dev.jsonl, reference_dev50.jsonl
 │   │   └── case/                 # cases_mau.jsonl, mock_llm.jsonl, test port từ test_case.py
 │   └── loadtest/locustfile.py
 ├── data/  artifacts/  frontend/
+├── runs/                         # file JSON của export_answers / batch_ask (D32), không vào git
 ├── docker-compose.yml
 ├── .env.example  .gitignore  .gitattributes  .editorconfig  .pre-commit-config.yaml
 └── .github/workflows/ci.yml
@@ -498,6 +500,7 @@ Như 2.0: `ADMIN_ACCOUNTS` (`username:argon2_hash`), `scripts/hash_password.py`,
 - D25: tình tiết chỉ lưu và trả các trường giá trị đóng; không lưu đầu ra thô của LLM; câu tình huống đi vào LLM **local** (không gửi ra ngoài).
 - Không lưu IP vào DB hay log (bộ đếm rate limit đăng ký chỉ ở Redis, TTL 60 giây). Log ứng dụng không in câu hỏi, mật khẩu, token.
 - `LOG_RETENTION_UNTIL=2026-12-31`; `purge_logs.py` xoá cứng hội thoại/tin nhắn/phản hồi sau mốc và bản ghi đã xoá mềm. Tài khoản người dùng không tự xoá.
+- D32: file trong `runs/` chứa câu hỏi (đã che) và tên tài khoản ⇒ không commit; **xoá tay** cùng mốc `LOG_RETENTION_UNTIL` (`purge_logs.py` không xoá file). Xuất câu của người dùng thật phải ghi rõ `--all`; mặc định chỉ xuất theo tiền tố tài khoản.
 
 ### 11.2 Đồng thời và hiệu năng
 - Máy demo: Windows 11, RTX 4050 Laptop 6 GB ⇒ LLM xử lý **một lần gọi tại một thời điểm** (`OLLAMA_NUM_PARALLEL=1`); hai chế độ dùng **chung** semaphore.
@@ -585,6 +588,18 @@ Nếu contract lúc đó đã là v2.0.0 trở lên thì làm theo contract đó
 | X1.6 | Kiểm tra (CI, integration, parity), chạy thử Docker, SESSION_LOG |
 
 DoD: đủ 5 nhóm ở D.1; câu có nội dung khác ("xin chào, cho hỏi…") vẫn vào engine; parity 50/50; frontend: việc của chat frontend (D.5).
+
+### R1 — Xuất kết quả trả lời ra JSON (D32) — làm 2026-11-19, sau X1
+| # | Việc |
+|---|---|
+| R1.1 | PRD 2.3.0: D32, R1; `.gitignore` thêm `runs/` |
+| R1.2 | `scripts/export_answers.py` + test integration |
+| R1.3 | `scripts/batch_ask.py` + test (app mock) |
+| R1.4 | Chạy thật 40 câu `cau_hoi_so_sanh_LLM_40` × 2 chế độ ⇒ một file JSON; kiểm tra; SESSION_LOG |
+
+File JSON: `export` (thời điểm, bộ lọc, commit git), `backend` (`app_version`, `api_version`, `qa_mode`, LLM + digest, `prompt_sha`, `config_version` hiện tại, `dense_encoder`, `graph_backend`), `summary` theo chế độ (đếm `status`, thời gian p50/p95/TB, token, 👍/👎, các `config_version` gặp), `results` (mỗi câu: `qid` nếu có, câu hỏi, các trường của `AssistantMessage` (`status`, `content`, `citations`, `usage`, `timings_ms`…), `debug` đủ `analysis`/`context`/`check`/`first_draft`/`tries`/`fallback`, `feedback`, `config_version`, tên tài khoản). `batch_ask` từ chối file câu hỏi có tên chứa `qa_test`, `qa_bo_227`, `phieu_duyet`, `test_dieu`; xoá cache câu trả lời trước khi chạy (tắt bằng `--keep-cache`); chạy tiếp được khi bị ngắt; 429 ⇒ chờ `Retry-After`, 401 ⇒ đăng nhập lại.
+
+DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng bộ lọc ra cùng `results`; test pass; không đổi `contract/`, `app/engine/`.
 
 ### C1 — Contract v2.2.0 (nhánh tình huống)
 | # | Việc |
@@ -798,6 +813,7 @@ Câu trả lời là hằng số tiếng Việt trong code (không gọi LLM). C
 ## Phụ lục C — Lịch sử thay đổi PRD
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.3.0 | 2026-11-19 | Xuất kết quả trả lời ra JSON (D32, session R1): `export_answers.py`, `batch_ask.py`, thư mục `runs/`; quy định riêng tư cho file xuất (11.1). Không đổi contract |
 | 2.2.0 | 2026-11-18 | Câu xã giao (D31, phụ lục D, session X1) → contract v2.1.0; nhánh tình huống dời sang contract **v2.2.0** (phụ lục B, C1–C3) |
 | 2.1.1 | 2026-11-16 | Sửa cho khớp code đã qua parity: hoà điểm tìm vector xếp `ordinal DESC` (bản 2.0 ghi ASC, sai so với FAISS); thêm psycopg vào tech stack |
 | 2.1 | 2026-11-11 | Tài khoản người dùng (D21, session SA, bảng `users`, phụ lục A); nhánh phân tích tình huống Ch.20B (D22–D30, mục 8.7, session C1–C3, phụ lục B) theo báo cáo bàn giao ngày 11/11 kèm 7 điểm sửa: contract v2.1.0 thay v1.2.0; `content` văn bản thuần; `llm_calls` max 3; hàng đợi chặn theo ETA 150 s; rate limit riêng 3/phút; bỏ `auto` / `mode_requested`; không lưu đầu ra thô và trường chữ tự do; bỏ pilot, `debug.case`, thống kê theo chế độ |

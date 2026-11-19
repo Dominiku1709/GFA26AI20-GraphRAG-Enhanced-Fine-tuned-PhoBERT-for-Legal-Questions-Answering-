@@ -38,6 +38,8 @@ logs/
 backend/loadtest/results/
 backup*.sql
 *.dump
+# File JSON của export_answers / batch_ask (câu hỏi + tên tài khoản, PRD D32)
+/runs/
 
 # Docker volumes (nếu bind mount cục bộ)
 .docker-data/
