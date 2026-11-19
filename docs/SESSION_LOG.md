@@ -535,7 +535,7 @@ Người dùng quyết bắt đầu nhánh tình huống (C1–C3) với nguồn
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C1, đồng ý backend khớp contract ngay (409 tới C3) và `Meta.case_analysis.refusal`; cho làm C2 luôn.
 
-## C2 — Mang engine tình huống sang app (2026-11-19) — DoD đạt, chờ sign-off
+## C2 — Mang engine tình huống sang app (2026-11-19) — DoD đạt
 Người dùng: "Duyệt C1, làm C2 luôn".
 
 ### Đã làm
@@ -562,4 +562,4 @@ Người dùng: "Duyệt C1, làm C2 luôn".
 - `test_s6` gọi `answer_case` với `today` mặc định (ngày chạy test): câu cảnh báo "Luật ANM 2018 hết hiệu lực" luôn đúng sau 2026, không phụ thuộc ngày.
 
 ### Sign-off
-- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C2, đồng ý dời C2.7 vào C3.7; cho làm C3 luôn.
