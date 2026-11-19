@@ -497,7 +497,7 @@ export const handlers = [
       const smallTalk = isSmallTalk(content);
       const scenario = resolveScenario(currentScenario());
       const chosen = smallTalk && scenario !== "rate_limited" ? "chitchat" : scenario;
-      if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8 } });
+      if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8, eta_seconds: 135 } });
       if (chosen === "rate_limited")
         return fail(429, "RATE_LIMITED", {
           retryAfter: 15,

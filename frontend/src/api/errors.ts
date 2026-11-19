@@ -55,7 +55,7 @@ export function mapErrorToUi(error: unknown): UiError {
     case "RATE_LIMITED":
       return { kind: "inline", message: error.message, retryAfter };
     case "BUSY": {
-      const eta = error.details?.eta_seconds; // optional, not in contract v2.0.0
+      const eta = error.details?.eta_seconds; // optional, in the contract since v2.2.0
       const wait = retryAfter ?? 10;
       return {
         kind: "toast",

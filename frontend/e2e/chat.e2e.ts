@@ -76,8 +76,10 @@ test("E9: busy — toast, send locked for Retry-After, the question goes back in
   await useScenario(page, "busy");
   await registerUser(page);
   await ask(page, QUESTION);
-  // Retry-After is the server's choice (MSW 10 s, backend mock 15 s)
-  await expect(page.getByText(/^Hệ thống đang bận, vui lòng thử lại sau \d+ giây\.$/)).toBeVisible();
+  // Retry-After is the server's choice (MSW 10 s, backend mock 15 s); details.eta_seconds is optional (v2.2.0)
+  await expect(
+    page.getByText(/^Hệ thống đang bận(?: \(ước tính chờ \d+ giây\))?, vui lòng thử lại sau \d+ giây\.$/),
+  ).toBeVisible();
   await expect(page.getByText(/Vui lòng thử lại sau \d+ giây\./)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Câu hỏi" })).toHaveValue(QUESTION);
   await expect(page.getByRole("button", { name: "Gửi câu hỏi" })).toBeDisabled();
