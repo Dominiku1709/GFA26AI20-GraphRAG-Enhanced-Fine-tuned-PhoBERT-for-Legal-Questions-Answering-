@@ -14,7 +14,9 @@ const web = (command: string, env: Record<string, string> = {}) => ({
 });
 
 // Backend mock, no database or model. Env overrides the root .env; limits are raised for the many E2E users
-// coming from one address, and delays are short so stages still show.
+// coming from one address. The mock spreads MOCK_DELAY over the stages (about 0.4-0.5 s each, queue events 1.35 s
+// apart): with 0.3-0.6 s in total, frames 50-100 ms apart reached a slow CI runner together and only the last
+// stage rendered (E3, E10 and the reduced-motion test failed there).
 const api = {
   command: `uv run uvicorn app.main:app --port ${API_PORT}`,
   cwd: "../backend",
@@ -24,8 +26,8 @@ const api = {
     APP_ENV: "dev",
     QA_MODE: "mock",
     MOCK_SCENARIO: "answered",
-    MOCK_DELAY_MIN: "0.3",
-    MOCK_DELAY_MAX: "0.6",
+    MOCK_DELAY_MIN: "2.4",
+    MOCK_DELAY_MAX: "3.0",
     REGISTER_RATE_LIMIT: "10000/minute",
     USER_LOGIN_RATE_LIMIT: "10000/minute",
     RATE_LIMIT_LOOKUP: "10000/minute",
@@ -37,6 +39,7 @@ export default defineConfig({
   testMatch: "**/*.e2e.ts", // not *.spec/*.test: those are picked up by Vitest
   fullyParallel: true,
   timeout: 60_000, // some flows wait on real stage timing or 2 s polls; CI runners are slower
+  expect: { timeout: BACKEND ? 10_000 : 5_000 }, // a backend mock answer takes up to 3 s, 5.7 s when queued
   // More workers overload the Vite dev server (pages load as hundreds of separate modules); CI runners have 4 vCPU.
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
