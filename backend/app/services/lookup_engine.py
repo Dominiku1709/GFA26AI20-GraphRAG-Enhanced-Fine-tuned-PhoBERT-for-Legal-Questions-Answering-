@@ -254,11 +254,13 @@ def map_check(check: dict[str, Any]) -> dict[str, Any]:
 
 def _origin(citation: dict[str, Any], context: list[dict[str, Any]]) -> dict[str, Any]:
     """Context item a citation comes from. The check accepts citing the PARENT of a context passage (citation_check
-    `in_context`), and then the engine leaves `nguon` empty: take the first context passage under it."""
+    `in_context`), and then the engine leaves `nguon` empty: take the first context passage under it. The case branch
+    also accepts a CHILD of a context passage (case_query.expand_ids): then take the passage above it."""
     if citation["nguon"] is not None:
         return citation
-    prefix = citation["id"] + "."
-    return next(c for c in context if c["id"].startswith(prefix))
+    cid = citation["id"]
+    below = next((c for c in context if c["id"].startswith(cid + ".")), None)
+    return below or next(c for c in context if cid.startswith(c["id"] + "."))
 
 
 def map_citations(qa: Any, out: dict[str, Any]) -> list[dict[str, Any]]:

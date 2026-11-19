@@ -206,3 +206,13 @@ async def test_non_llm_error_is_raised() -> None:
         await ask(engine, "llm")  # failed before the LLM call: a real failure, no fallback
     assert llm_warning(RuntimeError(), "retrieving") is None
     engine.close()
+
+
+def test_citation_origin_parent_or_child_of_context() -> None:
+    """Lookup may cite the parent of a context passage, the case branch also a child (expand_ids): no StopIteration."""
+    from app.services.lookup_engine import _origin
+
+    context = [{"id": "L91_2025.D9.K4", "nguon": "tang1", "ly_do": None}]
+    child = {"id": "L91_2025.D9.K4.Pd", "nguon": None}
+    parent = {"id": "L91_2025.D9", "nguon": None}
+    assert _origin(child, context) is context[0] and _origin(parent, context) is context[0]
