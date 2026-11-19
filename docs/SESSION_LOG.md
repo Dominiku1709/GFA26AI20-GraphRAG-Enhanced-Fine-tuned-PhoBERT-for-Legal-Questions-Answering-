@@ -534,3 +534,32 @@ Người dùng quyết bắt đầu nhánh tình huống (C1–C3) với nguồn
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C1, đồng ý backend khớp contract ngay (409 tới C3) và `Meta.case_analysis.refusal`; cho làm C2 luôn.
+
+## C2 — Mang engine tình huống sang app (2026-11-19) — DoD đạt, chờ sign-off
+Người dùng: "Duyệt C1, làm C2 luôn".
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| C2.1 Commit vendor riêng `chore(engine): vendor case-reasoning source (Ch.20B)`: 4 file `src/case_*.py`, `irac.py` → `app/engine/case/`; `test_case.py`, `test_s6.py` → `tests/unit/case/`; `cases_mau.jsonl` (16), `mock_llm.jsonl` (10) → `tests/case/`. Đã so: 8/8 file trùng byte với `a09a0c2`; repo nghiên cứu sạch tại commit đó; không có secret | `325d14a` |
+| C2.3 Pha A: import tương đối (bỏ `sys.path`); `CaseQA(LegalQA)` → `CaseEngine(qa)` nhận `LegalQA` đã nạp, `answer_case(question, *, llm, today, on_stage)`; bỏ định tuyến, `set_llm`, ghi log file, `llm_cfg`, chạy dòng lệnh. Thân `answer_case` so dòng với bản gốc: chỉ khác giao diện, `analyze(question, today=today)`, bỏ `_log` (+ gọi `on_stage`: analyzing, extracting_facts, retrieving, generating/regenerating, verifying, fallback). `case_config_version` = `c8aac2245fe4`; `verify_inputs.py` kiểm commit vendor tình huống + số dòng 2 file mẫu | `9c18840` |
+| C2.4 + C2.2 Port test: import từ `app.engine`; `CaseEngine` trên `LegalQA()` chỉ BM25 (như test gốc), **MockLLM mới cho mỗi câu** (đúng thiết kế mỗi request một đối tượng LLM); 2 test định tuyến thay bằng 1 test "LegalQA dùng chung trả lời giống hệt trước và sau một câu tình huống"; `get_llm("mock")` bỏ khỏi test (đọc đường dẫn của repo nghiên cứu, MockLLM chỉ dùng trong test). Test adapter (`json_mode`, tra cứu không gửi `format`, `LLMError`) chính là C2.2, `llm_backends.py` không sửa. **Không phải đổi kỳ vọng nào** | `d617319` |
+| C2.5 Parity sau khi thêm nhánh tình huống: P1–P4 **50/50** với neo4j và networkx; file kết quả **trùng byte** với lần chạy Pha A (S1), nên không commit lại, chỉ commit 2 báo cáo | `139351e` |
+
+**Khác kế hoạch:** C2.7 (ví dụ `case_fallback`, `case_out_of_scope`) dời vào C3.7. Muốn có ví dụ đúng contract cần `case_mapper` (C3.2); làm ở C3 thì cả 3 ví dụ tình huống lấy qua API thật + `export_answers.py`, không cần script riêng dùng một lần. Đã ghi vào PRD (mục 13).
+
+### DoD
+- [x] Parity P1–P4 50/50 (hai `GRAPH_BACKEND`).
+- [x] Test tình huống pass: 44 passed, 1 skipped (`test_d2_khong_tu_choi_nham_cau_tham_do`: bộ câu thăm dò không có trong repo app; ở repo nghiên cứu test này cũng tự bỏ qua khi thiếu file).
+- [x] `git diff 0e7e5c3 -- backend/app/engine ':!backend/app/engine/case'` rỗng; file vendor trùng byte với `a09a0c2` (commit `325d14a`).
+
+### Kết quả kiểm tra
+`ruff check`, `ruff format --check`: sạch (2 file test port có `# ruff: noqa: E501` vì chuỗi văn bản luật dài giữ nguyên). `pytest -m "not integration and not parity"`: 389 passed, 1 skipped. `pytest -m integration`: 27 passed. Parity: ĐẠT ×2.
+
+### Vấn đề tồn đọng
+- `CaseEngine` chưa được nạp trong app và chưa có API (C3). `mode = case_analysis` vẫn trả 409.
+- `on_stage` chưa báo `expanding_graph` cho tình huống (bước mở rộng đồ thị nằm trong `case_context` của code đóng băng); giao diện sẽ thấy `retrieving` rồi `generating`.
+- `test_s6` gọi `answer_case` với `today` mặc định (ngày chạy test): câu cảnh báo "Luật ANM 2018 hết hiệu lực" luôn đúng sau 2026, không phụ thuộc ngày.
+
+### Sign-off
+- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _

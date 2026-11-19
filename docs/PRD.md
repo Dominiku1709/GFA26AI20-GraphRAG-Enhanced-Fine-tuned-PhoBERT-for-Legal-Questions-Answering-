@@ -629,7 +629,7 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | C2.4 | Port test `test_case.py`, `test_s6.py` → `tests/unit/case/`; chỉnh kỳ vọng cho ngữ cảnh RRF + PhoBERT (12.3) |
 | C2.5 | **Chạy lại parity 12.2** (hai `GRAPH_BACKEND`) |
 | ~~C2.6~~ | Pha B nhánh tình huống — **bỏ** (như Pha B tra cứu, 2026-11-16) |
-| C2.7 | Ví dụ `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` từ `CaseEngine` thật với `llm = None` (sau khi C3 ánh xạ được thì kiểm lại) |
+| ~~C2.7~~ | Dời vào **C3.7** (2026-11-19): ví dụ khung dự phòng / ngoài phạm vi cần `case_mapper` (C3.2); lấy qua API thật + `export_answers.py` như ví dụ `case_answered`, không viết script riêng |
 
 **DoD**: parity P1–P4 50/50; test tình huống pass; diff `app/engine/` ngoài `case/` **rỗng**; file vendor trùng byte với `a09a0c2`.
 
@@ -642,7 +642,7 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | C3.4 | Privacy D25; fallback `LLM_UNAVAILABLE` / `LLM_FAILED` cho nhánh tình huống |
 | C3.5 | Mock: kịch bản `case_*` |
 | C3.6 | Test api + contract + integration (12.1); smoke 16 tình huống: `batch_ask.py` thêm `--mode` ⇒ `runs/cases_mau.json` (Ollama thật, D33) |
-| C3.7 | Từ lần chạy C3.6: ví dụ `assistant_message_case_answered.json` + `sse_case_answered.txt`; đặt `CASE_DEFAULT_ETA_SECONDS` theo trung vị đo được; kiểm `prompt_tokens + 1200 < 8192`; mock `case_*` dùng các ví dụ này |
+| C3.7 | Từ lần chạy C3.6: ví dụ `assistant_message_case_answered.json` + `sse_case_answered.txt`, và (từ C2.7) `assistant_message_case_fallback.json` (`generator = extractive`), `assistant_message_case_out_of_scope.json`; đặt `CASE_DEFAULT_ETA_SECONDS` theo trung vị đo được; kiểm `prompt_tokens + 1200 < 8192`; mock `case_*` dùng các ví dụ này |
 
 **DoD**: hỏi end-to-end `mode = case_analysis` với Ollama thật; request không `mode` ⇒ giống v2.0.0; 2 request đồng thời khác chế độ không ảnh hưởng nhau; Ollama tắt ⇒ khung dự phòng, không 500; DB không có trường chữ tự do của tình tiết; smoke 16/16 không lỗi; có đủ 3 ví dụ tình huống thật.
 
