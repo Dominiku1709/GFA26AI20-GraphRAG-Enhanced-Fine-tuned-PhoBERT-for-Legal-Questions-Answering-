@@ -88,7 +88,7 @@ class InMemoryRepository:
             records = [r for r in records if r.seq < before_seq]
         return records[:limit]
 
-    async def recent_totals_ms(self, n: int) -> list[float]:
+    async def recent_totals_ms(self, n: int, mode: str = "lookup") -> list[float]:
         """`ms_total` of the latest `n` completed, non-cached, non-small-talk answers (`eta_seconds`, contract 8.9)."""
         done = [
             m
@@ -98,6 +98,7 @@ class InMemoryRepository:
             and not m.cache_hit
             and m.status != "chitchat"
             and m.ms_total is not None
+            and m.mode == mode
         ]
         done.sort(key=lambda m: m.seq, reverse=True)
         return [m.ms_total for m in done[:n] if m.ms_total is not None]

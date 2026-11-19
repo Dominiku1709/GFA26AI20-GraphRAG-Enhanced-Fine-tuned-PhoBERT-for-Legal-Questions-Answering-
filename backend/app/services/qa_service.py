@@ -144,6 +144,7 @@ class QaService:
                     created_at=utcnow(),
                     reply_to=user.id,
                     state="pending",
+                    mode=request.mode.value,  # contract: known from `pending` on
                 )
             )
         except BaseException:

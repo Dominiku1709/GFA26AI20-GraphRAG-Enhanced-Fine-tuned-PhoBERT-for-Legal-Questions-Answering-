@@ -57,7 +57,8 @@ def to_assistant_message(
         else None
     )
     debug = None
-    if include_debug and completed and record.analysis is not None and record.check_result is not None:
+    case = record.mode == "case_analysis"  # its check lives in case_analysis.check (contract v2.2.0)
+    if include_debug and completed and record.analysis is not None and (case or record.check_result is not None):
         debug = DebugInfo.model_validate(
             {
                 "analysis": record.analysis,
@@ -71,8 +72,8 @@ def to_assistant_message(
     assert record.reply_to is not None
     return AssistantMessage.model_validate(
         {
-            "mode": "lookup",  # shortcut: lookup only until C3 adds messages.mode and the case branch
-            "case_analysis": None,
+            "mode": record.mode or "lookup",
+            "case_analysis": record.case_analysis if completed else None,
             "id": record.id,
             "conversation_id": record.conversation_id,
             "role": "assistant",

@@ -36,8 +36,10 @@ class MessageRecord:
     state: str | None = None
     status: str | None = None
     generator: str | None = None
+    mode: str | None = None  # assistant only: lookup | case_analysis
     citations: list[dict[str, Any]] = field(default_factory=list)
     check_result: dict[str, Any] | None = None
+    case_analysis: dict[str, Any] | None = None
     context: list[dict[str, Any]] | None = None
     analysis: dict[str, Any] | None = None
     first_draft: dict[str, Any] | None = None
@@ -56,6 +58,7 @@ class MessageRecord:
     ms_queue_wait: float | None = None
     ms_retrieval: float | None = None
     ms_total: float | None = None
+    ms_facts: float | None = None
     config_version: str | None = None
     completed_at: datetime | None = None
     seq: int = 0  # insertion order (messages.seq), breaks created_at ties

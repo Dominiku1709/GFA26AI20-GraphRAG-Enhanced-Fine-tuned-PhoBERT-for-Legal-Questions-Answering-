@@ -64,6 +64,7 @@ class Message(Base):
         CheckConstraint("state IN ('pending', 'completed', 'failed')", name="state"),
         CheckConstraint("status IN ('answered', 'fallback', 'refused', 'chitchat')", name="status"),
         CheckConstraint("generator IN ('llm', 'extractive')", name="generator"),
+        CheckConstraint("mode IN ('lookup', 'case_analysis')", name="mode"),
     )
 
     id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=_UUID_DEFAULT)
@@ -80,7 +81,9 @@ class Message(Base):
     status: Mapped[str | None] = mapped_column(Text)
     generator: Mapped[str | None] = mapped_column(Text)
     citations: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default=_EMPTY_JSON_ARRAY)
+    mode: Mapped[str | None] = mapped_column(Text)  # assistant only (migration 0005)
     check_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    case_analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # closed values only (PRD D25)
     context: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     first_draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
@@ -101,6 +104,7 @@ class Message(Base):
     ms_queue_wait: Mapped[float | None] = mapped_column(REAL)
     ms_retrieval: Mapped[float | None] = mapped_column(REAL)
     ms_total: Mapped[float | None] = mapped_column(REAL)
+    ms_facts: Mapped[float | None] = mapped_column(REAL)  # case analysis: fact extraction
     config_version: Mapped[str | None] = mapped_column(Text)  # set on assistant rows
     created_at: Mapped[datetime] = _created_at()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

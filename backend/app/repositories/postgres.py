@@ -145,7 +145,7 @@ class PostgresRepository:
         async with self._sessions() as session:
             return [_message(row) for row in (await session.execute(statement)).scalars()]
 
-    async def recent_totals_ms(self, n: int) -> list[float]:
+    async def recent_totals_ms(self, n: int, mode: str = "lookup") -> list[float]:
         """`ms_total` of the latest `n` completed, non-cached, non-small-talk answers (`eta_seconds`, contract 8.9)."""
         statement = (
             select(Message.ms_total)
@@ -155,6 +155,7 @@ class PostgresRepository:
                 Message.cache_hit.is_(False),
                 Message.status.is_distinct_from("chitchat"),
                 Message.ms_total.is_not(None),
+                Message.mode == mode,
             )
             .order_by(Message.seq.desc())
             .limit(n)

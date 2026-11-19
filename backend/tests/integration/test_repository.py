@@ -89,13 +89,14 @@ async def test_messages_lifecycle_and_feedback(repo: PostgresRepository) -> None
     answer.state, answer.status, answer.generator, answer.content = "completed", "answered", "llm", "Đáp [L91_2025.D1]"
     answer.citations = [{"id": "L91_2025.D1"}]
     answer.analysis = {"as_of": "2026-11-13"}
-    answer.ms_total, answer.config_version = 1234.5, "b4c24a0975c8"
+    answer.ms_total, answer.config_version, answer.mode = 1234.5, "b4c24a0975c8", "lookup"
     answer.completed_at = T0 + timedelta(seconds=5)
     await repo.save_message(answer)
     stored = await repo.get_message(answer.id)
     assert stored == answer
     assert await repo.message_stats(conversation.id) == (2, answer.completed_at)
     assert (await repo.recent_totals_ms(20))[0] == 1234.5
+    assert 1234.5 not in await repo.recent_totals_ms(20, "case_analysis")  # ETA history per mode (D28)
 
     feedback = await repo.upsert_feedback(answer.id, 1, "tốt", T0)
     assert (feedback.score, feedback.note) == (1, "tốt")
