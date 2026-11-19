@@ -171,7 +171,12 @@ export default function ConversationPage() {
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-4 pt-9 pb-7 lg:px-8">
           {history.isPending && (
-            <div className="mx-auto flex max-w-[860px] flex-col gap-7" aria-busy="true" aria-label="Đang tải tin nhắn">
+            <div
+              className="mx-auto flex max-w-[860px] flex-col gap-7"
+              role="status"
+              aria-busy="true"
+              aria-label="Đang tải tin nhắn"
+            >
               <Skeleton className="ml-auto h-16 w-2/3" />
               <Skeleton className="h-48 w-full" />
             </div>

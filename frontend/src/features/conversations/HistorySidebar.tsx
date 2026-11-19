@@ -156,7 +156,7 @@ export function HistorySidebar({ onNavigate }: { onNavigate?: () => void }) {
         <h2 className="mb-1.5 font-display text-[28px] font-semibold">Gần đây</h2>
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
           {isPending && (
-            <div className="flex flex-col gap-2 px-3 pt-2" aria-busy="true" aria-label="Đang tải lịch sử">
+            <div className="flex flex-col gap-2 px-3 pt-2" role="status" aria-busy="true" aria-label="Đang tải lịch sử">
               {Array.from({ length: 5 }, (_, i) => (
                 <Skeleton key={i} className="h-7 w-full" />
               ))}

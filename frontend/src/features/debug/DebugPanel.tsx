@@ -135,7 +135,12 @@ export default function DebugPanel({
       </div>
 
       {query.isPending ? (
-        <div className="flex flex-col gap-3 p-[22px]" aria-busy="true" aria-label="Đang tải chi tiết kỹ thuật">
+        <div
+          className="flex flex-col gap-3 p-[22px]"
+          role="status"
+          aria-busy="true"
+          aria-label="Đang tải chi tiết kỹ thuật"
+        >
           <Skeleton className="h-36 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
