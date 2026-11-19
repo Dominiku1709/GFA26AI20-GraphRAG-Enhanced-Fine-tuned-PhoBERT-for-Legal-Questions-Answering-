@@ -129,7 +129,7 @@ def test_busy(client: TestClient, headers: dict[str, str], conversation_id: str)
         assert response.headers["content-type"].startswith("application/json")
         assert int(response.headers["Retry-After"]) >= 1
         error = response.json()["error"]
-        assert (error["code"], error["details"]) == ("BUSY", {"queue_size": 8})
+        assert (error["code"], error["details"]) == ("BUSY", {"queue_size": 8, "eta_seconds": 120})  # 8 x 15 s
     assert client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()["items"] == []
 
 
@@ -316,7 +316,7 @@ def test_queue_reports_position_then_refuses(make_client: Callable[..., TestClie
             assert frames[1][1] == {"stage": "queued", "queue_position": 1, "eta_seconds": 15}
             refused = client.post(url, json=body, headers=headers)
             assert refused.status_code == 503
-            assert refused.json()["error"]["details"] == {"queue_size": 1}
+            assert refused.json()["error"]["details"] == {"queue_size": 1, "eta_seconds": 30}
             assert int(refused.headers["Retry-After"]) >= 1
 
 

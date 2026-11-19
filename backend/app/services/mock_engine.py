@@ -41,6 +41,7 @@ class MockEngineError(RuntimeError):
 
 class MockEngine:
     ready = True
+    supports_case = False  # shortcut: case scenarios come with the real case examples (C3.5)
 
     def __init__(
         self, examples: ContractExamples, delay_min: float, delay_max: float, rng: random.Random | None = None
@@ -58,7 +59,14 @@ class MockEngine:
         return scenario
 
     async def answer(
-        self, question: str, *, generator: str, scenario: str, today: date, on_stage: StageCallback
+        self,
+        question: str,
+        *,
+        generator: str,
+        scenario: str,
+        today: date,
+        on_stage: StageCallback,
+        mode: str = "lookup",
     ) -> EngineAnswer:
         kind = self.resolve(scenario, generator)
         stages = _STAGES[kind]

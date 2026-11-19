@@ -60,8 +60,12 @@ class MockSystemService:
 class SystemService:
     """Real mode. `down` when postgres, neo4j or the engine is not up; `degraded` when ollama or redis is down."""
 
-    def __init__(self, settings: Settings, db: AsyncEngine, lookup: LookupEngine, config_version: str) -> None:
+    def __init__(
+        self, settings: Settings, db: AsyncEngine, lookup: LookupEngine, config_version: str, case_version: str
+    ) -> None:
         from app.engine.answer_gen import DISCLAIMER, PROMPT_VERSION, REFUSAL, SYSTEM
+        from app.engine.case.case_facts import SYSTEM_FACTS
+        from app.engine.case.irac import REFUSAL_CASE, SYSTEM_IRAC
         from app.engine.passages import build_passages, load_units
 
         self._settings = settings
@@ -87,7 +91,15 @@ class SystemService:
                 "config_version": config_version,
                 "limits": _limits(settings),
                 "texts": {"disclaimer": DISCLAIMER, "refusal": REFUSAL},
-                "case_analysis": None,  # shortcut: no case branch until C3 (PRD 2.4.0)
+                "case_analysis": {  # D30: the branch is there; `enabled` follows CASE_ANALYSIS_ENABLED
+                    "enabled": settings.case_analysis_enabled,
+                    "experimental": True,
+                    "prompt_sha_facts": prompt_sha(SYSTEM_FACTS),
+                    "prompt_sha_irac": prompt_sha(SYSTEM_IRAC),
+                    "config_version": case_version,
+                    "default_eta_seconds": settings.case_default_eta_seconds,
+                    "refusal": REFUSAL_CASE,
+                },
             }
         )
         self._redis = Redis.from_url(settings.redis_url, socket_timeout=CHECK_TIMEOUT_SECONDS)

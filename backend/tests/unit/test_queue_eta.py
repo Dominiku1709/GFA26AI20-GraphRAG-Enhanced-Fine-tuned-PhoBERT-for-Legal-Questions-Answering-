@@ -75,3 +75,24 @@ async def test_busy_when_line_full_or_wait_too_long() -> None:
     slow.enter()  # position 2: 120 s
     with pytest.raises(QueueFull):  # position 3: 180 s > 150 s
         slow.enter()
+
+
+async def test_eta_per_mode() -> None:
+    """D28: each question ahead counts with the history of its own mode (case default 45 s without history)."""
+    queue = QaQueue(concurrency=1, max_queue=8, max_wait_seconds=150, default_seconds={"case_analysis": 45})
+    queue.record(10_000.0)  # lookup: 10 s
+    running = queue.enter("case_analysis")
+    seen: list[tuple[int, int]] = []
+    lookup = queue.enter()
+    task = asyncio.create_task(queue.wait(lookup, lambda p, e: seen.append((p, e))))
+    await asyncio.sleep(0)
+    assert seen == [(1, 45)]  # waits for the running case question
+    queue.enter("case_analysis")  # starts after 45 + 10 = 55 s
+    queue.enter("case_analysis")  # 100 s
+    queue.enter("case_analysis")  # 145 s
+    with pytest.raises(QueueFull) as error:  # 190 s > 150 s
+        queue.enter("case_analysis")
+    assert error.value.eta_seconds == 190 and error.value.retry_after == 45
+    queue.leave(running)
+    await task
+    assert lookup.holding

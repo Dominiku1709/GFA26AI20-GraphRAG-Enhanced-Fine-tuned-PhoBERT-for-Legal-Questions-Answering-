@@ -14,7 +14,7 @@ class EngineAnswer:
     generator: str
     content: str
     citations: list[dict[str, Any]]
-    check: dict[str, Any]
+    check: dict[str, Any] | None  # CitationCheck; None for case analysis (case_analysis.check)
     context: list[dict[str, Any]]
     analysis: dict[str, Any]
     first_draft: dict[str, Any] | None
@@ -26,3 +26,7 @@ class EngineAnswer:
     fallback: bool
     usage: dict[str, Any]
     retrieval_ms: float
+    # case analysis (contract v2.2.0); defaults keep cached lookup answers readable
+    mode: str = "lookup"
+    case_analysis: dict[str, Any] | None = None
+    facts_ms: float | None = None

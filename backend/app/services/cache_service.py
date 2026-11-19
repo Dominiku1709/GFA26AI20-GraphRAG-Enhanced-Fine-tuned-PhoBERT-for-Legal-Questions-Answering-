@@ -10,7 +10,7 @@ import dataclasses
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any
 
@@ -30,16 +30,16 @@ class CacheUnavailable(Exception):
 
 
 class AnswerCache:
-    def __init__(self, redis: Redis, ttl_seconds: int, version: str, question_key: QuestionKey) -> None:
+    def __init__(self, redis: Redis, ttl_seconds: int, versions: Mapping[str, str], question_key: QuestionKey) -> None:
         self._redis = redis
         self._ttl = ttl_seconds
-        self._version = version
+        self._versions = versions  # mode -> config_version / case_config_version
         self._question_key = question_key
 
     def _locate(self, mode: str, generator: str, question: str, today: date) -> tuple[str, str]:
         normalized, as_of = self._question_key(question, today)
         digest = hashlib.sha256(mask_pii(normalized).encode("utf-8")).hexdigest()
-        return f"qa:{mode}:{self._version}:{generator}:{digest}", as_of
+        return f"qa:{mode}:{self._versions[mode]}:{generator}:{digest}", as_of
 
     async def get(self, mode: str, generator: str, question: str, today: date) -> EngineAnswer | None:
         key, as_of = self._locate(mode, generator, question, today)

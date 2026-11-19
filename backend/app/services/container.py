@@ -10,7 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
 from app.core.errors import ErrorCode
-from app.core.integrity import EXPECTED_CONFIG_VERSION, EXPECTED_PROMPT_SHA, config_version, prompt_sha
+from app.core.integrity import (
+    EXPECTED_CASE_CONFIG_VERSION,
+    EXPECTED_CONFIG_VERSION,
+    EXPECTED_PROMPT_SHA,
+    case_config_version,
+    config_version,
+    prompt_sha,
+)
 from app.db.session import create_engine, create_session_factory
 from app.repositories import Repository
 from app.repositories.memory import InMemoryRepository
@@ -75,6 +82,7 @@ class Services:
 @dataclass
 class _Limiters:
     question: RateLimiter
+    case_question: RateLimiter
     user_login: RateLimiter
     register: RateLimiter
     admin_login: RateLimiter
@@ -83,6 +91,7 @@ class _Limiters:
 def _in_memory_limiters(s: Settings) -> _Limiters:
     return _Limiters(
         InMemoryRateLimiter(s.rate_limit_lookup),
+        InMemoryRateLimiter(s.rate_limit_case),
         InMemoryRateLimiter(s.user_login_rate_limit),
         InMemoryRateLimiter(s.register_rate_limit),
         InMemoryRateLimiter(s.admin_login_rate_limit),
@@ -93,6 +102,7 @@ def _redis_limiters(s: Settings, redis: Redis) -> _Limiters:
     """PRD 9.3 / D29: questions per user_id + mode, logins per username, sign-ups per (hashed) IP."""
     return _Limiters(
         RedisRateLimiter(redis, s.rate_limit_lookup, "question"),
+        RedisRateLimiter(redis, s.rate_limit_case, "question"),  # keys carry the mode
         RedisRateLimiter(redis, s.user_login_rate_limit, "login"),
         RedisRateLimiter(redis, s.register_rate_limit, "register", hash_keys=True),
         RedisRateLimiter(redis, s.admin_login_rate_limit, "admin_login"),
@@ -119,6 +129,10 @@ def _users(settings: Settings, repo: Repository, limiters: _Limiters) -> UserAut
     )
 
 
+def _question_limiters(limiters: _Limiters) -> dict[str, RateLimiter]:
+    return {"lookup": limiters.question, "case_analysis": limiters.case_question}
+
+
 def _small_talk(documents: MockDocumentService | CorpusDocumentService, disclaimer: str) -> SmallTalk:
     return SmallTalk(sum(d.has_full_text for d in documents.list_documents().items), disclaimer)
 
@@ -134,7 +148,7 @@ def build_mock_services(settings: Settings) -> Services:
         system=MockSystemService(settings, examples),
         documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, limiters.question, small_talk),
+        qa=QaService(settings, repo, engine, _question_limiters(limiters), small_talk),
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
@@ -158,6 +172,19 @@ def current_config_version(settings: Settings) -> str:
     return version
 
 
+def current_case_config_version(lookup_version: str) -> str:
+    """PRD 8.7.5: case_config_version of the prompts actually loaded; a mismatch is logged like config_version."""
+    from app.engine.case.case_facts import SYSTEM_FACTS
+    from app.engine.case.irac import SYSTEM_IRAC
+
+    version = case_config_version(lookup_version, prompt_sha(SYSTEM_FACTS), prompt_sha(SYSTEM_IRAC))
+    if version != EXPECTED_CASE_CONFIG_VERSION:
+        logger.warning(
+            "case_config_version %s differs from %s: case prompts changed", version, EXPECTED_CASE_CONFIG_VERSION
+        )
+    return version
+
+
 def build_real_services(settings: Settings) -> Services:
     db = create_engine(settings)
     sessions = create_session_factory(db)
@@ -168,16 +195,17 @@ def build_real_services(settings: Settings) -> Services:
     # short timeouts: with Redis down a question should lose milliseconds, not seconds (PRD 9.3: run without cache)
     redis = Redis.from_url(settings.redis_url, socket_connect_timeout=0.5, socket_timeout=1)
     limiters = _redis_limiters(settings, redis)
-    cache = AnswerCache(redis, settings.cache_ttl_seconds, version, question_key)
+    versions = {"lookup": version, "case_analysis": current_case_config_version(version)}
+    cache = AnswerCache(redis, settings.cache_ttl_seconds, versions, question_key)
     from app.engine.answer_gen import DISCLAIMER
 
     documents = CorpusDocumentService(settings.data_dir / "corpus")
     small_talk = _small_talk(documents, DISCLAIMER)
     return Services(
-        system=SystemService(settings, db, lookup, version),
+        system=SystemService(settings, db, lookup, version, versions["case_analysis"]),
         documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, limiters.question, small_talk, version, cache),
+        qa=QaService(settings, repo, engine, _question_limiters(limiters), small_talk, versions, cache),
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=StatsService(StatsRepository(sessions)),

@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://127.0.0.1:6379/0"
     cache_ttl_seconds: int = 604800
     rate_limit_lookup: str = "10/minute"  # questions per user_id (PRD D29)
+    rate_limit_case: str = "3/minute"  # case-analysis questions per user_id (PRD D29)
 
     # --- Ollama ---
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -89,6 +90,10 @@ class Settings(BaseSettings):
     qa_max_queue: int = 8
     qa_max_wait_seconds: float = 150  # PRD D28: estimated wait above this => 503 BUSY
     max_question_chars: int = 1000
+
+    # --- Case analysis (PRD 8.7, D30): experimental, off unless switched on ---
+    case_analysis_enabled: bool = False
+    case_default_eta_seconds: int = Field(default=45, ge=1)  # assumption until measured (C3.7)
 
     # --- SSE ---
     sse_ping_seconds: float = Field(default=15, gt=0)

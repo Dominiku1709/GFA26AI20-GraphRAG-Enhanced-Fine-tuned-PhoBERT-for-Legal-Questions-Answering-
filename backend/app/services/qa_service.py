@@ -10,6 +10,7 @@ import asyncio
 import dataclasses
 import logging
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -27,6 +28,7 @@ from app.schemas.case import AnswerMode
 from app.schemas.events import SseDone, SseError, SseMessageCreated, SseStatus, Stage
 from app.schemas.message import AssistantMessage, SendMessageRequest, UserMessage
 from app.services.cache_service import AnswerCache, CacheUnavailable
+from app.services.case_mapper import mask_case
 from app.services.conversation_service import MSG_CONVERSATION_NOT_FOUND, utcnow
 from app.services.engine_result import EngineAnswer, StageCallback
 from app.services.mappers import to_assistant_message, to_user_message
@@ -43,7 +45,7 @@ MSG_ENGINE_NOT_READY = "Hệ thống đang khởi động, vui lòng thử lại
 MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa được bật."
 MSG_PROCESSING_FAILED = "Đã xảy ra lỗi khi xử lý câu hỏi. Vui lòng thử lại."
 MSG_CACHE_UNAVAILABLE = "Bộ nhớ đệm tạm thời không hoạt động; câu trả lời vẫn được tạo mới như bình thường."
-MODE_LOOKUP = "lookup"  # the only mode until C3 adds case_analysis (PRD D23)
+CASE = AnswerMode.case_analysis.value
 
 SseEvent = tuple[str, BaseModel]
 
@@ -54,8 +56,11 @@ class AnswerEngine(Protocol):
     @property
     def ready(self) -> bool: ...
 
+    @property
+    def supports_case(self) -> bool: ...
+
     async def answer(
-        self, question: str, *, generator: str, scenario: str, today: date, on_stage: StageCallback
+        self, question: str, *, generator: str, scenario: str, today: date, on_stage: StageCallback, mode: str
     ) -> EngineAnswer: ...
 
 
@@ -73,26 +78,37 @@ class QaService:
         settings: Settings,
         repo: Repository,
         engine: AnswerEngine,
-        question_limiter: RateLimiter,
+        question_limiters: Mapping[str, RateLimiter],  # per mode (PRD D29)
         small_talk: SmallTalk,
-        config_version: str | None = None,
+        config_versions: Mapping[str, str] | None = None,  # mode -> config_version / case_config_version
         cache: AnswerCache | None = None,
     ) -> None:
         self._settings = settings
         self._repo = repo
         self._engine = engine
-        self._limiter = question_limiter
+        self._limiters = question_limiters
         self._small_talk = small_talk
-        self._config_version = config_version
+        self._config_versions = config_versions or {}
         self._cache = cache
-        self._queue = QaQueue(settings.qa_max_concurrency, settings.qa_max_queue, settings.qa_max_wait_seconds)
+        self._queue = QaQueue(
+            settings.qa_max_concurrency,
+            settings.qa_max_queue,
+            settings.qa_max_wait_seconds,
+            default_seconds={CASE: settings.case_default_eta_seconds},
+        )
         self._tasks: set[asyncio.Task[AssistantMessage]] = set()
         self._queue_step = (settings.mock_delay_min + settings.mock_delay_max) / 4
 
+    @property
+    def case_enabled(self) -> bool:
+        """D30: switched on by configuration and supported by the engine."""
+        return self._settings.case_analysis_enabled and self._engine.supports_case
+
     async def start(self) -> None:
-        """Seed the ETA with the latest stored answers (oldest first, so the newest ends up first)."""
-        for total_ms in reversed(await self._repo.recent_totals_ms(ETA_HISTORY_SIZE)):
-            self._queue.record(total_ms)
+        """Seed the ETA of each mode with its latest stored answers (oldest first, so the newest ends up first)."""
+        for mode in AnswerMode:
+            for total_ms in reversed(await self._repo.recent_totals_ms(ETA_HISTORY_SIZE, mode.value)):
+                self._queue.record(total_ms, mode.value)
 
     async def submit(
         self, user_id: UUID, conversation_id: UUID, request: SendMessageRequest, scenario: str
@@ -100,7 +116,8 @@ class QaService:
         conversation = await self._repo.get_conversation(user_id, conversation_id)
         if conversation is None:
             raise not_found(MSG_CONVERSATION_NOT_FOUND)
-        if request.mode != AnswerMode.lookup:  # shortcut: no case branch until C3 (contract v2.2.0 `MODE_UNAVAILABLE`)
+        mode = request.mode.value
+        if mode == CASE and not self.case_enabled:  # contract 8.18
             raise ApiError(ErrorCode.MODE_UNAVAILABLE, MSG_MODE_UNAVAILABLE, 409)
         if not self._engine.ready:
             raise ApiError(
@@ -109,21 +126,24 @@ class QaService:
                 503,
                 headers={"Retry-After": str(ENGINE_RETRY_AFTER_SECONDS)},
             )
-        retry_after = await self._limiter.hit(f"{MODE_LOOKUP}:{user_id}")
+        retry_after = await self._limiters[mode].hit(f"{mode}:{user_id}")
         if retry_after is not None:
             raise rate_limited(retry_after, f"Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {retry_after} giây.")
         small_talk = self._small_talk.reply(request.content)
         if scenario == "busy" and small_talk is None:
-            raise _busy_error(self._settings.qa_max_queue, max(1, self._queue.eta_seconds(1)))
+            eta = max(1, self._queue.eta_seconds(1, mode))
+            raise _busy_error(
+                self._settings.qa_max_queue, eta, self._queue.eta_seconds(self._settings.qa_max_queue, mode)
+            )
         today = date.today()
         lookup_started = time.perf_counter()
         cached, cache_down = (None, False) if small_talk is not None else await self._cached(request, today)
         ticket: Ticket | None = None
         if cached is None and small_talk is None:
             try:
-                ticket = self._queue.enter()  # before anything is stored: a full queue answers 503, not a stream
+                ticket = self._queue.enter(mode)  # before anything is stored: a full queue answers 503, not a stream
             except QueueFull as full:
-                raise _busy_error(full.waiting, full.retry_after) from None
+                raise _busy_error(full.waiting, full.retry_after, full.eta_seconds) from None
 
         try:
             now = utcnow()
@@ -173,7 +193,7 @@ class QaService:
         if self._cache is None:
             return None, False
         try:
-            return await self._cache.get(MODE_LOOKUP, request.generator.value, request.content, today), False
+            return await self._cache.get(request.mode.value, request.generator.value, request.content, today), False
         except CacheUnavailable as exc:
             logger.warning("Answer cache unavailable (%s); answering without it", exc)
             return None, True
@@ -222,6 +242,7 @@ class QaService:
                     scenario=job.scenario,
                     today=job.today,
                     on_stage=on_stage,
+                    mode=job.request.mode.value,
                 )
                 finished = time.perf_counter()
             finally:
@@ -248,9 +269,11 @@ class QaService:
             ]
         _fill_answer(assistant, answer)
         message = await self._complete(conversation, assistant, job, events, queued_at, started, finished)
-        self._queue.record(assistant.ms_total or 0.0)
-        if self._cache is not None and not answer.system_warnings:  # PRD 9.3: never cache a degraded answer
-            await self._cache.put(MODE_LOOKUP, job.request.generator.value, job.request.content, job.today, answer)
+        mode = job.request.mode.value
+        self._queue.record(assistant.ms_total or 0.0, mode)
+        # PRD 9.3: never cache a degraded answer (an LLM failure of a case answer carries a warning too)
+        if self._cache is not None and not answer.system_warnings:
+            await self._cache.put(mode, job.request.generator.value, job.request.content, job.today, answer)
         return message
 
     async def _complete(
@@ -263,7 +286,7 @@ class QaService:
         started: float,
         finished: float,
     ) -> AssistantMessage:
-        assistant.config_version = self._config_version
+        assistant.config_version = self._config_versions.get(assistant.mode or AnswerMode.lookup.value)
         assistant.ms_queue_wait = round((started - queued_at) * 1000, 1)
         assistant.ms_total = round((finished - started) * 1000, 1)
         assistant.completed_at = utcnow()
@@ -296,12 +319,12 @@ def _queued(position: int, eta_seconds: int) -> SseEvent:
     return "status", SseStatus(stage=Stage.queued, queue_position=position, eta_seconds=eta_seconds)
 
 
-def _busy_error(waiting: int, retry_after: int) -> ApiError:
+def _busy_error(waiting: int, retry_after: int, eta_seconds: int) -> ApiError:
     return ApiError(
         ErrorCode.BUSY,
         MSG_BUSY,
         503,
-        details={"queue_size": waiting},
+        details={"queue_size": waiting, "eta_seconds": eta_seconds},  # contract v2.2.0 (D28)
         headers={"Retry-After": str(retry_after)},
     )
 
@@ -319,6 +342,7 @@ def _masked(answer: EngineAnswer) -> EngineAnswer:
         first_draft=(
             {**answer.first_draft, "content": mask_pii(answer.first_draft["content"])} if answer.first_draft else None
         ),
+        case_analysis=mask_case(answer.case_analysis, mask_pii) if answer.case_analysis else None,
     )
 
 
@@ -345,3 +369,5 @@ def _fill_answer(record: MessageRecord, answer: EngineAnswer) -> None:
     record.completion_tokens = answer.usage["completion_tokens"]
     record.llm_calls = answer.usage["llm_calls"]
     record.ms_retrieval = answer.retrieval_ms
+    record.case_analysis = answer.case_analysis
+    record.ms_facts = answer.facts_ms
