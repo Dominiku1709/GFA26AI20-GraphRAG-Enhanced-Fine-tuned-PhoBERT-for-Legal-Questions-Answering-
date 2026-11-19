@@ -9,7 +9,7 @@
 ## Đã làm
 - **7.1** Ghép nối với backend `QA_MODE=mock`:
   - `npm run test:e2e:backend` chạy **cùng bộ spec** với đích backend. Playwright tự bật backend (`uv run uvicorn`, cổng 8010, không cần DB) và `npm run dev` (không MSW) proxy tới đó.
-    - Biến môi trường ghi đè `.env` gốc: `APP_ENV=dev`, `MOCK_SCENARIO=answered`, độ trễ 0,3–0,6 s, giới hạn tần suất nới rộng vì E2E đăng ký rất nhiều tài khoản từ cùng một địa chỉ.
+    - Biến môi trường ghi đè `.env` gốc: `APP_ENV=dev`, `MOCK_SCENARIO=answered`, độ trễ 2,4–3,0 s cho cả câu (khoảng 0,4–0,5 s mỗi bước; 0,3–0,6 s ban đầu quá ngắn, máy CI chậm gộp các bước lại nên E3, E10 và test giảm chuyển động đỏ, sửa 2026-11-20), giới hạn tần suất nới rộng vì E2E đăng ký rất nhiều tài khoản từ cùng một địa chỉ.
     - Script gọi thẳng CLI của Playwright, không qua shell, nên chạy được trên cmd/PowerShell và giữ nguyên tham số như `-g "E16|E17"`.
   - `useScenario` dùng cho cả 2 đích: MSW thì đặt `localStorage`; backend thì gắn header `X-Mock-Scenario` vào `POST …/messages`. Kịch bản chỉ MSW có (`drop`, `rate_limited`, `not_ready`) ⇒ `test.skip`, đúng 12.2. Gọi lại giữa test để đổi kịch bản (E8, test axe).
   - Test làm hết hạn phiên bằng cách sửa `lqa.mockdb` ⇒ chỉ chạy với MSW.
