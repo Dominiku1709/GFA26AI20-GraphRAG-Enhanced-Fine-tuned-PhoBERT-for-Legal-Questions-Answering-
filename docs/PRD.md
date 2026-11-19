@@ -2,8 +2,8 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.3.0 |
-| Ngày | 2026-11-19 (2.2: 2026-11-18, 2.1: 2026-11-11, 2.0: 2026-11-06) |
+| Phiên bản | 2.4.0 |
+| Ngày | 2026-11-19 (2.3: 2026-11-19, 2.2: 2026-11-18, 2.1: 2026-11-11, 2.0: 2026-11-06) |
 | Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
 | Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
 | Contract đích | **v2.2.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + v2.1.0 (câu xã giao, phụ lục D, **đã làm**) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
@@ -102,9 +102,9 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 | Chỉ mục FAISS + metadata | `artifacts/index/F1-D2-s42/faiss.index`, `meta.json` | S1 (chỉ để chuyển vào pgvector) | Không | `artifacts/manifest.json` |
 | Bộ câu hỏi parity | `backend/tests/parity/qa_dev.jsonl` (50 câu) | S1 | Có | 50 dòng |
 | Kết quả tham chiếu parity | `backend/tests/parity/reference_dev50.jsonl` (12.2) | S1 | Có | 50 dòng, đủ trường |
-| **Mã nguồn nhánh tình huống** (bản đã tích hợp ở repo nghiên cứu, commit `166e5ee` trở về sau; **không** dùng bản gốc trong `Chuong20B.zip`) | `case_facts.py`, `case_query.py`, `irac.py`, `case_pipeline.py` + phần "Ch.20B - ADAPTER" của `llm_backends.py` + `tests/test_case.py` → `backend/app/engine/case/`, **một commit riêng** `chore(engine): vendor case-reasoning source (Ch.20B)` | C2 | Có | so diff với commit đó |
-| **Bộ tình huống mẫu** (chỉ smoke test) | `backend/tests/case/cases_mau.jsonl` (16 câu), `mock_llm.jsonl` | C2 | Có | 16 dòng |
-| **Kết quả chạy thật nhánh tình huống** (S5 ở repo nghiên cứu, Ollama thật) | `contract/examples/assistant_message_case_answered.json`, `sse_case_answered.txt` + số đo thời gian, token, độ dài prompt | C1 (ví dụ), C3 (ETA) | Có | — |
+| **Mã nguồn nhánh tình huống** (repo nghiên cứu commit **`a09a0c2`**, gồm sửa S6 ngày 12/11, D33; **không** dùng bản gốc trong `Chuong20B.zip`) | `src/case_facts.py`, `case_query.py`, `irac.py`, `case_pipeline.py` + `tests/test_case.py`, `tests/test_s6.py` → `backend/app/engine/case/` (test → `backend/tests/unit/case/`), **một commit riêng** `chore(engine): vendor case-reasoning source (Ch.20B)`. Phần "Ch.20B - ADAPTER" của `llm_backends.py` **đã có** trong `app/engine/llm_backends.py` (vendor S1 cùng commit, trùng từng byte) | C2 | Có | so byte với `a09a0c2` |
+| **Bộ tình huống mẫu** (chỉ smoke test) | `data/cases/cases_mau.jsonl` (16 câu C01–C16), `mock_llm.jsonl` (10 dòng) của `a09a0c2` → `backend/tests/case/` | C2 | Có | 16 dòng / 10 dòng |
+| ~~Kết quả chạy thật S5 ở repo nghiên cứu~~ — **thay bằng lần chạy thật trên máy demo ở C3** (D33) | `runs/cases_mau.json` (16 tình huống, Ollama thật) ⇒ `contract/examples/assistant_message_case_answered.json`, `sse_case_answered.txt`, số đo thời gian / token / độ dài prompt | C3 (ví dụ, ETA) | Ví dụ: có; `runs/`: không | C3.7 |
 | Ollama + model | Ollama native, `qwen3.5:4b` digest **d8b0f5e9760c** | S2 | — | `ollama --version`, `ollama list` (Q5) |
 
 Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo thay thế, không lấy dữ liệu từ nơi khác.
@@ -148,6 +148,7 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | **D30** | Nhánh tình huống bật/tắt bằng `CASE_ANALYSIS_ENABLED`; `/meta.case_analysis.enabled` báo cho frontend; tắt ⇒ `mode = case_analysis` trả 409 `MODE_UNAVAILABLE` | Tắt nhanh tính năng thử nghiệm khi demo có sự cố |
 | **D31** | **Câu xã giao** trả lời bằng câu soạn sẵn ở lớp service, **trước** cache / hàng đợi / engine; trạng thái mới `chitchat` (contract v2.1.0). Chỉ khớp **cả câu** với danh sách cố định | Engine không có cổng độ liên quan: "xin chào" vẫn truy hồi 6 đoạn và LLM tóm tắt chúng, kiểm tra trích dẫn vẫn đạt. Không sửa engine (D20), không gọi thêm LLM (GPU 6 GB). Duyệt 2026-11-18, phụ lục D |
 | **D32** | **Xem kết quả trả lời bằng file JSON** (công cụ dev, không phải tính năng cho người dùng): mọi câu hỏi và câu trả lời đã lưu ở bảng `messages` (9.1); `scripts/export_answers.py` đọc DB, xuất **một** file `runs/<tên>.json` (lọc theo ngày, tiền tố tài khoản, chế độ, trạng thái); `scripts/batch_ask.py` gửi một file câu hỏi qua API bằng tài khoản riêng rồi gọi export ⇒ mỗi lần chạy một file. Không đổi contract, không đổi engine, không ghi file mỗi khi có người hỏi | DB đã là nơi lưu; file ghi mỗi câu sẽ trùng dữ liệu và lọt khỏi `purge_logs.py` (11.1) |
+| **D33** | Nhánh tình huống lấy nguồn ở repo nghiên cứu **`a09a0c2`** (có S6): thêm cảnh báo hiệu lực (→ `effective_note`), từ chối ngoài phạm vi bằng quy tắc trước bước IRAC (→ `case_analysis.refused_by_rule`), đính kèm `ND330_2026.D7.K1` (→ `source = attached`), `hanh_vi` = quy tắc ∪ LLM có dấu hiệu (→ `source.actions = rule_and_llm`), prompt IRAC sha `df4fa4223d7a`. **Kết quả chạy thật S5 thay bằng lần chạy thật 16 tình huống trên máy demo ở C3** | S5 chưa từng được gửi; commit `166e5ee` không còn sau khi repo nghiên cứu gộp lịch sử |
 
 ---
 
@@ -255,7 +256,7 @@ graphrag-phobert-legalqa-app/
 │   ├── tests/
 │   │   ├── unit/  api/  contract/  integration/
 │   │   ├── parity/               # qa_dev.jsonl, reference_dev50.jsonl
-│   │   └── case/                 # cases_mau.jsonl, mock_llm.jsonl, test port từ test_case.py
+│   │   └── case/                 # cases_mau.jsonl, mock_llm.jsonl (test port từ test_case.py, test_s6.py ở unit/case/)
 │   └── loadtest/locustfile.py
 ├── data/  artifacts/  frontend/
 ├── runs/                         # file JSON của export_answers / batch_ask (D32), không vào git
@@ -321,27 +322,32 @@ câu hỏi
  ▼ analyze() của engine (không đổi)            → text_truy_hoi, refs, as_of           [on_stage: analyzing]
  ▼ B1 trích tình tiết  case_facts.extract       → quy tắc regex + LLM json_mode (500)   [extracting_facts]
       hợp nhất theo TỪNG TRƯỜNG: LLM trả giá trị hợp lệ thì dùng LLM, không thì quy tắc; ghi nguồn từng trường
+      riêng hanh_vi (S6): quy tắc ∪ hành vi LLM có dấu hiệu trong câu hỏi (BANG_CHUNG); nguồn quy_tac | llm | quy_tac+llm
  ▼ B2 truy hồi theo vấn đề  case_query          → build_queries + case_context          [retrieving, expanding_graph]
       truy vấn đầu luôn là câu gốc (text_truy_hoi); mỗi hành vi / lĩnh vực / sự đồng ý / chế tài thêm 1 truy vấn;
       tầng 1 + expand đồ thị của engine; lọc hiệu lực status_at(as_of)
+      ngữ cảnh có đơn vị Chương II NĐ330 ⇒ đính kèm ND330_2026.D7.K1 (nguon dinh_kem) (S6)
+ ▼ ngoai_pham_vi(câu hỏi, quy tắc) ⇒ từ chối bằng quy tắc, KHÔNG gọi LLM IRAC, ly_do_tu_choi (S6)
  ▼ B3 IRAC  irac.build_prompt_irac → llm (1200) → parse_irac → validate_irac (D24)    [generating, verifying]
       không đạt → sinh lại đúng 1 lần (thêm chuỗi STRICT nêu mã lỗi)                    [regenerating, verifying]
       vẫn không đạt / LLM tắt / lỗi → irac_khung (khung dự phòng, nhãn no_conclusion)   [fallback]
       ngữ cảnh rỗng → nhãn out_of_scope, câu từ chối chuẩn REFUSAL_CASE
+ ▼ luu_y_hieu_luc(info) của LegalQA: câu hỏi nhắc văn bản hết hiệu lực ⇒ câu cảnh báo (S6, như tra cứu)
 ```
 
 #### 8.7.2 Module (`app/engine/case/`)
 | File nguồn (bản tích hợp) | Sau Pha B | Ghi chú |
 |---|---|---|
-| `case_facts.py` | `facts.py` | `SCHEMA`, `extract_rules`, `extract_llm`, `extract`, `is_case` (giữ, chỉ dùng cho test/thống kê, **không** định tuyến) |
-| `case_query.py` | `issue_retrieval.py` | `build_queries`, `case_context`, `children_map`, `expand_ids`; bỏ `context_recall` (chỉ dùng đánh giá) |
+| `case_facts.py` | `facts.py` | `SCHEMA`, `NHAN_VN`, `extract_rules`, `extract_llm`, `extract`, `facts_text`, `ngoai_pham_vi`, `is_case` (giữ, chỉ dùng cho test/thống kê, **không** định tuyến) |
+| `case_query.py` | `issue_retrieval.py` | `build_queries`, `case_context`, `children_map`, `expand_ids`, `dinh_kem_muc_phat`; bỏ `context_recall` (chỉ dùng đánh giá) |
 | `irac.py` | `irac.py` | `SYSTEM_IRAC`, `build_prompt_irac`, `parse_irac`, `validate_irac` (phương án A), `irac_khung`; **không dùng** `render_irac` ở runtime (D27) |
 | `case_pipeline.py` | `case_engine.py` (`CaseEngine`) | xem 8.7.4 |
-| `llm_backends.py` phần "Ch.20B - ADAPTER" | hợp nhất vào `app/engine/llm_client.py` | xem 8.7.3 |
+| `llm_backends.py` phần "Ch.20B - ADAPTER" | **đã có** trong `app/engine/llm_backends.py` (D33) | xem 8.7.3 |
 
 Không vendor: `eval_cases.py`, `data/cases/make_*.py`, notebook, `chatbot.py`, `app.py`.
 
 #### 8.7.3 `llm_client` — chỉ THÊM (D22)
+Từ 2.4.0: `call(..., json_mode)` và adapter đã nằm trong `app/engine/llm_backends.py` vendor ở S1 (trùng `a09a0c2`), Pha B đã bỏ ⇒ **không thêm code**; C2.2 chỉ kiểm các yêu cầu dưới đây bằng test (nhất là body tra cứu không có khoá `format`). Bộ đếm `usage` nằm trên đối tượng LLM ⇒ **mỗi request một đối tượng LLM**.
 - `generate(system, user, *, json_mode=False, max_tokens=None) -> LLMResult{text, prompt_tokens, completion_tokens, ms, json_mode}`.
 - `json_mode=True` ⇒ body thêm `"format": "json"`. `json_mode=False` (mặc định) ⇒ **không** gửi khoá `format`; request tra cứu giống hệt trước (test so body).
 - `max_tokens` ⇒ `num_predict` cho lần gọi đó (trích tình tiết 500, IRAC 1200); không truyền ⇒ 600 như đã chốt.
@@ -350,9 +356,9 @@ Không vendor: `eval_cases.py`, `data/cases/make_*.py`, notebook, `chatbot.py`, 
 - Có `strip_think`, `parse_json` như bản tích hợp. `MockLLM` chỉ nằm trong `tests/`.
 
 #### 8.7.4 `CaseEngine` — đa luồng (sửa vi phạm của bản Streamlit)
-- **Không kế thừa để ghi đè** `LegalQA`: `CaseEngine` **nhận** một thể hiện `LegalQA` đã nạp và dùng các thành phần chỉ đọc của nó: `first_stage(q, k)`, `g`, `ids`, `status` / `status_at(as_of)`, `vt` (văn bản đối chiếu), `raw`, `text`, `docs`, `short`, `valid_at`, `cfg["only_valid"]`; hàm `analyze`, `expand`, `rrf`, `check`, `CITE`, `unit_texts`, `load_units`, `vi_tri`, `DISCLAIMER`.
+- **Không kế thừa để ghi đè** `LegalQA`: `CaseEngine` **nhận** một thể hiện `LegalQA` đã nạp và dùng các thành phần chỉ đọc của nó: `first_stage(q, k)`, `g`, `ids`, `status` / `status_at(as_of)`, `vt` (văn bản đối chiếu), `raw`, `text`, `docs`, `short`, `valid_at`, `cfg["only_valid"]`, `luu_y_hieu_luc(info)`; hàm `analyze`, `expand`, `rrf`, `check`, `CITE`, `unit_texts`, `load_units`, `vi_tri`, `DISCLAIMER`.
 - Chữ ký: `answer_case(question, *, llm: LLMClient | None, today: date | None = None, on_stage: Callable[[str], None] | None = None) -> dict`. `llm = None` ⇒ khung dự phòng (bộ sinh `extractive`).
-- Không có `set_llm`, không đọc/ghi `cfg["che_do"]`, không ghi log ra file. `kids` (children_map) dựng **một lần** lúc khởi tạo, chỉ đọc.
+- Không có `set_llm`, không đọc/ghi `cfg["che_do"]`, không ghi log ra file. `kids` (children_map) và `cha` (id → parent_id, S6) dựng **một lần** lúc khởi tạo, chỉ đọc.
 - Không có `route()` ở runtime (D23).
 
 #### 8.7.5 Cấu hình đóng băng nhánh tình huống
@@ -360,17 +366,19 @@ Không vendor: `eval_cases.py`, `data/cases/make_*.py`, notebook, `chatbot.py`, 
 |---|---|
 | Ngữ cảnh | `m_case=5`, `e_case=3`, `n_seed_case=4`, `k=30`, `per_query=2`, `only_valid=True` |
 | LLM | trích tình tiết `json_mode=True`, `max_tokens=500`; IRAC `max_tokens=1200`; tối đa 2 lần sinh IRAC ⇒ **tối đa 3 lần gọi LLM** mỗi câu |
-| Prompt | `SYSTEM_FACTS` sha1[:12] = `c5671abff418`; `SYSTEM_IRAC` sha1[:12] = `232b4aa72927` |
+| Prompt | `SYSTEM_FACTS` sha1[:12] = `c5671abff418`; `SYSTEM_IRAC` sha1[:12] = **`df4fa4223d7a`** (S6; bản trước S6 là `232b4aa72927`) — đã tính lại từ `a09a0c2` |
 | `case_config_version` | 12 hex đầu của `sha256(config_version + "\n" + sha_facts + "\n" + sha_irac)` — tính lúc khởi động, kiểm cùng `core/integrity.py` |
 | Kiểm tra | D24; `validate_irac` gọi `check()` **không** truyền `hieu_luc`, `cau_hoi` (hành vi đã test ở repo nghiên cứu, đổi phải hỏi nhóm) |
 
 #### 8.7.6 Ánh xạ sang contract (`services/case_mapper.py`)
 - Enum tiếng Việt → tiếng Anh: **phụ lục B.3** (đầy đủ). Giá trị lạ ⇒ lỗi lập trình (test bắt), không đoán.
-- `status`: nhãn `out_of_scope` ⇒ `refused`; khung dự phòng (`p["khung"] = True`) ⇒ `fallback`; còn lại ⇒ `answered`. `partial_refusal = false`; `effective_note = ""`.
+- `status`: nhãn `out_of_scope` ⇒ `refused`; khung dự phòng (`p["khung"] = True`) ⇒ `fallback`; còn lại ⇒ `answered`. `partial_refusal = false`; `effective_note` = `luu_y_hieu_luc` (S6, như tra cứu; rỗng ⇒ `""`).
+- `case_analysis.refused_by_rule` = `ly_do_tu_choi == "ngoai_pham_vi_quy_tac"` (S6). `context[].nguon`: `tang1` → `first_stage`, `do_thi` → `graph`, `dinh_kem` → `attached`. `facts.nguon`: `quy_tac` → `rule`, `llm` → `llm`, `quy_tac+llm` → `rule_and_llm`. `facts.loi_llm` **không** đưa ra API.
 - `generator`: `llm` khi có gọi LLM IRAC; `extractive` khi không có LLM (khung dự phòng từ quy tắc).
 - `citations`: cùng schema `Citation` với tra cứu (source / reason như tra cứu).
 - `content` (D27) — văn bản thuần, giữ mã `[...]` để frontend dựng chip:
   ```
+  {effective_note}                 ← chỉ khi khác rỗng, rồi một dòng trống (như tra cứu)
   Vấn đề: {issue}
 
   Quy định:
@@ -505,11 +513,11 @@ Như 2.0: `ADMIN_ACCOUNTS` (`username:argon2_hash`), `scripts/hash_password.py`,
 ### 11.2 Đồng thời và hiệu năng
 - Máy demo: Windows 11, RTX 4050 Laptop 6 GB ⇒ LLM xử lý **một lần gọi tại một thời điểm** (`OLLAMA_NUM_PARALLEL=1`); hai chế độ dùng **chung** semaphore.
 - D28: nhận vào hàng đợi khi `eta_seconds ≤ QA_MAX_WAIT_SECONDS` (150) **và** số câu đang chờ < `QA_MAX_QUEUE` (8); ngược lại 503 `BUSY` + `Retry-After` + `details {queue_size, eta_seconds}`.
-- ETA (contract 8.9, mở rộng): `eta_seconds = ceil(Σ thời gian ước lượng của các câu đứng trước / 1000)`, mỗi câu ước lượng bằng trung bình `ms_total` 20 câu không cache gần nhất **của chế độ đó**; chưa có lịch sử ⇒ 15 giây (tra cứu), `CASE_DEFAULT_ETA_SECONDS` (mặc định 45, **giả định**, đặt lại theo số đo S5).
+- ETA (contract 8.9, mở rộng): `eta_seconds = ceil(Σ thời gian ước lượng của các câu đứng trước / 1000)`, mỗi câu ước lượng bằng trung bình `ms_total` 20 câu không cache gần nhất **của chế độ đó**; chưa có lịch sử ⇒ 15 giây (tra cứu), `CASE_DEFAULT_ETA_SECONDS` (mặc định 45, **giả định**, đặt lại theo số đo C3.6, D33).
 - D29: rate limit theo `user_id`: `RATE_LIMIT_LOOKUP=10/minute`, `RATE_LIMIT_CASE=3/minute`.
 - PhoBERT chạy CPU; engine (cả `CaseEngine`) nạp một lần trong lifespan; `/health` báo `engine: loading` tới khi xong (gửi câu hỏi lúc đó ⇒ 503 `ENGINE_NOT_READY`).
 - `OLLAMA_TIMEOUT` (600 s) đủ cho `num_predict` 1200; kiểm ở C3.
-- Tham khảo đo trước đây (tra cứu, GPU T4, `keep_alive=0`): TB 14,2 s, p95 29,7 s, ~1.617 token/câu. Tình huống: **chưa đo** (S5), ước 30–60 s.
+- Tham khảo đo trước đây (tra cứu, GPU T4, `keep_alive=0`): TB 14,2 s, p95 29,7 s, ~1.617 token/câu. Tình huống: **chưa đo** (đo ở C3.6), ước 30–60 s.
 
 ### 11.3 Tính tái lập
 - `keep_alive=30m` khi phục vụ; parity nhánh LLM luôn `0`.
@@ -528,7 +536,7 @@ Log JSON có `request_id`; không log `user_id` kèm nội dung. Token, thời g
 ### 12.1 Mức test
 | Loại | Phạm vi | CI? |
 |---|---|---|
-| unit | privacy; JWT (hai secret, hết hạn, sai chữ ký); argon2; quy tắc username; ánh xạ schema; **case_mapper** (mọi enum phụ lục B.3, `content` 8.7.6, `status`); cache key (có mode); rate limit; ETA (theo mode, chặn 150 s); `rrf`; `PgVectorIndex`; `llm_client` (`json_mode=False` không có khoá `format`, `LLMError`); test port từ `test_case.py` (router chỉ test hàm, trích tình tiết, `build_queries`, `case_context`, parse/validate IRAC, 8 test phương án A, KL1, khung dự phòng không bị giả mạo cờ `khung`, giới hạn E5) | Có |
+| unit | privacy; JWT (hai secret, hết hạn, sai chữ ký); argon2; quy tắc username; ánh xạ schema; **case_mapper** (mọi enum phụ lục B.3, `content` 8.7.6, `status`); cache key (có mode); rate limit; ETA (theo mode, chặn 150 s); `rrf`; `PgVectorIndex`; `llm_client` (`json_mode=False` không có khoá `format`, `LLMError`); test port từ `test_case.py` và `test_s6.py` (router chỉ test hàm, trích tình tiết, `build_queries`, `case_context`, parse/validate IRAC, 8 test phương án A, KL1, khung dự phòng không bị giả mạo cờ `khung`, giới hạn E5) | Có |
 | api | mọi endpoint ở `QA_MODE=mock`, mọi kịch bản mock (kể cả `case_*`), mã lỗi (`UNAUTHORIZED`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `MODE_UNAVAILABLE`, `BUSY` có `eta_seconds`) | Có |
 | contract | `/openapi.json` khớp `contract/openapi.yaml` v2.2.0; `validate_examples.py`; mọi response trong test api được validate | Có |
 | hồi quy tra cứu | request không có `mode` và `mode = lookup` ⇒ kết quả **giống hệt** khi chưa có nhánh tình huống (tương đương `test_tra_cuu_giong_het_legalqa`) | Có (với engine mock) / `-m parity` |
@@ -541,7 +549,7 @@ Log JSON có `request_id`; không log `user_id` kèm nội dung. Token, thời g
 Như 2.0: tham chiếu `reference_dev50.jsonl` (engine gốc, máy demo, CPU, `today = 2026-11-03`, `extractive`); cổng P1–P4 50/50; phụ: nhánh LLM `keep_alive=0`, latency NxGraph vs Neo4j; chạy với cả hai `GRAPH_BACKEND`. **Chạy lại sau C2** (đã thêm nhánh tình huống + mở rộng `llm_client`). Fail ⇒ không sang session sau.
 
 ### 12.3 Dữ liệu test
-Chỉ `qa_dev.jsonl`, `cases_mau.jsonl`, `mock_llm.jsonl` và fixture tự tạo. **Không bao giờ dùng `qa_test`.** `mock_llm.jsonl` là câu trả lời viết tay (4 tình huống), chỉ dùng cho unit test; với RRF + PhoBERT ngữ cảnh có thể khác bản BM25 ⇒ kiểm lại kỳ vọng khi port.
+Chỉ `qa_dev.jsonl`, `cases_mau.jsonl`, `mock_llm.jsonl` và fixture tự tạo. **Không bao giờ dùng `qa_test`.** `mock_llm.jsonl` là câu trả lời viết tay (10 dòng), chỉ dùng cho unit test; với RRF + PhoBERT ngữ cảnh có thể khác bản BM25 ⇒ kiểm lại kỳ vọng khi port.
 
 ### 12.4 Load test (S4)
 Locust trên máy demo, Ollama thật; mỗi user ảo **đăng ký một tài khoản** trước khi hỏi. 1 / 3 / 5 / 10 user; bộ (a) câu DEV không trùng, (b) 50% câu lặp, (c) 80% tra cứu + 20% tình huống. Đo: p50/p95 theo chế độ, throughput, tỉ lệ 429/503, cache hit, VRAM đỉnh, độ lệch `eta_seconds`. Kết quả: `docs/loadtest/REPORT.md`.
@@ -605,23 +613,24 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | # | Việc |
 |---|---|
 | C1.1 | Áp dụng **phụ lục B** vào `contract/openapi.yaml` |
-| C1.2 | Ví dụ: `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` (dựng bằng khung dự phòng **không cần LLM**, chạy trên engine thật ở máy nhóm), `assistant_message_case_answered.json` + `sse_case_answered.txt` (**từ lần chạy thật S5**; chưa có ⇒ để trống, ghi TODO trong SESSION_LOG, **không** viết tay) |
+| C1.2 | Ví dụ tình huống **chưa làm ở C1** (cần engine thật, D33): `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` ở **C2.7** (khung dự phòng, `llm = None`), `assistant_message_case_answered.json` + `sse_case_answered.txt` ở **C3.7** (lần chạy thật); **không** viết tay. C1 chỉ thêm ví dụ request `send_message_request_case.json` |
 | C1.3 | `API_CONTRACT.md`: mục 4.4 (stage `extracting_facts`, nhãn), 6 (enum mới), 8 (quy tắc 12–15 ở B.6), 12 (dòng v2.2.0) |
 | C1.4 | `openapi-spec-validator` + `validate_examples.py` |
 
-**DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.0.0; mục 12 ghi rõ thay đổi `Usage.llm_calls` (max 3) và `DebugInfo.check` (nullable).
+**DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.0.0/v2.1.0; mục 12 ghi rõ thay đổi `Usage.llm_calls` (max 3) và `DebugInfo.check` (nullable) và ghi "ví dụ tình huống bổ sung ở C2.7, C3.7". Frontend chỉ dùng chế độ tình huống sau C3.
 
 ### C2 — Vendor + port engine tình huống
 | # | Việc |
 |---|---|
-| C2.1 | Commit vendor (mục 3) → `app/engine/case/` |
-| C2.2 | `llm_client`: phần thêm 8.7.3 + test body tra cứu không đổi |
+| C2.1 | Commit vendor từ `a09a0c2` (mục 3): 4 file `src/case_*.py`, `irac.py` → `app/engine/case/`; `test_case.py`, `test_s6.py`; `cases_mau.jsonl`, `mock_llm.jsonl` |
+| C2.2 | `llm_backends` (8.7.3, đã có): **không sửa**, chỉ thêm test (body tra cứu không có `format`, `json_mode`, `max_tokens`, `LLMError`) |
 | C2.3 | Pha A: đường dẫn qua `Settings`, import tương đối, `CaseEngine` theo 8.7.4 (nhận `LegalQA`, chữ ký theo request, `on_stage`), `case_config_version` |
-| C2.4 | Port test `test_case.py` → `tests/unit/case/`; chỉnh kỳ vọng cho ngữ cảnh RRF + PhoBERT (12.3) |
+| C2.4 | Port test `test_case.py`, `test_s6.py` → `tests/unit/case/`; chỉnh kỳ vọng cho ngữ cảnh RRF + PhoBERT (12.3) |
 | C2.5 | **Chạy lại parity 12.2** (hai `GRAPH_BACKEND`) |
-| C2.6 | Pha B nhánh tình huống (tên tiếng Anh) — tuỳ thời gian |
+| ~~C2.6~~ | Pha B nhánh tình huống — **bỏ** (như Pha B tra cứu, 2026-11-16) |
+| C2.7 | Ví dụ `assistant_message_case_fallback.json`, `assistant_message_case_out_of_scope.json` từ `CaseEngine` thật với `llm = None` (sau khi C3 ánh xạ được thì kiểm lại) |
 
-**DoD**: parity P1–P4 50/50; test tình huống pass; diff `app/engine/` ngoài `case/` chỉ có phần **thêm** ở `llm_client.py`.
+**DoD**: parity P1–P4 50/50; test tình huống pass; diff `app/engine/` ngoài `case/` **rỗng**; file vendor trùng byte với `a09a0c2`.
 
 ### C3 — Service + API + DB cho tình huống
 | # | Việc |
@@ -631,9 +640,10 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | C3.3 | SSE stage `extracting_facts`; ETA theo chế độ (`CASE_DEFAULT_ETA_SECONDS`); rate limit `RATE_LIMIT_CASE`; cache key có `mode` (9.3) |
 | C3.4 | Privacy D25; fallback `LLM_UNAVAILABLE` / `LLM_FAILED` cho nhánh tình huống |
 | C3.5 | Mock: kịch bản `case_*` |
-| C3.6 | Test api + contract + integration (12.1); smoke 16 tình huống |
+| C3.6 | Test api + contract + integration (12.1); smoke 16 tình huống: `batch_ask.py` thêm `--mode` ⇒ `runs/cases_mau.json` (Ollama thật, D33) |
+| C3.7 | Từ lần chạy C3.6: ví dụ `assistant_message_case_answered.json` + `sse_case_answered.txt`; đặt `CASE_DEFAULT_ETA_SECONDS` theo trung vị đo được; kiểm `prompt_tokens + 1200 < 8192`; mock `case_*` dùng các ví dụ này |
 
-**DoD**: hỏi end-to-end `mode = case_analysis` với Ollama thật; request không `mode` ⇒ giống v2.0.0; 2 request đồng thời khác chế độ không ảnh hưởng nhau; Ollama tắt ⇒ khung dự phòng, không 500; DB không có trường chữ tự do của tình tiết; smoke 16/16 không lỗi.
+**DoD**: hỏi end-to-end `mode = case_analysis` với Ollama thật; request không `mode` ⇒ giống v2.0.0; 2 request đồng thời khác chế độ không ảnh hưởng nhau; Ollama tắt ⇒ khung dự phòng, không 500; DB không có trường chữ tự do của tình tiết; smoke 16/16 không lỗi; có đủ 3 ví dụ tình huống thật.
 
 ### S3 — Cache, rate limit, admin, vận hành — như 2.0 (3.1–3.4); cache và rate limit theo 9.3 / D29 (đã có `mode`).
 
@@ -652,8 +662,8 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | Thêm nhánh tình huống làm lệch tra cứu | Mất G3 | D22; test body `llm_client`; hồi quy; parity lại ở C2 |
 | Bản Streamlit dùng trạng thái chung (`set_llm`, `cfg`) | Request lẫn nhau | 8.7.4; test đồng thời |
 | Câu tình huống chậm (30–60 s, chưa đo) | Chờ lâu, frontend bỏ khôi phục | D28 chặn theo ETA 150 s; ETA theo chế độ; rate limit 3/phút |
-| Prompt IRAC + 8 đoạn + 1200 token ra vượt `num_ctx` 8192 | Cắt ngữ cảnh, sai | Đo ở S5; C3 kiểm `prompt_tokens + 1200 < 8192`, vượt ⇒ log WARNING |
-| E5 báo nhầm khi LLM diễn đạt lại điều kiện | Dự phòng nhiều hơn cần | Chấp nhận; quyết định sau số đo S5 (Q7) |
+| Prompt IRAC + 8 đoạn + 1200 token ra vượt `num_ctx` 8192 | Cắt ngữ cảnh, sai | Đo ở C3.6; C3 kiểm `prompt_tokens + 1200 < 8192`, vượt ⇒ log WARNING |
+| E5 báo nhầm khi LLM diễn đạt lại điều kiện | Dự phòng nhiều hơn cần | Chấp nhận; quyết định sau số đo C3.6 (Q7) |
 | Nhánh tình huống chưa đánh giá | Bị hỏi khi bảo vệ | `/meta.case_analysis.experimental = true`; UI ghi "thử nghiệm"; không đưa số liệu |
 | Lời kể tình huống chứa dữ liệu cá nhân | Vi phạm G5 | D25; che PII câu hỏi; LLM local |
 | Thời gian ít | Trễ | Thứ tự cắt mục 13 |
@@ -667,7 +677,7 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 | Q3 | Tên repo GitHub, public hay private? | `graphrag-phobert-legalqa-app`, private |
 | Q4 | Nơi lưu artifacts? | Drive nhóm |
 | Q5 | Phiên bản Ollama trên máy demo (Kaggle 0.40.6; tài liệu Ch.20 ghi máy demo 0.40.9)? | Ghi đúng `ollama --version` vào SESSION_LOG ở S2; không ảnh hưởng parity (extractive) |
-| Q6 | S5 (chạy nhánh tình huống với Ollama thật) xong khi nào? | Chặn ví dụ `case_answered` (C1) và ETA (C3) |
+| Q6 | ~~S5 xong khi nào?~~ Đã chốt (D33): thay bằng lần chạy thật trên máy demo ở C3.6 | — |
 | Q7 | Xử lý E5 báo nhầm trong nhánh tình huống? | Giữ hành vi hiện tại |
 | Q8 | Giới hạn 1.000 ký tự có đủ cho lời kể tình huống? | Giữ 1.000 |
 
@@ -688,7 +698,7 @@ AssistantMessage:            # thêm 2 trường (required, có thể null như 
   case_analysis: { anyOf: [ { $ref: CaseAnalysis }, { type: "null" } ] }   # null khi mode = lookup hoặc chưa completed
 
 CaseAnalysis:
-  required: [label, facts, issue, rules, application, conclusion, follow_up_questions, is_fallback_frame, check]
+  required: [label, facts, issue, rules, application, conclusion, follow_up_questions, is_fallback_frame, refused_by_rule, check]
   properties:
     label:               { $ref: CaseLabel }
     facts:               { $ref: CaseFacts }
@@ -698,6 +708,7 @@ CaseAnalysis:
     conclusion:          { type: string }                                # đã tách phần "Cần hỏi thêm"
     follow_up_questions: { type: array, items: { type: string } }
     is_fallback_frame:   { type: boolean }
+    refused_by_rule:     { type: boolean }                               # S6: ngoài phạm vi theo quy tắc, không gọi LLM IRAC
     check:               { $ref: CaseCheck }
 
 ApplicationItem:
@@ -721,7 +732,7 @@ CaseFacts:                    # CHỈ trường giá trị đóng (D25)
     source:                    # trường nào lấy từ LLM, trường nào từ quy tắc
       type: object
       propertyNames: { enum: [role, domain, data_type, actions, consent, paid] }
-      additionalProperties: { type: string, enum: [llm, rule] }
+      additionalProperties: { type: string, enum: [llm, rule, rule_and_llm] }   # rule_and_llm chỉ cho actions (S6)
 
 CaseCheck:
   required: [passed, refused, format_issues, errors, warnings, cited_ids, last_llm_attempt]
@@ -753,15 +764,17 @@ CaseCheckIssue: { required: [code, section, sentence_index, target, score, messa
 | `CaseSection` | `rules`, `application`, `conclusion` |
 | `CheckIssueCode` | thêm `KL1` (cảnh báo: kết luận chắc chắn trong khi mọi dòng áp dụng đều chưa rõ) |
 | `Stage` | thêm `extracting_facts` |
+| `CitationSource` | thêm `attached` ← dinh_kem (S6: đính kèm `ND330_2026.D7.K1` theo quy tắc mức phạt); dùng cho cả `citations` và `debug.context` |
 | `ErrorCode` | thêm `MODE_UNAVAILABLE` (409) |
 
 ### B.4 Sửa nhỏ (không phá vỡ với client tra cứu)
 - `Usage.llm_calls`: `maximum` 2 → **3**.
 - `DebugInfo.check`: `CitationCheck` → `CitationCheck | null` (null ở chế độ tình huống; kiểm tra nằm ở `case_analysis.check`).
 - `BUSY` `details`: thêm `eta_seconds`.
+- `effective_note` của câu tình huống = cảnh báo hiệu lực của engine (S6), như tra cứu.
 
 ### B.5 `/meta`
-Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: "c5671abff418", prompt_sha_irac: "232b4aa72927", config_version: string, default_eta_seconds: integer }`. `texts` thêm `case_refusal` (REFUSAL_CASE).
+Thêm `case_analysis: { enabled: boolean, experimental: true, prompt_sha_facts: "c5671abff418", prompt_sha_irac: "df4fa4223d7a", config_version: string, default_eta_seconds: integer }`. `texts` thêm `case_refusal` (REFUSAL_CASE).
 
 ### B.6 Quy tắc thêm vào `API_CONTRACT.md` mục 8
 12. `mode` không gửi ⇒ `lookup`; hành vi giống hệt v2.0.0.
@@ -813,6 +826,7 @@ Câu trả lời là hằng số tiếng Việt trong code (không gọi LLM). C
 ## Phụ lục C — Lịch sử thay đổi PRD
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.4.0 | 2026-11-19 | Nhánh tình huống theo repo nghiên cứu `a09a0c2` (S6) và thay S5 bằng lần chạy thật trên máy demo (D33): mục 3, 8.7, phụ lục B (`refused_by_rule`, `rule_and_llm`, `CitationSource.attached`, `effective_note`, sha IRAC `df4fa4223d7a`); ví dụ tình huống dời sang C2.7 / C3.7; C2.2 không sửa `llm_backends`; bỏ C2.6 |
 | 2.3.0 | 2026-11-19 | Xuất kết quả trả lời ra JSON (D32, session R1): `export_answers.py`, `batch_ask.py`, thư mục `runs/`; quy định riêng tư cho file xuất (11.1). Không đổi contract |
 | 2.2.0 | 2026-11-18 | Câu xã giao (D31, phụ lục D, session X1) → contract v2.1.0; nhánh tình huống dời sang contract **v2.2.0** (phụ lục B, C1–C3) |
 | 2.1.1 | 2026-11-16 | Sửa cho khớp code đã qua parity: hoà điểm tìm vector xếp `ordinal DESC` (bản 2.0 ghi ASC, sai so với FAISS); thêm psycopg vào tech stack |
