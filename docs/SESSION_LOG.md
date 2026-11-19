@@ -504,3 +504,33 @@ Người dùng muốn mỗi lần hỏi có kết quả lưu lại để xem, v�
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt R1; chưa quyết sửa `contract/examples/meta.json` và xuất thêm Excel.
+
+## C1 — Contract v2.2.0, nhánh phân tích tình huống (2026-11-19) — DoD đạt, chờ sign-off
+Người dùng quyết bắt đầu nhánh tình huống (C1–C3) với nguồn ở repo nghiên cứu `a09a0c2` và thay S5 bằng lần chạy thật trên máy demo (chọn "a, có"). Trước C1 đã cập nhật PRD 2.4.0 (`faa7445`): rà repo nghiên cứu (chỉ tên file, phần import, changelog, hướng dẫn S5/S6; không mở `finetune/ket_qua/ch19/` và file `data/e2e_*_test.jsonl`). Kết quả: có đủ mã nguồn + 16 tình huống mẫu + `mock_llm.jsonl`; commit `166e5ee` không còn (lịch sử đã gộp), dùng HEAD `a09a0c2` (đã gồm S6, không đổi file tra cứu); `llm_backends.py` của app trùng byte với bản nghiên cứu nên đã có adapter; S5 chưa từng được gửi. Sha prompt tính lại từ code: `SYSTEM_FACTS` `c5671abff418`, `SYSTEM_IRAC` `df4fa4223d7a`. Enum tình tiết khớp 100% phụ lục B.3.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| PRD 2.4.0: D33, mục 3, 8.7, phụ lục B theo S6; ví dụ tình huống dời sang C2.7/C3.7; bỏ C2.6 | `faa7445` |
+| C1.1 `openapi.yaml` 2.2.0: `AnswerMode`, `SendMessageRequest.mode`, `AssistantMessage.mode` + `case_analysis`, 17 schema tình huống, `Meta.case_analysis`, `MODE_UNAVAILABLE` + response 409, `Stage.extracting_facts`, `CitationSource.attached`, `CheckIssueCode.KL1`, `llm_calls` ≤ 3, `DebugInfo.check` nullable, `BUSY.details.eta_seconds`. C1.2: mọi ví dụ trả lời thêm `mode`/`case_analysis`; `meta.json` lên 2.2.0; thêm `send_message_request_case.json`. C1.5: backend khớp ngay (xem dưới) | `caa2ff7` |
+| C1.3 `API_CONTRACT.md` 2.2.0: 4.4, 4.7, mục mới 5.5, enum + nhãn tiếng Việt, quy tắc 8.18–8.21, mục 11, 12. PRD: ghi quyết định `Meta.case_analysis` | `336c03e` |
+
+**Khác kế hoạch (C1.5):** đã chọn (a) "đánh dấu test chờ C3", nhưng khi làm mới thấy `mode`/`case_analysis` là trường bắt buộc nên **mọi** response sẽ lệch contract chứ không riêng test so `/openapi.json`. Thay vào đó backend khớp contract ngay: `app/schemas/case.py` (khai báo kiểu, không logic), tra cứu trả `mode = "lookup"`, `case_analysis = null`; `/meta.case_analysis = null`; gửi `mode = case_analysis` ⇒ `409 MODE_UNAVAILABLE` (có `shortcut:` tới C3). Không test nào bị đánh dấu bỏ qua.
+
+**Khác PRD B.5:** câu từ chối chuẩn của tình huống nằm ở `Meta.case_analysis.refusal` (không ở `texts`) và cả khối được `null`, vì trước C2 backend không có câu này và không được chép tay. Đã ghi vào PRD.
+
+### DoD
+- [x] Spec hợp lệ (`openapi-spec-validator` 0.9.0); 72 payload ví dụ khớp schema, 0 lỗi.
+- [x] Không xoá, không đổi tên trường nào của v2.0.0/v2.1.0; mục 12 ghi `llm_calls` (≤ 3), `DebugInfo.check` (nullable) và việc ví dụ tình huống bổ sung ở C2.7/C3.7.
+- [x] `git diff faa7445 -- backend/app/engine data/config` rỗng.
+
+### Kết quả kiểm tra
+`ruff check`, `ruff format --check`: sạch. `pytest -m "not integration and not parity"`: 344 passed (thêm test 409). `pytest -m integration`: 27 passed. Parity không chạy lại (engine, cấu hình không đổi).
+
+### Vấn đề tồn đọng
+- **Frontend phải sinh lại type** từ `openapi.yaml` v2.2.0 (trường bắt buộc mới `mode`, `case_analysis`, `Meta.case_analysis`). Chỉ hiện chế độ tình huống khi `/meta.case_analysis?.enabled`; hiện backend luôn trả `null`.
+- Chưa có ví dụ câu trả lời tình huống (C2.7, C3.7).
+- Nhãn tiếng Việt của enum trong `API_CONTRACT.md` mục 6 là gợi ý; nhánh nghiên cứu có bảng `NHAN_VN` riêng, sẽ đối chiếu ở C2.
+
+### Sign-off
+- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
