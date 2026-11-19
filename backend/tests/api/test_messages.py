@@ -199,6 +199,15 @@ def test_unreadable_body(client: TestClient, headers: dict[str, str], conversati
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_case_analysis_unavailable_until_c3(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    body, url = example_json("send_message_request_case.json"), f"{API}/conversations/{conversation_id}/messages"
+    response = client.post(url, json=body, headers=headers)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "MODE_UNAVAILABLE"
+    assert client.get(f"{API}/meta").json()["case_analysis"] is None
+    answer = client.post(url, json={**body, "mode": "lookup"}, headers=headers)
+    assert answer.json()["mode"] == "lookup" and answer.json()["case_analysis"] is None
+
+
 def test_send_unknown_conversation(client: TestClient, headers: dict[str, str]) -> None:
     response = ask(client, str(uuid4()), headers, sse=True)
     assert response.status_code == 404

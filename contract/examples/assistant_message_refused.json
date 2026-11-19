@@ -28,5 +28,7 @@
   "error": null,
   "debug": null,
   "created_at": "2026-10-01T09:10:00.120Z",
-  "completed_at": "2026-10-01T09:10:08.834Z"
+  "completed_at": "2026-10-01T09:10:08.834Z",
+  "mode": "lookup",
+  "case_analysis": null
 }

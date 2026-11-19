@@ -27,6 +27,22 @@ class UnitIdString(RootModel[str]):
     root: Annotated[str, Field(pattern=UNIT_ID_PATTERN)]
 
 
+class CheckIssueCode(StrEnum):
+    E1 = "E1"
+    E2 = "E2"
+    E3 = "E3"
+    E4 = "E4"
+    E5 = "E5"
+    E6 = "E6"
+    E7 = "E7"
+    E8 = "E8"
+    W1 = "W1"
+    W2 = "W2"
+    W3 = "W3"
+    W4 = "W4"
+    KL1 = "KL1"  # v2.2.0, case analysis only
+
+
 class InForceStatus(StrEnum):
     in_force = "in_force"
     expired = "expired"

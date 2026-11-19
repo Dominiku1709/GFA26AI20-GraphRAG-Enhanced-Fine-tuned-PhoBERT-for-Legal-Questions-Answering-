@@ -72,7 +72,7 @@ async def list_messages(
     response_description="Answer stream (SSE) or final answer (JSON)",
     responses={
         200: {"content": {"text/event-stream": {"schema": SSE_STREAM_SCHEMA}}},
-        **errors(401, 404, 422, 429, 503),
+        **errors(401, 404, 409, 422, 429, 503),
     },
 )
 async def send_message(

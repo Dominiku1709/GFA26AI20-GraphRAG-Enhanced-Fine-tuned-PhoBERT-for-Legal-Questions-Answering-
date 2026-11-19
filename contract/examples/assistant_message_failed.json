@@ -22,5 +22,7 @@
   },
   "debug": null,
   "created_at": "2026-10-01T09:01:00.120Z",
-  "completed_at": null
+  "completed_at": null,
+  "mode": "lookup",
+  "case_analysis": null
 }

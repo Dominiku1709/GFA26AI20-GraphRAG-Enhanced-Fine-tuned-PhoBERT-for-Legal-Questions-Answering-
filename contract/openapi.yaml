@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GraphRAG-PhoBERT-LegalQA API
-  version: 2.1.0
+  version: 2.2.0
   summary: Legal QA over Vietnam's Personal Data Protection Law and Cybersecurity Law, with verified citations.
   description: |
     Contract v2 between the frontend and the serving backend. This file is the source of truth:
@@ -13,6 +13,8 @@ info:
     * `POST /conversations/{conversation_id}/messages` streams progress as Server-Sent Events when
       `Accept: text/event-stream`; event payloads are the `Sse*` schemas (see `x-sse-events`).
     * The LLM draft is never streamed: the answer is sent once, after citation verification.
+    * v2.2.0: `mode = case_analysis` analyses a described situation (IRAC: issue, rules, application, conclusion);
+      experimental, see `Meta.case_analysis`. Requests without `mode` behave exactly as in v2.1.0.
     * Field names and enum values are English; user-facing text (answers, error messages) is Vietnamese.
     * See `contract/API_CONTRACT.md` for flows, rules and examples.
 servers:
@@ -312,6 +314,7 @@ paths:
               schema: { $ref: "#/components/schemas/AssistantMessage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/ModeUnavailable" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -533,6 +536,12 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ModeUnavailable:
+      description: "`mode = case_analysis` while case analysis is not available or switched off (code `MODE_UNAVAILABLE`, v2.2.0)"
+      headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     ValidationError:
       description: Invalid input (codes `VALIDATION_ERROR`, `INPUT_EMPTY`, `INPUT_TOO_LONG`)
       headers: { X-Request-Id: { $ref: "#/components/headers/XRequestId" } }
@@ -597,6 +606,7 @@ components:
         - UNAUTHORIZED
         - INVALID_CREDENTIALS
         - USERNAME_TAKEN
+        - MODE_UNAVAILABLE
         - INTERNAL
     ErrorResponse:
       type: object
@@ -616,7 +626,7 @@ components:
               type: object
               description: |
                 Optional structured data. `VALIDATION_ERROR`: `{ "fields": [{ "loc": [...], "msg": "..." }] }`;
-                `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int }`.
+                `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int, "eta_seconds": int }`.
               additionalProperties: true
             request_id: { type: string }
 
@@ -657,11 +667,11 @@ components:
         checked_at: { type: string, format: date-time }
     Meta:
       type: object
-      required: [app_version, api_version, qa_mode, llm, prompt_version, prompt_sha, dense_encoder, graph_backend, corpus, config_version, limits, texts]
+      required: [app_version, api_version, qa_mode, llm, prompt_version, prompt_sha, dense_encoder, graph_backend, corpus, config_version, limits, texts, case_analysis]
       additionalProperties: false
       properties:
         app_version: { type: string }
-        api_version: { type: string, examples: ["2.0.0"] }
+        api_version: { type: string, examples: ["2.2.0"] }
         qa_mode: { type: string, enum: [mock, real] }
         llm:
           type: object
@@ -706,6 +716,26 @@ components:
           properties:
             disclaimer: { type: string }
             refusal: { type: string }
+        case_analysis:
+          description: |
+            v2.2.0. Case analysis (`mode = case_analysis`); null when this server has no case branch.
+            `enabled = false`: switched off by configuration, requests get `MODE_UNAVAILABLE`.
+          anyOf:
+            - type: object
+              required: [enabled, experimental, prompt_sha_facts, prompt_sha_irac, config_version, default_eta_seconds, refusal]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                experimental: { type: boolean, const: true, description: Not evaluated yet; show it as experimental. }
+                prompt_sha_facts: { type: string, pattern: "^[0-9a-f]{12}$", examples: ["c5671abff418"] }
+                prompt_sha_irac: { type: string, pattern: "^[0-9a-f]{12}$", examples: ["df4fa4223d7a"] }
+                config_version:
+                  type: string
+                  pattern: "^[0-9a-f]{12}$"
+                  description: "First 12 hex chars of sha256(config_version + '\\n' + prompt_sha_facts + '\\n' + prompt_sha_irac)."
+                default_eta_seconds: { type: integer, minimum: 1, description: Estimated seconds per case question before any history. }
+                refusal: { type: string, description: Standard sentence of a case answer that is out of scope. }
+            - type: "null"
 
     # ---------------------------------------------------------------- auth
     User:
@@ -882,10 +912,19 @@ components:
           description: The question. Whitespace-only → `INPUT_EMPTY`; longer than 1000 characters → `INPUT_TOO_LONG`.
         generator:
           $ref: "#/components/schemas/Generator"
+        mode:
+          $ref: "#/components/schemas/AnswerMode"
         debug:
           type: boolean
           default: false
           description: Include the `debug` block in the answer.
+    AnswerMode:
+      type: string
+      enum: [lookup, case_analysis]
+      default: lookup
+      description: |
+        v2.2.0. `lookup` = answer a question about the law (default). `case_analysis` = analyse a described situation
+        with IRAC (experimental; `extractive` gives the rule-based frame without the LLM).
     Generator:
       type: string
       enum: [llm, extractive]
@@ -937,6 +976,8 @@ components:
         - debug
         - created_at
         - completed_at
+        - mode
+        - case_analysis
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -957,7 +998,7 @@ components:
             that match `citations[].id`. Ends with the disclaimer except for refusals and `chitchat`. Null unless completed.
         effective_note:
           type: string
-          description: Note shown above the answer when the question mentions an expired document; empty string otherwise.
+          description: Note shown above the answer when the question mentions an expired document; empty string otherwise (both modes).
         partial_refusal:
           type: boolean
           description: True when part of the question could not be answered from the corpus.
@@ -987,6 +1028,11 @@ components:
           anyOf: [{ $ref: "#/components/schemas/DebugInfo" }, { type: "null" }]
         created_at: { type: string, format: date-time }
         completed_at: { type: [string, "null"], format: date-time }
+        mode:
+          $ref: "#/components/schemas/AnswerMode"
+        case_analysis:
+          description: v2.2.0. Structured IRAC result; null for `lookup` and until the answer is completed.
+          anyOf: [{ $ref: "#/components/schemas/CaseAnalysis" }, { type: "null" }]
     Message:
       oneOf:
         - $ref: "#/components/schemas/UserMessage"
@@ -1014,8 +1060,10 @@ components:
         message: { type: string }
     CitationSource:
       type: string
-      enum: [first_stage, graph]
-      description: "`first_stage` = found by RRF(BM25 + PhoBERT); `graph` = added by GraphRAG expansion."
+      enum: [first_stage, graph, attached]
+      description: |
+        `first_stage` = found by RRF(BM25 + PhoBERT); `graph` = added by GraphRAG expansion;
+        `attached` (v2.2.0, case analysis only) = added by rule, e.g. the article on fines for individuals vs organisations.
     GraphDirection:
       type: string
       enum: [outgoing, incoming, outgoing_2hop, incoming_2hop, concept, delegation, sibling]
@@ -1070,7 +1118,11 @@ components:
         model: { type: string, description: "`ollama:qwen3.5:4b` or `extractive`." }
         prompt_tokens: { type: integer, minimum: 0, description: Tokens sent to the LLM, summed over calls. }
         completion_tokens: { type: integer, minimum: 0, description: Tokens generated, summed over calls. }
-        llm_calls: { type: integer, minimum: 0, maximum: 2, description: "0 = no LLM call, 2 = regenerated once." }
+        llm_calls:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: "0 = no LLM call, 2 = regenerated once. Case analysis: fact extraction + up to 2 IRAC drafts (max 3, v2.2.0)."
     Timings:
       type: object
       required: [queue_wait, retrieval, total]
@@ -1120,13 +1172,14 @@ components:
         text: { type: string }
     CheckIssueCode:
       type: string
-      enum: [E1, E2, E3, E4, E5, E6, E7, E8, W1, W2, W3, W4]
+      enum: [E1, E2, E3, E4, E5, E6, E7, E8, W1, W2, W3, W4, KL1]
       description: |
         Errors (fail the check): E1 unknown citation id; E2 citation not in context; E3 cited document not in force;
         E4 number not found in cited text; E5 negation flipped; E6 content not supported by cited text;
         E7 actor/authority not in cited text; E8 sanction not in cited text.
         Warnings: W1 claim without citation; W2 low lexical support; W3 cited text has an exception the answer ignores;
         W4 self-written refusal instead of the standard sentence.
+        KL1 (v2.2.0, case analysis): firm conclusion although every application line is unclear (warning).
     CheckIssue:
       type: object
       required: [code, sentence_index, target, score, message]
@@ -1174,17 +1227,157 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ContextItem" }
           description: Passages given to the generator (5 first-stage + up to 3 graph).
-        check: { $ref: "#/components/schemas/CitationCheck" }
+        check:
+          description: Citation check of the final answer; null for `case_analysis` (see `case_analysis.check`, v2.2.0).
+          anyOf: [{ $ref: "#/components/schemas/CitationCheck" }, { type: "null" }]
         first_draft:
-          description: First LLM draft and its check (null when no LLM call was made).
+          description: First LLM draft and its check (null when no LLM call was made, and always for `case_analysis`).
           anyOf: [{ $ref: "#/components/schemas/DraftCheck" }, { type: "null" }]
-        tries: { type: integer, minimum: 0, maximum: 2 }
+        tries: { type: integer, minimum: 0, maximum: 2, description: "Number of LLM drafts (IRAC drafts for `case_analysis`)." }
         fallback: { type: boolean }
+
+    # ---------------------------------------------------------------- case analysis (v2.2.0)
+    CaseLabel:
+      type: string
+      enum: [violation, no_violation, obligation_required, needs_more_info, out_of_scope, no_conclusion]
+      description: "`no_conclusion` only in the rule-based fallback frame."
+    ApplicationVerdict:
+      type: string
+      enum: [met, not_met, unclear]
+    CaseRole:
+      type: string
+      enum: [controller, processor, third_party, state_agency, data_subject, unknown]
+    CaseDomain:
+      type: string
+      enum: [general, advertising, employment, recruitment, health_insurance, banking_finance, social_media, cloud_computing, children, other]
+    CaseDataType:
+      type: string
+      enum: [basic, sensitive, children, biometric, location, unknown]
+    CaseAction:
+      type: string
+      enum: [collection, sharing_disclosure, trading, cross_border_transfer, breach, advertising, deletion, request_refusal, monitoring, storage, consent_withdrawal, credit_scoring, document_verification, public_disclosure]
+    CaseConsent:
+      type: string
+      enum: [given, not_given, silence, withdrawn, unknown]
+    CaseFactField:
+      type: string
+      enum: [role, domain, data_type, actions, consent, paid]
+    CaseFactSource:
+      type: string
+      enum: [llm, rule, rule_and_llm]
+      description: "`rule_and_llm` only for `actions`: rule-based actions plus LLM actions with evidence in the question."
+    CaseFacts:
+      type: object
+      description: Closed-value facts only; the free narrative of the situation is never stored or returned.
+      required: [role, domain, data_type, actions, consent, paid, source]
+      additionalProperties: false
+      properties:
+        role: { $ref: "#/components/schemas/CaseRole" }
+        domain: { $ref: "#/components/schemas/CaseDomain" }
+        data_type: { $ref: "#/components/schemas/CaseDataType" }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/CaseAction" }
+        consent: { $ref: "#/components/schemas/CaseConsent" }
+        paid: { type: [boolean, "null"], description: Whether money is involved (null = unknown). }
+        source:
+          type: object
+          description: Where each fact came from.
+          propertyNames: { $ref: "#/components/schemas/CaseFactField" }
+          additionalProperties: { $ref: "#/components/schemas/CaseFactSource" }
+    ApplicationItem:
+      type: object
+      required: [line, fact, condition, verdict, citation_ids]
+      additionalProperties: false
+      properties:
+        line: { type: string, description: The whole APPLICATION line. }
+        fact: { type: [string, "null"] }
+        condition: { type: [string, "null"] }
+        verdict:
+          description: Null when the line is malformed (F4).
+          anyOf: [{ $ref: "#/components/schemas/ApplicationVerdict" }, { type: "null" }]
+        citation_ids:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+    CaseSection:
+      type: string
+      enum: [rules, application, conclusion]
+    FormatIssueCode:
+      type: string
+      enum: [F1, F2, F3, F4, LLM]
+      description: |
+        F1 missing section; F2 invalid label; F3 RULES line without a citation or with almost no text besides it;
+        F4 APPLICATION line malformed / without a verdict; LLM the LLM call failed.
+    FormatIssue:
+      type: object
+      required: [code, section, message]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/FormatIssueCode" }
+        section: { anyOf: [{ $ref: "#/components/schemas/CaseSection" }, { type: "null" }] }
+        message: { type: string }
+    CaseCheckIssue:
+      type: object
+      description: "`CheckIssue` plus the IRAC section it was found in."
+      required: [code, section, sentence_index, target, score, message]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/CheckIssueCode" }
+        section: { $ref: "#/components/schemas/CaseSection" }
+        sentence_index: { type: integer, minimum: 0 }
+        target: { type: [string, "null"] }
+        score: { type: [number, "null"] }
+        message: { type: string }
+    CaseCheck:
+      type: object
+      required: [passed, refused, format_issues, errors, warnings, cited_ids, last_llm_attempt]
+      additionalProperties: false
+      properties:
+        passed: { type: boolean }
+        refused: { type: boolean }
+        format_issues:
+          type: array
+          items: { $ref: "#/components/schemas/FormatIssue" }
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/CaseCheckIssue" }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/CaseCheckIssue" }
+        cited_ids:
+          type: array
+          items: { $ref: "#/components/schemas/UnitIdString" }
+        last_llm_attempt:
+          description: Check of the last LLM draft when the answer fell back to the rule-based frame.
+          anyOf: [{ $ref: "#/components/schemas/CaseCheck" }, { type: "null" }]
+    CaseAnalysis:
+      type: object
+      required: [label, facts, issue, rules, application, conclusion, follow_up_questions, is_fallback_frame, refused_by_rule, check]
+      additionalProperties: false
+      properties:
+        label: { $ref: "#/components/schemas/CaseLabel" }
+        facts: { $ref: "#/components/schemas/CaseFacts" }
+        issue: { type: string }
+        rules:
+          type: array
+          items: { type: string }
+          description: RULES lines, citation markers `[...]` kept.
+        application:
+          type: array
+          items: { $ref: "#/components/schemas/ApplicationItem" }
+        conclusion: { type: string, description: Without the follow-up questions. }
+        follow_up_questions:
+          type: array
+          items: { type: string }
+        is_fallback_frame: { type: boolean, description: Rule-based frame (LLM off, failed, or failed the check twice). }
+        refused_by_rule: { type: boolean, description: Out of scope by rule, the IRAC LLM was not called. }
+        check: { $ref: "#/components/schemas/CaseCheck" }
 
     # ---------------------------------------------------------------- SSE events
     Stage:
       type: string
-      enum: [queued, analyzing, retrieving, expanding_graph, generating, verifying, regenerating, fallback]
+      enum: [queued, analyzing, extracting_facts, retrieving, expanding_graph, generating, verifying, regenerating, fallback]
+      description: "`extracting_facts` (v2.2.0) only for `case_analysis`."
     SseMessageCreated:
       type: object
       required: [user_message, assistant_message_id]

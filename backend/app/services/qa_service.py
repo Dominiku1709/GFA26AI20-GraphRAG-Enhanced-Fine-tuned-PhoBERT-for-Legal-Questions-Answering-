@@ -23,6 +23,7 @@ from app.core.privacy import mask_pii
 from app.core.security import rate_limited
 from app.repositories import Repository
 from app.repositories.records import ConversationRecord, MessageRecord
+from app.schemas.case import AnswerMode
 from app.schemas.events import SseDone, SseError, SseMessageCreated, SseStatus, Stage
 from app.schemas.message import AssistantMessage, SendMessageRequest, UserMessage
 from app.services.cache_service import AnswerCache, CacheUnavailable
@@ -39,6 +40,7 @@ TITLE_CHARS = 60
 ENGINE_RETRY_AFTER_SECONDS = 10
 MSG_BUSY = "Hệ thống đang bận, vui lòng thử lại sau ít phút."
 MSG_ENGINE_NOT_READY = "Hệ thống đang khởi động, vui lòng thử lại sau."
+MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa được bật."
 MSG_PROCESSING_FAILED = "Đã xảy ra lỗi khi xử lý câu hỏi. Vui lòng thử lại."
 MSG_CACHE_UNAVAILABLE = "Bộ nhớ đệm tạm thời không hoạt động; câu trả lời vẫn được tạo mới như bình thường."
 MODE_LOOKUP = "lookup"  # the only mode until C3 adds case_analysis (PRD D23)
@@ -98,6 +100,8 @@ class QaService:
         conversation = await self._repo.get_conversation(user_id, conversation_id)
         if conversation is None:
             raise not_found(MSG_CONVERSATION_NOT_FOUND)
+        if request.mode != AnswerMode.lookup:  # shortcut: no case branch until C3 (contract v2.2.0 `MODE_UNAVAILABLE`)
+            raise ApiError(ErrorCode.MODE_UNAVAILABLE, MSG_MODE_UNAVAILABLE, 409)
         if not self._engine.ready:
             raise ApiError(
                 ErrorCode.ENGINE_NOT_READY,

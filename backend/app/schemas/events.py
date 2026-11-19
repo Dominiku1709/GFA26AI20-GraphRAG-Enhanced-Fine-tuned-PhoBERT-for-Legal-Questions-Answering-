@@ -14,6 +14,7 @@ from app.schemas.message import Timings, UserMessage
 class Stage(StrEnum):
     queued = "queued"
     analyzing = "analyzing"
+    extracting_facts = "extracting_facts"  # v2.2.0, case analysis only
     retrieving = "retrieving"
     expanding_graph = "expanding_graph"
     generating = "generating"

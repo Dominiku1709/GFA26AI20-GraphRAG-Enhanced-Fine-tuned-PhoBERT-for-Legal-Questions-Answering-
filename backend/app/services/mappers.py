@@ -71,6 +71,8 @@ def to_assistant_message(
     assert record.reply_to is not None
     return AssistantMessage.model_validate(
         {
+            "mode": "lookup",  # shortcut: lookup only until C3 adds messages.mode and the case branch
+            "case_analysis": None,
             "id": record.id,
             "conversation_id": record.conversation_id,
             "role": "assistant",

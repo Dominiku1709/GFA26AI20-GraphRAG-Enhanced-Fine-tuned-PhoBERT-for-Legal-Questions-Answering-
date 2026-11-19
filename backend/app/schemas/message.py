@@ -7,7 +7,8 @@ from pydantic import Field, RootModel, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.core.errors import ErrorCode
-from app.schemas.common import ApiModel, InForceStatus, UnitIdString, UtcDateTime
+from app.schemas.case import AnswerMode, CaseAnalysis
+from app.schemas.common import ApiModel, CheckIssueCode, InForceStatus, UnitIdString, UtcDateTime
 from app.schemas.feedback import Feedback
 
 MAX_QUESTION_CHARS = 1000  # contract SendMessageRequest.content.maxLength
@@ -34,6 +35,7 @@ class AnswerStatus(StrEnum):
 class SendMessageRequest(ApiModel):
     content: Annotated[str, Field(min_length=1, max_length=MAX_QUESTION_CHARS)]
     generator: Generator = Generator.llm
+    mode: AnswerMode = AnswerMode.lookup
     debug: bool = False
 
     @field_validator("content")
@@ -55,6 +57,7 @@ class UserMessage(ApiModel):
 class CitationSource(StrEnum):
     first_stage = "first_stage"
     graph = "graph"
+    attached = "attached"  # v2.2.0, case analysis only
 
 
 class GraphDirection(StrEnum):
@@ -101,7 +104,7 @@ class Usage(ApiModel):
     model: str
     prompt_tokens: Annotated[int, Field(ge=0)]
     completion_tokens: Annotated[int, Field(ge=0)]
-    llm_calls: Annotated[int, Field(ge=0, le=2)]
+    llm_calls: Annotated[int, Field(ge=0, le=3)]
 
 
 class Timings(ApiModel):
@@ -147,21 +150,6 @@ class ContextItem(ApiModel):
     text: str
 
 
-class CheckIssueCode(StrEnum):
-    E1 = "E1"
-    E2 = "E2"
-    E3 = "E3"
-    E4 = "E4"
-    E5 = "E5"
-    E6 = "E6"
-    E7 = "E7"
-    E8 = "E8"
-    W1 = "W1"
-    W2 = "W2"
-    W3 = "W3"
-    W4 = "W4"
-
-
 class CheckIssue(ApiModel):
     code: CheckIssueCode
     sentence_index: Annotated[int, Field(ge=0)]
@@ -188,7 +176,7 @@ class DraftCheck(ApiModel):
 class DebugInfo(ApiModel):
     analysis: QuestionAnalysis
     context: list[ContextItem]
-    check: CitationCheck
+    check: CitationCheck | None  # null for case analysis (v2.2.0)
     first_draft: DraftCheck | None
     tries: Annotated[int, Field(ge=0, le=2)]
     fallback: bool
@@ -221,6 +209,8 @@ class AssistantMessage(ApiModel):
     debug: DebugInfo | None
     created_at: UtcDateTime
     completed_at: UtcDateTime | None
+    mode: AnswerMode
+    case_analysis: CaseAnalysis | None
 
 
 class Message(RootModel[Annotated[UserMessage | AssistantMessage, Field(discriminator="role")]]):

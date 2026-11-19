@@ -1,6 +1,6 @@
 {
   "app_version": "0.1.0",
-  "api_version": "2.0.0",
+  "api_version": "2.2.0",
   "qa_mode": "real",
   "llm": {
     "model": "qwen3.5:4b",
@@ -25,5 +25,6 @@
   "texts": {
     "disclaimer": "Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
     "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để trả lời câu hỏi này."
-  }
+  },
+  "case_analysis": null
 }

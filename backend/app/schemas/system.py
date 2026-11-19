@@ -60,6 +60,16 @@ class MetaTexts(ApiModel):
     refusal: str
 
 
+class MetaCaseAnalysis(ApiModel):
+    enabled: bool
+    experimental: Literal[True]
+    prompt_sha_facts: Annotated[str, Field(pattern=SHA12_PATTERN)]
+    prompt_sha_irac: Annotated[str, Field(pattern=SHA12_PATTERN)]
+    config_version: Annotated[str, Field(pattern=SHA12_PATTERN)]
+    default_eta_seconds: Annotated[int, Field(ge=1)]
+    refusal: str
+
+
 class Meta(ApiModel):
     app_version: str
     api_version: str
@@ -73,3 +83,4 @@ class Meta(ApiModel):
     config_version: Annotated[str, Field(pattern=SHA12_PATTERN)]
     limits: MetaLimits
     texts: MetaTexts
+    case_analysis: MetaCaseAnalysis | None  # v2.2.0; null until the case branch exists (C3)

@@ -17,6 +17,7 @@ HELPER_SCHEMAS = {
     "AnalysisEntity",
     "ErrorBody",
     "HealthComponents",
+    "MetaCaseAnalysis",
     "MetaCorpus",
     "MetaLimits",
     "MetaLlm",

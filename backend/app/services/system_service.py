@@ -87,6 +87,7 @@ class SystemService:
                 "config_version": config_version,
                 "limits": _limits(settings),
                 "texts": {"disclaimer": DISCLAIMER, "refusal": REFUSAL},
+                "case_analysis": None,  # shortcut: no case branch until C3 (PRD 2.4.0)
             }
         )
         self._redis = Redis.from_url(settings.redis_url, socket_timeout=CHECK_TIMEOUT_SECONDS)
