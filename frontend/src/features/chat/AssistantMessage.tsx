@@ -65,8 +65,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   onRetry?: () => void;
 }) {
   const meta = useMeta();
+  // Small talk (contract 5.1): a plain message, no status line.
   const sub =
-    msg.state === "completed"
+    msg.state === "completed" && msg.status !== "chitchat"
       ? [
           msg.usage ? modelLabel(msg.usage.model) : "Trích nguyên văn",
           msg.timings_ms && formatSeconds(msg.timings_ms.total),

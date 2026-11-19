@@ -36,6 +36,22 @@ export function setScenario(s: Scenario): void {
   save();
 }
 
+// shortcut: a few phrases of backend/app/services/small_talk.py (the reference list), enough for the demo and E2E;
+// every group gets the greeting reply of the contract example. Copy more phrases if the mock needs them.
+const SMALL_TALK = new Set(["xin chao", "chao", "chao ban", "hello", "hi", "cam on", "cam on ban", "tam biet", "bye"]);
+
+/** Contract rule 8.17: the whole message is small talk, or has no letter or digit at all. */
+export function isSmallTalk(text: string): boolean {
+  const words = text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return words === "" || SMALL_TALK.has(words);
+}
+
 /** `random` resolves to one of the four answer kinds. */
 export function resolveScenario(s: Scenario): Exclude<Scenario, "random"> {
   if (s !== "random") return s;

@@ -19,7 +19,7 @@ import type {
 
 import { type ConversationRow, db, maskPii, type MockUser, save, type Session } from "./db";
 import { errorMessages, examples, sseText } from "./fixtures";
-import { currentScenario, noDelay, resolveScenario } from "./scenarios";
+import { currentScenario, isSmallTalk, noDelay, resolveScenario } from "./scenarios";
 import { type Frame, isStage, parseSse, type Step, sseStream } from "./sse";
 
 const API = "*/api/v1";
@@ -215,8 +215,8 @@ function finalAnswer(example: AssistantMessage, pending: AssistantMessage): Assi
     created_at: pending.created_at,
     completed_at: example.completed_at === null ? null : now(),
     feedback: null,
-    // Examples without debug borrow the fallback one (PRD_FRONTEND 10.9.5).
-    debug: completed ? (example.debug ?? examples.fallbackDebug.debug) : null,
+    // Examples without debug borrow the fallback one (PRD_FRONTEND 10.9.5); small talk has none (contract 5.1).
+    debug: completed && example.status !== "chitchat" ? (example.debug ?? examples.fallbackDebug.debug) : null,
   };
 }
 
@@ -230,6 +230,7 @@ const EXAMPLE_OF = {
   partial_refusal: examples.partialRefusal,
   llm_unavailable: examples.llmUnavailable,
   failed: examples.failed,
+  chitchat: examples.chitchat, // not a scenario: chosen by the question itself
 } as const;
 
 type AnswerScenario = keyof typeof EXAMPLE_OF;
@@ -241,7 +242,14 @@ function streamSteps(
   includeDebug: boolean,
 ): Step[] {
   const store = () => storeMessage(final);
-  const source = scenario === "fallback" ? sseText.fallback : scenario === "failed" ? sseText.error : sseText.answered;
+  const source =
+    scenario === "fallback"
+      ? sseText.fallback
+      : scenario === "failed"
+        ? sseText.error
+        : scenario === "chitchat"
+          ? sseText.chitchat
+          : sseText.answered;
   let steps: Step[] = parseSse(source).map((frame): Step => {
     if ("ping" in frame || frame.event === "status") return { frame };
     switch (frame.event) {
@@ -485,7 +493,10 @@ export const handlers = [
         return invalid(["body", "generator"], "generator must be llm or extractive");
       const includeDebug = body.debug === true;
 
-      const chosen = resolveScenario(currentScenario());
+      // Small talk (contract rule 8.17): after the rate limit, but no queue, engine or scenario answer.
+      const smallTalk = isSmallTalk(content);
+      const scenario = resolveScenario(currentScenario());
+      const chosen = smallTalk && scenario !== "rate_limited" ? "chitchat" : scenario;
       if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8 } });
       if (chosen === "rate_limited")
         return fail(429, "RATE_LIMITED", {

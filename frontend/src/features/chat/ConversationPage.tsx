@@ -151,7 +151,7 @@ export default function ConversationPage() {
 
   const latest = [...messages]
     .reverse()
-    .find((m): m is AssistantMessageT => m.role === "assistant" && m.state === "completed");
+    .find((m): m is AssistantMessageT => m.role === "assistant" && m.state === "completed" && m.as_of !== null);
   const asOf = latest?.as_of ?? vnDay(new Date());
   const busy = stream.phase !== "idle" || messages.some(isPending);
   const send = (content: string) => void sendQuestion(conversationId, content);

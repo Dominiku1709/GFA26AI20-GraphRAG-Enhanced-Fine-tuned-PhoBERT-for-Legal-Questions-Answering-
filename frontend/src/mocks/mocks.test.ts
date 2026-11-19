@@ -41,11 +41,11 @@ const newConversation = async (token: string) =>
   (await call<Conversation>("/conversations", { method: "POST", token, body: "{}" })).body;
 
 /** POST a question with Accept: text/event-stream; return the event names and data in order (pings dropped). */
-async function ask(token: string, conversationId: string) {
+async function ask(token: string, conversationId: string, content = "Gọi 0912345678 hỏi về giấy phép?") {
   const res = await fetch(`${BASE}/conversations/${conversationId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ content: "Gọi 0912345678 hỏi về giấy phép?", debug: false }),
+    body: JSON.stringify({ content, debug: false }),
   });
   expect(res.headers.get("Content-Type")).toBe("text/event-stream");
   const frames = parseSse(await res.text()).filter((f) => !("ping" in f));
@@ -118,6 +118,24 @@ describe("questions over SSE", () => {
     );
     expect(stored.body.state).toBe(scenario === "failed" ? "failed" : "completed");
     expect(stored.body.conversation_id).toBe(conversation.id);
+  });
+
+  it("small talk answers right away with status chitchat, whatever the scenario (contract rule 8.17)", async () => {
+    setScenario("busy");
+    const token = await register();
+    const conversation = await newConversation(token);
+    for (const content of ["Xin chào!", "cảm ơn", "???"]) {
+      const frames = await ask(token, conversation.id, content);
+      expect(frames.map((f) => f.event)).toEqual(eventsOf(sseText.chitchat));
+      const answer = frames.find((f) => f.event === "answer")!.data as AssistantMessage;
+      expect([answer.status, answer.citations.length, answer.debug]).toEqual(["chitchat", 0, null]);
+    }
+    const legal = await call(`/conversations/${conversation.id}/messages`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({ content: "Chào hỏi về giấy phép kinh doanh?" }), // not small talk: the busy scenario
+    });
+    expect(legal.status).toBe(503);
   });
 
   it("drop closes without done; the answer is pending for 2 polls, completed on the 3rd", async () => {

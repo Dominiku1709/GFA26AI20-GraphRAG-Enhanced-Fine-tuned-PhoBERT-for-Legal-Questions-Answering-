@@ -67,18 +67,20 @@ export function FeedbackBar({ message }: { message: AssistantMessage }) {
         <button type="button" aria-label="Sao chép câu trả lời" title="Sao chép" onClick={copy} className={ICON}>
           <Copy aria-hidden="true" className="size-[18px]" strokeWidth={1.6} />
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            setParams((p) => {
-              p.set("debug", message.id);
-              return p;
-            })
-          }
-          className="ml-2 inline-flex min-h-11 items-center border border-gold px-4 text-base font-semibold text-fg hover:bg-surface-2"
-        >
-          Chi tiết kỹ thuật
-        </button>
+        {message.status !== "chitchat" && ( // small talk has no debug (contract 5.1)
+          <button
+            type="button"
+            onClick={() =>
+              setParams((p) => {
+                p.set("debug", message.id);
+                return p;
+              })
+            }
+            className="ml-2 inline-flex min-h-11 items-center border border-gold px-4 text-base font-semibold text-fg hover:bg-surface-2"
+          >
+            Chi tiết kỹ thuật
+          </button>
+        )}
       </div>
 
       {/* PRD says a popover; an inline panel does the same job without a floating layer on phones. */}

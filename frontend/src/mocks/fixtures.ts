@@ -16,6 +16,7 @@ import adminFeedbackPage from "../../../contract/examples/admin_feedback_page.js
 import adminMe from "../../../contract/examples/admin_me.json";
 import adminStats from "../../../contract/examples/admin_stats.json";
 import answered from "../../../contract/examples/assistant_message_answered.json";
+import chitchat from "../../../contract/examples/assistant_message_chitchat.json";
 import failed from "../../../contract/examples/assistant_message_failed.json";
 import fallbackDebug from "../../../contract/examples/assistant_message_fallback_debug.json";
 import llmUnavailable from "../../../contract/examples/assistant_message_llm_unavailable.json";
@@ -37,11 +38,13 @@ import healthMock from "../../../contract/examples/health_mock.json";
 import meta from "../../../contract/examples/meta.json";
 import unit from "../../../contract/examples/unit.json";
 import sseAnswered from "../../../contract/examples/sse_answered.txt?raw";
+import sseChitchat from "../../../contract/examples/sse_chitchat.txt?raw";
 import sseError from "../../../contract/examples/sse_error.txt?raw";
 import sseFallback from "../../../contract/examples/sse_fallback.txt?raw";
 
 export const examples = {
   answered: answered as AssistantMessage,
+  chitchat: chitchat as AssistantMessage,
   failed: failed as AssistantMessage,
   fallbackDebug: fallbackDebug as AssistantMessage,
   llmUnavailable: llmUnavailable as AssistantMessage,
@@ -75,4 +78,4 @@ export const errorMessages = Object.fromEntries(
   ).map((e) => [e.error.code, e.error.message]),
 ) as Partial<Record<ErrorResponse["error"]["code"], string>>;
 
-export const sseText = { answered: sseAnswered, fallback: sseFallback, error: sseError };
+export const sseText = { answered: sseAnswered, fallback: sseFallback, error: sseError, chitchat: sseChitchat };
