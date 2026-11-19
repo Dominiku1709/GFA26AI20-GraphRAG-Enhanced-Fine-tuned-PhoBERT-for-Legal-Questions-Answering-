@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import API_PREFIX
+from app.core.config import API_PREFIX, Settings
 from tests.helpers import CONTRACT_DIR, contract_spec
 
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
@@ -36,7 +36,9 @@ CONSTRAINTS = ("format", "pattern", "minLength", "maxLength", "minimum", "maximu
 def generated() -> dict[str, Any]:
     from app.main import create_app
 
-    with TestClient(create_app()) as client:
+    # not the local .env: with QA_MODE=real it would need the databases
+    settings = Settings(_env_file=None, app_env="dev", qa_mode="mock")  # type: ignore[call-arg]
+    with TestClient(create_app(settings)) as client:
         return client.get("/openapi.json").json()
 
 
