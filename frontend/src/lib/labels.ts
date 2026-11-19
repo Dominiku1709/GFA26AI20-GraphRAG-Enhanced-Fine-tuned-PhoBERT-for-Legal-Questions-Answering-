@@ -5,6 +5,7 @@ import type { ThemeMode } from "@/lib/theme";
 export const STAGE_LABELS: Record<Stage, string> = {
   queued: "Đang xếp hàng…",
   analyzing: "Đang phân tích câu hỏi…",
+  extracting_facts: "Đang trích tình tiết của tình huống…", // case analysis only (contract 4.4, v2.2.0)
   retrieving: "Đang tìm điều luật liên quan…",
   expanding_graph: "Đang mở rộng theo đồ thị tri thức…",
   generating: "Đang soạn câu trả lời…",
@@ -52,8 +53,8 @@ export const REASON_TEMPLATES: Record<GraphDirection, string> = {
 };
 
 export const SOURCE_LABELS = {
-  card: { first_stage: "Tìm trực tiếp", graph: "Từ đồ thị tri thức" },
-  panel: { first_stage: "Trực tiếp", graph: "Đồ thị" },
+  card: { first_stage: "Tìm trực tiếp", graph: "Từ đồ thị tri thức", attached: "Đính kèm theo quy tắc" },
+  panel: { first_stage: "Trực tiếp", graph: "Đồ thị", attached: "Đính kèm" },
 } as const;
 
 export const CHECK_LABELS = { passed: "Đạt", failed: "Không đạt" } as const;

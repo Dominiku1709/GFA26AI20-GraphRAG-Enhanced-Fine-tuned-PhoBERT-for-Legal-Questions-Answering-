@@ -198,25 +198,27 @@ export default function DebugPanel({
             </Section>
           )}
 
-          <Section title="Kiểm tra câu trả lời cuối" badge={<PassBadge passed={debug.check.passed} />}>
-            <dl className={DL}>
-              <dt className={DT}>Lỗi (E)</dt>
-              <dd>{debug.check.errors.length}</dd>
-              <dt className={DT}>Cảnh báo (W)</dt>
-              <dd>{debug.check.warnings.length}</dd>
-              <dt className={DT}>Mã được trích</dt>
-              <dd className="font-mono text-[13px] leading-[1.8] break-all">
-                {debug.check.cited_ids.length === 0
-                  ? "—"
-                  : debug.check.cited_ids.map((id) => (
-                      <span key={id} className="block">
-                        {id}
-                      </span>
-                    ))}
-              </dd>
-            </dl>
-            <Issues check={debug.check} />
-          </Section>
+          {debug.check && (
+            <Section title="Kiểm tra câu trả lời cuối" badge={<PassBadge passed={debug.check.passed} />}>
+              <dl className={DL}>
+                <dt className={DT}>Lỗi (E)</dt>
+                <dd>{debug.check.errors.length}</dd>
+                <dt className={DT}>Cảnh báo (W)</dt>
+                <dd>{debug.check.warnings.length}</dd>
+                <dt className={DT}>Mã được trích</dt>
+                <dd className="font-mono text-[13px] leading-[1.8] break-all">
+                  {debug.check.cited_ids.length === 0
+                    ? "—"
+                    : debug.check.cited_ids.map((id) => (
+                        <span key={id} className="block">
+                          {id}
+                        </span>
+                      ))}
+                </dd>
+              </dl>
+              <Issues check={debug.check} />
+            </Section>
+          )}
 
           <p className="border-t pt-3.5 text-sm text-fg-muted italic">
             Mô hình {msg.usage?.model ?? "—"} · cấu hình{" "}

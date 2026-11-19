@@ -197,6 +197,8 @@ function pendingAnswer(conversationId: string, replyTo: string): AssistantMessag
     feedback: null,
     error: null,
     debug: null,
+    mode: "lookup",
+    case_analysis: null,
     created_at: now(),
     completed_at: null,
   };

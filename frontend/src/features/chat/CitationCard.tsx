@@ -54,7 +54,9 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
             {SOURCE_LABELS.card.graph}
           </span>
         ) : (
-          <span className="border px-2.5 py-px text-sm text-fg-muted italic">{SOURCE_LABELS.card.first_stage}</span>
+          <span className="border px-2.5 py-px text-sm text-fg-muted italic">
+            {SOURCE_LABELS.card[citation.source]}
+          </span>
         )}
         {citation.status === "in_force" ? (
           <span className="text-sm text-success">

@@ -96,6 +96,8 @@ function pendingAnswer(id: string, user: UserMessage): AssistantMessage {
     feedback: null,
     error: null,
     debug: null,
+    mode: "lookup",
+    case_analysis: null,
     created_at: new Date().toISOString(),
     completed_at: null,
   };

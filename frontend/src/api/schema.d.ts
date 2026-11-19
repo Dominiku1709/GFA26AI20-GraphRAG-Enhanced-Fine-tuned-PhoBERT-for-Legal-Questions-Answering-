@@ -336,7 +336,7 @@ export interface components {
          */
         UnitIdString: string;
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "INPUT_EMPTY" | "INPUT_TOO_LONG" | "NOT_FOUND" | "INVALID_STATE" | "RATE_LIMITED" | "BUSY" | "ENGINE_NOT_READY" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "USERNAME_TAKEN" | "INTERNAL";
+        ErrorCode: "VALIDATION_ERROR" | "INPUT_EMPTY" | "INPUT_TOO_LONG" | "NOT_FOUND" | "INVALID_STATE" | "RATE_LIMITED" | "BUSY" | "ENGINE_NOT_READY" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "USERNAME_TAKEN" | "MODE_UNAVAILABLE" | "INTERNAL";
         ErrorResponse: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -344,7 +344,7 @@ export interface components {
                 message: string;
                 /**
                  * @description Optional structured data. `VALIDATION_ERROR`: `{ "fields": [{ "loc": [...], "msg": "..." }] }`;
-                 *     `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int }`.
+                 *     `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int, "eta_seconds": int }`.
                  */
                 details?: {
                     [key: string]: unknown;
@@ -381,7 +381,7 @@ export interface components {
         };
         Meta: {
             app_version: string;
-            /** @example 2.0.0 */
+            /** @example 2.2.0 */
             api_version: string;
             /** @enum {string} */
             qa_mode: "mock" | "real";
@@ -426,6 +426,28 @@ export interface components {
                 disclaimer: string;
                 refusal: string;
             };
+            /**
+             * @description v2.2.0. Case analysis (`mode = case_analysis`); null when this server has no case branch.
+             *     `enabled = false`: switched off by configuration, requests get `MODE_UNAVAILABLE`.
+             */
+            case_analysis: {
+                enabled: boolean;
+                /**
+                 * @description Not evaluated yet; show it as experimental.
+                 * @constant
+                 */
+                experimental: true;
+                /** @example c5671abff418 */
+                prompt_sha_facts: string;
+                /** @example df4fa4223d7a */
+                prompt_sha_irac: string;
+                /** @description First 12 hex chars of sha256(config_version + '\n' + prompt_sha_facts + '\n' + prompt_sha_irac). */
+                config_version: string;
+                /** @description Estimated seconds per case question before any history. */
+                default_eta_seconds: number;
+                /** @description Standard sentence of a case answer that is out of scope. */
+                refusal: string;
+            } | null;
         };
         User: {
             /** Format: uuid */
@@ -554,12 +576,20 @@ export interface components {
             /** @description The question. Whitespace-only → `INPUT_EMPTY`; longer than 1000 characters → `INPUT_TOO_LONG`. */
             content: string;
             generator?: components["schemas"]["Generator"];
+            mode?: components["schemas"]["AnswerMode"];
             /**
              * @description Include the `debug` block in the answer.
              * @default false
              */
             debug: boolean;
         };
+        /**
+         * @description v2.2.0. `lookup` = answer a question about the law (default). `case_analysis` = analyse a described situation
+         *     with IRAC (experimental; `extractive` gives the rule-based frame without the LLM).
+         * @default lookup
+         * @enum {string}
+         */
+        AnswerMode: "lookup" | "case_analysis";
         /**
          * @description `llm` = Qwen3.5-4B via Ollama; `extractive` = quotes retrieved legal text verbatim (no GPU).
          * @default llm
@@ -572,9 +602,11 @@ export interface components {
          * @description `answered`: LLM answer that passed citation verification.
          *     `fallback`: verbatim quotes (LLM failed verification twice, `extractive` chosen, or LLM unavailable).
          *     `refused`: no legal basis found in the corpus.
+         *     `chitchat` (v2.1.0): small talk ("xin chào", "bạn là ai", "cảm ơn"...) answered with a fixed reply, without
+         *     the engine: no citations, no disclaimer added, `generator`, `as_of`, `usage` and `debug` are null.
          * @enum {string}
          */
-        AnswerStatus: "answered" | "fallback" | "refused";
+        AnswerStatus: "answered" | "fallback" | "refused" | "chitchat";
         UserMessage: {
             /** Format: uuid */
             id: string;
@@ -608,14 +640,14 @@ export interface components {
             state: components["schemas"]["MessageState"];
             /** @description Null unless `state = completed`. */
             status: components["schemas"]["AnswerStatus"] | null;
-            /** @description Generator actually used (may differ from the request, see `system_warnings`). Null while pending. */
+            /** @description Generator actually used (may differ from the request, see `system_warnings`). Null while pending and for `chitchat`. */
             generator: components["schemas"]["Generator"] | null;
             /**
              * @description Final verified answer (Vietnamese). Every claim carries citation markers such as `[ND332_2026.D9.K5]`
-             *     that match `citations[].id`. Ends with the disclaimer except for refusals. Null unless completed.
+             *     that match `citations[].id`. Ends with the disclaimer except for refusals and `chitchat`. Null unless completed.
              */
             content: string | null;
-            /** @description Note shown above the answer when the question mentions an expired document; empty string otherwise. */
+            /** @description Note shown above the answer when the question mentions an expired document; empty string otherwise (both modes). */
             effective_note: string;
             /** @description True when part of the question could not be answered from the corpus. */
             partial_refusal: boolean;
@@ -624,7 +656,7 @@ export interface components {
              * @description Date at which the law was applied (from the question, default = today).
              */
             as_of: string | null;
-            /** @description Cited units in order of first appearance. Empty for refusals and while pending. */
+            /** @description Cited units in order of first appearance. Empty for refusals, `chitchat` and while pending. */
             citations: components["schemas"]["Citation"][];
             system_warnings: components["schemas"]["SystemWarning"][];
             cache_hit: boolean;
@@ -639,6 +671,9 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             completed_at: string | null;
+            mode: components["schemas"]["AnswerMode"];
+            /** @description v2.2.0. Structured IRAC result; null for `lookup` and until the answer is completed. */
+            case_analysis: components["schemas"]["CaseAnalysis"] | null;
         };
         Message: components["schemas"]["UserMessage"] | components["schemas"]["AssistantMessage"];
         MessagePage: {
@@ -651,10 +686,11 @@ export interface components {
             message: string;
         };
         /**
-         * @description `first_stage` = found by RRF(BM25 + PhoBERT); `graph` = added by GraphRAG expansion.
+         * @description `first_stage` = found by RRF(BM25 + PhoBERT); `graph` = added by GraphRAG expansion;
+         *     `attached` (v2.2.0, case analysis only) = added by rule, e.g. the article on fines for individuals vs organisations.
          * @enum {string}
          */
-        CitationSource: "first_stage" | "graph";
+        CitationSource: "first_stage" | "graph" | "attached";
         /**
          * @description `outgoing`: the seed refers to this unit. `incoming`: this unit refers to the seed.
          *     `*_2hop`: same through one intermediate unit. `concept`: defines/mentions a concept found in the question.
@@ -699,7 +735,7 @@ export interface components {
             prompt_tokens: number;
             /** @description Tokens generated */
             completion_tokens: number;
-            /** @description 0 = no LLM call, 2 = regenerated once. */
+            /** @description 0 = no LLM call, 2 = regenerated once. Case analysis: fact extraction + up to 2 IRAC drafts (max 3, v2.2.0). */
             llm_calls: number;
         };
         Timings: {
@@ -742,9 +778,10 @@ export interface components {
          *     E7 actor/authority not in cited text; E8 sanction not in cited text.
          *     Warnings: W1 claim without citation; W2 low lexical support; W3 cited text has an exception the answer ignores;
          *     W4 self-written refusal instead of the standard sentence.
+         *     KL1 (v2.2.0, case analysis): firm conclusion although every application line is unclear (warning).
          * @enum {string}
          */
-        CheckIssueCode: "E1" | "E2" | "E3" | "E4" | "E5" | "E6" | "E7" | "E8" | "W1" | "W2" | "W3" | "W4";
+        CheckIssueCode: "E1" | "E2" | "E3" | "E4" | "E5" | "E6" | "E7" | "E8" | "W1" | "W2" | "W3" | "W4" | "KL1";
         CheckIssue: {
             code: components["schemas"]["CheckIssueCode"];
             /** @description 0 = whole answer. */
@@ -774,14 +811,114 @@ export interface components {
             analysis: components["schemas"]["QuestionAnalysis"];
             /** @description Passages given to the generator (5 first-stage + up to 3 graph). */
             context: components["schemas"]["ContextItem"][];
-            check: components["schemas"]["CitationCheck"];
-            /** @description First LLM draft and its check (null when no LLM call was made). */
+            /** @description Citation check of the final answer; null for `case_analysis` (see `case_analysis.check`, v2.2.0). */
+            check: components["schemas"]["CitationCheck"] | null;
+            /** @description First LLM draft and its check (null when no LLM call was made, and always for `case_analysis`). */
             first_draft: components["schemas"]["DraftCheck"] | null;
+            /** @description Number of LLM drafts (IRAC drafts for `case_analysis`). */
             tries: number;
             fallback: boolean;
         };
+        /**
+         * @description `no_conclusion` only in the rule-based fallback frame.
+         * @enum {string}
+         */
+        CaseLabel: "violation" | "no_violation" | "obligation_required" | "needs_more_info" | "out_of_scope" | "no_conclusion";
         /** @enum {string} */
-        Stage: "queued" | "analyzing" | "retrieving" | "expanding_graph" | "generating" | "verifying" | "regenerating" | "fallback";
+        ApplicationVerdict: "met" | "not_met" | "unclear";
+        /** @enum {string} */
+        CaseRole: "controller" | "processor" | "third_party" | "state_agency" | "data_subject" | "unknown";
+        /** @enum {string} */
+        CaseDomain: "general" | "advertising" | "employment" | "recruitment" | "health_insurance" | "banking_finance" | "social_media" | "cloud_computing" | "children" | "other";
+        /** @enum {string} */
+        CaseDataType: "basic" | "sensitive" | "children" | "biometric" | "location" | "unknown";
+        /** @enum {string} */
+        CaseAction: "collection" | "sharing_disclosure" | "trading" | "cross_border_transfer" | "breach" | "advertising" | "deletion" | "request_refusal" | "monitoring" | "storage" | "consent_withdrawal" | "credit_scoring" | "document_verification" | "public_disclosure";
+        /** @enum {string} */
+        CaseConsent: "given" | "not_given" | "silence" | "withdrawn" | "unknown";
+        /** @enum {string} */
+        CaseFactField: "role" | "domain" | "data_type" | "actions" | "consent" | "paid";
+        /**
+         * @description `rule_and_llm` only for `actions`: rule-based actions plus LLM actions with evidence in the question.
+         * @enum {string}
+         */
+        CaseFactSource: "llm" | "rule" | "rule_and_llm";
+        /** @description Closed-value facts only; the free narrative of the situation is never stored or returned. */
+        CaseFacts: {
+            role: components["schemas"]["CaseRole"];
+            domain: components["schemas"]["CaseDomain"];
+            data_type: components["schemas"]["CaseDataType"];
+            actions: components["schemas"]["CaseAction"][];
+            consent: components["schemas"]["CaseConsent"];
+            /** @description Whether money is involved (null = unknown). */
+            paid: boolean | null;
+            /** @description Where each fact came from. */
+            source: {
+                [key: string]: components["schemas"]["CaseFactSource"];
+            };
+        };
+        ApplicationItem: {
+            /** @description The whole APPLICATION line. */
+            line: string;
+            fact: string | null;
+            condition: string | null;
+            /** @description Null when the line is malformed (F4). */
+            verdict: components["schemas"]["ApplicationVerdict"] | null;
+            citation_ids: components["schemas"]["UnitIdString"][];
+        };
+        /** @enum {string} */
+        CaseSection: "rules" | "application" | "conclusion";
+        /**
+         * @description F1 missing section; F2 invalid label; F3 RULES line without a citation or with almost no text besides it;
+         *     F4 APPLICATION line malformed / without a verdict; LLM the LLM call failed.
+         * @enum {string}
+         */
+        FormatIssueCode: "F1" | "F2" | "F3" | "F4" | "LLM";
+        FormatIssue: {
+            code: components["schemas"]["FormatIssueCode"];
+            section: components["schemas"]["CaseSection"] | null;
+            message: string;
+        };
+        /** @description `CheckIssue` plus the IRAC section it was found in. */
+        CaseCheckIssue: {
+            code: components["schemas"]["CheckIssueCode"];
+            section: components["schemas"]["CaseSection"];
+            sentence_index: number;
+            target: string | null;
+            score: number | null;
+            message: string;
+        };
+        CaseCheck: {
+            passed: boolean;
+            refused: boolean;
+            format_issues: components["schemas"]["FormatIssue"][];
+            errors: components["schemas"]["CaseCheckIssue"][];
+            warnings: components["schemas"]["CaseCheckIssue"][];
+            cited_ids: components["schemas"]["UnitIdString"][];
+            /** @description Check of the last LLM draft when the answer fell back to the rule-based frame. */
+            last_llm_attempt: components["schemas"]["CaseCheck"] | null;
+        };
+        CaseAnalysis: {
+            label: components["schemas"]["CaseLabel"];
+            facts: components["schemas"]["CaseFacts"];
+            issue: string;
+            /** @description RULES lines, citation markers `[...]` kept. */
+            rules: string[];
+            application: components["schemas"]["ApplicationItem"][];
+            /** @description Without the follow-up questions. */
+            conclusion: string;
+            follow_up_questions: string[];
+            /** @description Rule-based frame (LLM off */
+            is_fallback_frame: boolean;
+            /** @description Out of scope by rule */
+            refused_by_rule: boolean;
+            check: components["schemas"]["CaseCheck"];
+        };
+        /**
+         * @description `extracting_facts` (v2.2.0) only for `case_analysis`.
+         * @enum {string}
+         */
+        Stage: "queued" | "analyzing" | "extracting_facts" | "retrieving" | "expanding_graph" | "generating" | "verifying" | "regenerating" | "fallback";
         SseMessageCreated: {
             user_message: components["schemas"]["UserMessage"];
             /** Format: uuid */
@@ -873,6 +1010,7 @@ export interface components {
                 to: string;
             };
             questions: {
+                /** @description Legal questions only: `chitchat` replies are not counted here. */
                 total: number;
                 answered: number;
                 fallback: number;
@@ -880,6 +1018,8 @@ export interface components {
                 failed: number;
                 partial_refusal: number;
                 cache_hits: number;
+                /** @description Small-talk replies (v2.1.0). Excluded from every other number of `AdminStats`. */
+                chitchat: number;
             };
             generator: {
                 llm: number;
@@ -935,6 +1075,16 @@ export interface components {
         };
         /** @description Action not allowed in the current state, e.g. feedback on a pending answer (code `INVALID_STATE`) */
         InvalidState: {
+            headers: {
+                "X-Request-Id": components["headers"]["XRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `mode = case_analysis` while case analysis is not available or switched off (code `MODE_UNAVAILABLE`, v2.2.0) */
+        ModeUnavailable: {
             headers: {
                 "X-Request-Id": components["headers"]["XRequestId"];
                 [name: string]: unknown;
@@ -1415,6 +1565,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
