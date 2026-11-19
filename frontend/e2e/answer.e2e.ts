@@ -117,3 +117,17 @@ test("Copy: codes become locations; toast “Đã sao chép”", async ({ page, 
   expect(copied).toContain("(khoản 5 Điều 9 NĐ 332/2026)");
   expect(copied).not.toContain("[ND332_2026");
 });
+
+test("Small talk: a plain message - no badge, no citations, no technical panel, thumbs kept (contract 5.1)", async ({
+  page,
+}) => {
+  await registerUser(page);
+  await ask(page, "Xin chào!");
+  const reply = page.getByRole("article", { name: /^Câu trả lời của/ });
+  await expect(reply.getByRole("button", { name: "Câu trả lời hữu ích" })).toBeVisible();
+  await expect(reply).toContainText("LegalQA");
+  await expect(reply.getByText("Đã kiểm tra trích dẫn", { exact: true })).toHaveCount(0);
+  await expect(reply.getByText(/Trích nguyên văn|giây/)).toHaveCount(0); // no status line
+  await expect(citations(page)).toHaveCount(0);
+  await expect(reply.getByRole("button", { name: "Chi tiết kỹ thuật" })).toHaveCount(0);
+});
