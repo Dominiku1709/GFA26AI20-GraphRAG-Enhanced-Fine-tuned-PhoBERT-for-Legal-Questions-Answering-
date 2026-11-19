@@ -463,3 +463,44 @@ Câu "bạn là ai" ghi **12 văn bản đang có hiệu lực** (đếm văn b�
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-18 | Ghi chú: duyệt phần backend; phần hiển thị `chitchat` và gợi ý (D.5) do chat frontend làm.
+
+## R1 — Xuất kết quả trả lời ra JSON (2026-11-19) — DoD đạt, chờ sign-off
+Người dùng muốn mỗi lần hỏi có kết quả lưu lại để xem, và mỗi lần chạy một bộ câu hỏi ra một file JSON. Rà repo: mọi câu hỏi và câu trả lời **đã lưu đủ** ở bảng `messages` (kể cả `analysis`, `context`, `check_result`, `first_draft`, token, thời gian, `config_version`); thứ còn thiếu là cách xem toàn bộ và xuất ra file. Người dùng chọn hướng A (script xuất từ DB, không đổi contract, không làm trang admin) ⇒ PRD 2.3.0 (D32, session R1).
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| Sửa trước: `API_VERSION` còn `2.0.0` từ X1 dù contract là v2.1.0 ⇒ `/meta` báo sai; test giờ đọc version từ `openapi.yaml` | `a33aff2` |
+| Sửa trước: test contract tạo app bằng `.env` cục bộ, nên với `QA_MODE=real` thì 67 test lỗi vì cần DB; giờ dựng app mock riêng | `e8e57cd` |
+| R1.1 PRD 2.3.0: D32, R1, quy định riêng tư cho file xuất (11.1); `.gitignore` thêm `/runs/` | `ad86813` |
+| R1.2 `scripts/export_answers.py`: đọc DB, mỗi câu là `AssistantMessage` của contract (dùng lại `to_assistant_message`, có `debug`) + `qid`, `question`, `user`, `config_version`; phần `export` (bộ lọc, commit git), `backend`, `summary` theo chế độ. Bắt buộc `--user-prefix` hoặc `--all`; bỏ hội thoại người dùng đã xoá. `.dockerignore` thêm `runs`. Test integration | `ca3f885` |
+| R1.3 `scripts/batch_ask.py`: đọc `.jsonl`/`.xlsx`, từ chối file TEST, một tài khoản `e2e.r.<tên>.<ngẫu nhiên>`, xoá cache khi bắt đầu lần chạy mới, chạy tiếp từ `runs/<tên>.progress.jsonl`, 429/503 ⇒ chờ `Retry-After`, 401 ⇒ đăng nhập lại; cuối cùng xuất `runs/<tên>.json`. `openpyxl` vào nhóm dev (`uv add`). 3 test (đọc file, thử lại, chạy tiếp) | `481dfa6` |
+
+### R1.4 Chạy thật (Docker, `QA_MODE=real`, API 2.1.0, `config_version` b4c24a0975c8)
+`batch_ask.py --name so_sanh_40 --questions cau_hoi_so_sanh_LLM_40.xlsx --generators llm extractive` ⇒ `runs/so_sanh_40.json` (80 câu, 0,7 MB, khoảng 10 phút).
+- LLM: 36 `answered`, 2 `fallback` (N007, N092), 2 `refused` (N021, N033), giống hệt lần chạy tay ngày 18/11. 34 câu đạt ngay bản nháp đầu, 4 câu đạt sau khi sinh lại, 2 câu trượt cả hai lần nên trích nguyên văn. Thời gian xử lý p50 7,9 s, p95 23,0 s, TB 9,4 s (câu đầu 23 s vì Ollama vừa nạp model). 46 lần gọi LLM, 59.424 token vào, 9.733 token ra.
+- Trích nguyên văn: 40 `fallback` (đúng nghĩa "trích nguyên văn"), khoảng 0,1 s/câu.
+- 0 câu lấy từ cache; mọi câu có `debug` đủ (5 đoạn ngữ cảnh ở câu đầu).
+- Xuất lại bằng `export_answers.py --user-prefix e2e.r.so_sanh_40.` cho cùng 80 câu và cùng `summary`.
+
+### DoD
+- [x] Một lệnh ra một file JSON có `run`, `export`, `backend`, `summary`, `results`.
+- [x] Xuất lại cùng bộ lọc ra cùng `results`.
+- [x] Test pass; `git diff 22a8d3a -- backend/app/engine contract data/config` rỗng.
+
+### Kết quả kiểm tra
+`ruff check`, `ruff format --check`: sạch. `pytest -m "not integration and not parity"`: 325 passed. `pytest -m integration`: 27 passed. Parity không chạy lại vì engine, contract và cấu hình không đổi.
+
+### Vấn đề tồn đọng
+- **Đồng hồ container lệch khoảng +2 phút so với máy** (Docker Desktop/WSL) và có lúc nhảy lùi; ngày 18/11 làm token bị từ chối (401) giữa lần chạy. `batch_ask` tự đăng nhập lại, nhưng người dùng trên web cũng có thể bị đăng xuất. Cách xử lý không cần sửa code: `wsl --shutdown` rồi mở lại Docker trước buổi demo.
+- `runs/` chứa câu hỏi và tên tài khoản; `purge_logs.py` không xoá file, nên phải xoá tay trước `LOG_RETENTION_UNTIL` (PRD 11.1). `runs/<tên>.account.json` chứa mật khẩu tài khoản thử, không phải tài khoản thật.
+- Câu trả lời `failed` vẫn được ghi là đã hỏi, nên chạy lại không hỏi lại câu đó; phần `summary` vẫn đếm nó là `failed`.
+- `contract/examples/meta.json` còn ghi `api_version: 2.0.0` (ví dụ minh hoạ, frontend mock có thể dùng); sửa thì theo quy trình contract, cần người dùng duyệt.
+- Tài khoản `e2e.r.*` đã nằm trong lệnh dọn của RUNBOOK mục 4 (`^(lt|dod|e2e)\.`).
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Xuất thêm `.xlsx` từ file JSON (cột câu hỏi / trạng thái / câu trả lời / trích dẫn) để nhóm chấm tay.
+- Trang admin xem và tải câu trả lời (hướng B) khi có PRD host; cần thông báo lưu trữ trên giao diện nếu admin xem câu của người dùng thật.
+
+### Sign-off
+- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
