@@ -563,3 +563,47 @@ Người dùng: "Duyệt C1, làm C2 luôn".
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C2, đồng ý dời C2.7 vào C3.7; cho làm C3 luôn.
+
+## C3 — Service + API + DB cho tình huống (2026-11-19) — DoD đạt, chờ sign-off
+Người dùng: "Duyệt C2, làm C3 luôn".
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| C3.1 Migration 0005: `messages.mode` (CHECK `lookup`/`case_analysis`; tin nhắn trả lời cũ = `lookup`), `case_analysis` jsonb, `ms_facts`; `mode` ghi từ lúc `pending`; lịch sử ETA theo chế độ; mapper trả `mode`, `case_analysis`, `debug` không có `CitationCheck` cho câu tình huống. Đã thử downgrade/upgrade | `07c2ab9` |
+| C3.2–C3.4 `services/case_mapper.py` (PRD 8.7.6, B.3; giá trị lạ ⇒ KeyError); `LookupEngine` dựng `CaseEngine` sau `LegalQA`, mỗi câu một đối tượng LLM; `QaService` rẽ nhánh theo `mode`: `CASE_ANALYSIS_ENABLED` + engine hỗ trợ (không thì 409), `RATE_LIMIT_CASE` 3/phút, khoá + version cache theo chế độ, ETA theo chế độ (PRD 11.2), `case_config_version`; `BUSY.details.eta_seconds`; `/meta.case_analysis` ở chế độ thật; che PII trong `case_analysis`; LLM lỗi ⇒ khung dự phòng + `LLM_UNAVAILABLE`/`LLM_FAILED` (có cảnh báo nên không cache) | `c3d3a68` |
+| Sửa lỗi lộ ra khi chạy thật: câu tình huống trích **đơn vị con** của đoạn trong ngữ cảnh (`expand_ids`) ⇒ `_origin` ném `StopIteration` ⇒ C07, C08 `failed`. Sửa + test; chạy lại C07, C08 ⇒ `answered` | `8c1deaf` |
+| C3.5–C3.7 Mock `case_answered` / `case_fallback` / `case_out_of_scope` từ ví dụ thật (công tắc D30 dùng chung); `batch_ask.py --mode`; chạy thật 16 tình huống ⇒ 3 ví dụ + `sse_case_answered.txt` + `meta.json`; `CASE_DEFAULT_ETA_SECONDS` = 24; khung dự phòng bỏ câu hỏi do LLM viết (D25); `generator = extractive` khi LLM lỗi; `API_CONTRACT.md` 5.5, 10, 11, 12 | `a6fa696` |
+
+### Chạy thật (Docker, `QA_MODE=real`, `CASE_ANALYSIS_ENABLED=true`, Qwen3.5-4B, 16 tình huống × 2 bộ sinh ⇒ `runs/cases_mau.json`)
+- LLM (15 câu; C16 bị từ chối bằng quy tắc nên tính là `extractive`): 12 `answered` (4 vi phạm, 5 cần thêm thông tin, 3 phải thực hiện), 3 khung dự phòng (C01, C10, C14). Thời gian xử lý trung vị **23,8 s**, p95 53,7 s, TB 28,6 s (PRD ước 30–60 s). 35 lần gọi LLM; tổng token vào lớn nhất 7.062 cho 3 lần gọi ⇒ mỗi lần < 8192 − 1200.
+- Trích nguyên văn: 15 khung dự phòng + C16 từ chối, khoảng 0,4 s/câu (thời gian ở client gồm cả chờ rate limit 3/phút).
+- Không có lỗi 500, không cảnh báo LLM, 0 cache hit (đã xoá cache khi bắt đầu).
+- Tắt Ollama, hỏi một câu tình huống: HTTP 200, khung dự phòng, `LLM_UNAVAILABLE`, 0,4 s.
+- Hỏi lại C14 sau khi sửa D25: khung dự phòng, `follow_up_questions = []`.
+
+### DoD
+- [x] Hỏi end-to-end `mode = case_analysis` với Ollama thật (32 câu + SSE C02).
+- [x] Request không `mode` ⇒ như trước: toàn bộ test tra cứu (api, contract, integration) không đổi kỳ vọng; engine không đổi (`git diff 0e64db0 -- backend/app/engine data/config` rỗng).
+- [x] Hai chế độ không ảnh hưởng nhau: `LegalQA` chỉ đọc, mỗi câu một đối tượng LLM, hàng đợi chung tính ETA theo từng chế độ (test `test_eta_per_mode`; test "LegalQA dùng chung trả lời giống hệt trước và sau một câu tình huống"). Chưa chạy hai request đồng thời trên máy thật (GPU chỉ chạy 1 câu một lúc).
+- [x] Ollama tắt ⇒ khung dự phòng, không 500 (máy thật + test).
+- [x] DB không có trường chữ tự do của tình tiết: `case_analysis` chỉ có giá trị đóng + dòng IRAC; `su_kien`, `cau_hoi_phap_ly`, `thong_tin_con_thieu` (của LLM), `loi_llm`, `truy_van` không ra khỏi engine (test `test_llm_free_text_never_leaves_the_frame`).
+- [x] Smoke 16/16 không lỗi (sau khi sửa `_origin`).
+- [x] Đủ 3 ví dụ tình huống thật; 83 payload khớp schema, 0 lỗi.
+
+### Kết quả kiểm tra
+`ruff check`, `ruff format --check`: sạch. `pytest -m "not integration and not parity"`: 402 passed, 1 skipped. `pytest -m integration`: 27 passed. `validate_examples.py`: 83 payload, 0 lỗi. Parity không chạy lại (engine không đổi từ C2).
+
+### Vấn đề tồn đọng
+- **Dữ liệu chạy trước khi sửa D25** (C01, C10, C14 chế độ LLM): câu hỏi do LLM viết vẫn nằm trong tài khoản thử `e2e.r.cases_mau.*` và `runs/cases_mau.json`. Tài khoản bị xoá theo RUNBOOK mục 4; nên xoá luôn `runs/cases_mau.json` hoặc chạy lại.
+- `.env` máy demo đã đặt `CASE_ANALYSIS_ENABLED=true` để chạy thật; mặc định trong code và `.env.example` là `false`. Nhóm quyết bật hay tắt cho buổi demo.
+- **Frontend chưa có giao diện chế độ tình huống** (chọn chế độ, hiển thị IRAC, nhãn "thử nghiệm"): việc của chat frontend, theo `API_CONTRACT.md` mục 5.5.
+- Chưa có số liệu chất lượng cho nhánh tình huống (PRD: "thử nghiệm", không đưa số liệu).
+- `on_stage` của tình huống không có `expanding_graph` (C2).
+- Tài khoản thử mới: `e2e.r.cases_mau.*`, `e2e.sse.*`, `e2e.down.*`, `e2e.c14.*` (đều nằm trong lệnh dọn `^(lt|dod|e2e)\.`).
+
+### Đề xuất (ngoài PRD, chưa làm)
+- Đánh giá chất lượng nhánh tình huống (ít nhất người chấm 16 câu mẫu) trước khi bỏ nhãn "thử nghiệm".
+
+### Sign-off
+- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _

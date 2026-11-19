@@ -374,7 +374,8 @@ Từ 2.4.0: `call(..., json_mode)` và adapter đã nằm trong `app/engine/llm_
 - Enum tiếng Việt → tiếng Anh: **phụ lục B.3** (đầy đủ). Giá trị lạ ⇒ lỗi lập trình (test bắt), không đoán.
 - `status`: nhãn `out_of_scope` ⇒ `refused`; khung dự phòng (`p["khung"] = True`) ⇒ `fallback`; còn lại ⇒ `answered`. `partial_refusal = false`; `effective_note` = `luu_y_hieu_luc` (S6, như tra cứu; rỗng ⇒ `""`).
 - `case_analysis.refused_by_rule` = `ly_do_tu_choi == "ngoai_pham_vi_quy_tac"` (S6). `context[].nguon`: `tang1` → `first_stage`, `do_thi` → `graph`, `dinh_kem` → `attached`. `facts.nguon`: `quy_tac` → `rule`, `llm` → `llm`, `quy_tac+llm` → `rule_and_llm`. `facts.loi_llm` **không** đưa ra API.
-- `generator`: `llm` khi có gọi LLM IRAC; `extractive` khi không có LLM (khung dự phòng từ quy tắc).
+- `generator`: `llm` khi LLM IRAC đã trả lời; `extractive` khi không có LLM, khi bị từ chối bằng quy tắc, **và khi gọi LLM lỗi** (khung dự phòng từ quy tắc + `LLM_UNAVAILABLE` / `LLM_FAILED`, như tra cứu; chốt ở C3).
+- Khung dự phòng: `follow_up_questions` (và dòng "Cần hỏi thêm") chỉ giữ khi `thong_tin_con_thieu` do **quy tắc** soạn; do LLM viết thì bỏ (D25, chốt ở C3).
 - `citations`: cùng schema `Citation` với tra cứu (source / reason như tra cứu).
 - `content` (D27) — văn bản thuần, giữ mã `[...]` để frontend dựng chip:
   ```
@@ -513,11 +514,11 @@ Như 2.0: `ADMIN_ACCOUNTS` (`username:argon2_hash`), `scripts/hash_password.py`,
 ### 11.2 Đồng thời và hiệu năng
 - Máy demo: Windows 11, RTX 4050 Laptop 6 GB ⇒ LLM xử lý **một lần gọi tại một thời điểm** (`OLLAMA_NUM_PARALLEL=1`); hai chế độ dùng **chung** semaphore.
 - D28: nhận vào hàng đợi khi `eta_seconds ≤ QA_MAX_WAIT_SECONDS` (150) **và** số câu đang chờ < `QA_MAX_QUEUE` (8); ngược lại 503 `BUSY` + `Retry-After` + `details {queue_size, eta_seconds}`.
-- ETA (contract 8.9, mở rộng): `eta_seconds = ceil(Σ thời gian ước lượng của các câu đứng trước / 1000)`, mỗi câu ước lượng bằng trung bình `ms_total` 20 câu không cache gần nhất **của chế độ đó**; chưa có lịch sử ⇒ 15 giây (tra cứu), `CASE_DEFAULT_ETA_SECONDS` (mặc định 45, **giả định**, đặt lại theo số đo C3.6, D33).
+- ETA (contract 8.9, mở rộng): `eta_seconds = ceil(Σ thời gian ước lượng của các câu đứng trước / 1000)`, mỗi câu ước lượng bằng trung bình `ms_total` 20 câu không cache gần nhất **của chế độ đó**; chưa có lịch sử ⇒ 15 giây (tra cứu), `CASE_DEFAULT_ETA_SECONDS` (mặc định **24** = trung vị 15 câu chạy thật ở C3.6; trước đó giả định 45).
 - D29: rate limit theo `user_id`: `RATE_LIMIT_LOOKUP=10/minute`, `RATE_LIMIT_CASE=3/minute`.
 - PhoBERT chạy CPU; engine (cả `CaseEngine`) nạp một lần trong lifespan; `/health` báo `engine: loading` tới khi xong (gửi câu hỏi lúc đó ⇒ 503 `ENGINE_NOT_READY`).
 - `OLLAMA_TIMEOUT` (600 s) đủ cho `num_predict` 1200; kiểm ở C3.
-- Tham khảo đo trước đây (tra cứu, GPU T4, `keep_alive=0`): TB 14,2 s, p95 29,7 s, ~1.617 token/câu. Tình huống: **chưa đo** (đo ở C3.6), ước 30–60 s.
+- Tham khảo đo trước đây (tra cứu, GPU T4, `keep_alive=0`): TB 14,2 s, p95 29,7 s, ~1.617 token/câu. Tình huống (C3.6, máy demo, Qwen3.5-4B): trung vị 23,8 s, p95 53,7 s, TB 28,6 s; tối đa 3 lần gọi LLM, tổng token vào ≤ 7.062 cho 3 lần gọi.
 
 ### 11.3 Tính tái lập
 - `keep_alive=30m` khi phục vụ; parity nhánh LLM luôn `0`.
