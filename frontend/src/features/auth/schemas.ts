@@ -1,6 +1,9 @@
 // Client-side checks matching RegisterRequest / LoginRequest of the contract (PRD_FRONTEND 9.3).
 import { z } from "zod";
 
+// No `Function("")` probe: the CSP has no 'unsafe-eval' (PRD_FRONTEND 11.3), so the probe logged a violation.
+z.config({ jitless: true });
+
 export const registerSchema = z
   .object({
     // The server also trims and lowercases; doing it here lets "NguyenVanA" pass the pattern.
