@@ -3,13 +3,13 @@
 Hệ thống hỏi đáp pháp luật về **Luật Bảo vệ dữ liệu cá nhân (91/2025/QH15)** và **Luật An ninh mạng (116/2025/QH15)** cùng các văn bản hướng dẫn, có trích dẫn căn cứ.
 Pipeline: PhoBERT fine-tuned + BM25 (RRF) → GraphRAG trên Knowledge Graph (Neo4j) → Qwen3.5-4B (Ollama) → kiểm tra trích dẫn.
 
-> Trạng thái: backend chế độ **tra cứu** chạy thật đầy đủ (S0–S4): PostgreSQL + Neo4j + engine đã port + Ollama, có cache, rate limit, admin, load test. Chế độ **phân tích tình huống** (C1–C3) chưa làm. Chế độ mock vẫn dùng được cho frontend. Tiến độ: `docs/SESSION_LOG.md`.
+> Trạng thái: backend xong. Chế độ **tra cứu** chạy thật đầy đủ (S0–S4): PostgreSQL + Neo4j + engine đã port + Ollama, có cache, rate limit, admin, load test. Chế độ **phân tích tình huống** (C1–C3, thử nghiệm) chạy thật phía backend, bật bằng `CASE_ANALYSIS_ENABLED`; giao diện cho chế độ này đang làm. Chế độ mock vẫn dùng được cho frontend. Tiến độ: `docs/SESSION_LOG.md`.
 
 ## Cấu trúc
 | Thư mục | Nội dung |
 |---|---|
 | `backend/` | FastAPI serving backend |
-| `contract/` | API contract v2.0.0 — nguồn chuẩn (`openapi.yaml`, `API_CONTRACT.md`, `examples/`) |
+| `contract/` | API contract v2.2.0 — nguồn chuẩn (`openapi.yaml`, `API_CONTRACT.md`, `examples/`) |
 | `frontend/` | Giao diện web (session riêng) |
 | `data/` | Corpus (16 văn bản: 12 đang hiệu lực + 4 lịch sử chỉ metadata), Knowledge Graph CSV, tham số truy hồi đã chốt |
 | `artifacts/` | Trọng số PhoBERT + chỉ mục — **không có trong git**, xem `artifacts/README.md` |
@@ -80,8 +80,8 @@ uv run python scripts/verify_inputs.py      # kiểm đầu vào của nhóm (PR
 | Neo4j 5.26 LTS Community | `neo4j:5.26.32-community` | Browser `http://localhost:7474`, Bolt `7687` |
 | Redis 8.8 | `redis:8.8.4-alpine` | `127.0.0.1:6379` |
 
-API trong container (tuỳ chọn): `docker compose --profile app up -d --build` (cổng 8000; hiện chạy chế độ mock).
-Dừng: `docker compose down` (giữ dữ liệu) · `docker compose down -v` (xoá cả volume).
+Cả app trong container (API + web/nginx): `docker compose --profile app up -d --build --wait`. Web ở `127.0.0.1:${WEB_PORT}` (mặc định 8080), API ở `127.0.0.1:${API_PORT}` (mặc định 8000); chế độ mock hay thật theo `QA_MODE` trong `.env`.
+Dừng: `docker compose --profile app down` (giữ dữ liệu) · thêm `-v` để xoá cả volume.
 
 ## Chạy hỏi đáp thật
 Cần thêm: artifacts PhoBERT (`artifacts/README.md`), vector đã nạp vào `passages`, đồ thị đã nạp vào Neo4j, Ollama native có `qwen3.5:4b` (digest `d8b0f5e9760c`).
@@ -105,13 +105,12 @@ Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` 
 | Truy vấn mẫu | `docs/ops/queries.sql` |
 
 ## Demo (backend thật + frontend)
-Từng bước, kèm danh sách kiểm tra trước buổi demo: `docs/ops/RUNBOOK.md`. Tóm tắt:
+Từng bước, kèm danh sách kiểm tra trước buổi demo: `docs/ops/RUNBOOK.md`. Tóm tắt (`.env`: `QA_MODE=real`, `APP_ENV=demo`, `WEB_PORT=8090`):
 ```bash
-docker compose up -d --wait postgres neo4j redis       # thư mục gốc; mở Docker Desktop trước
 ollama serve                                           # nếu Ollama chưa chạy nền
-cd backend && QA_MODE=real APP_ENV=demo uv run uvicorn app.main:app   # chờ /health: engine up (~30–40 s)
-cd frontend && npm install && npm run dev              # http://localhost:5173, proxy /api -> :8000
+docker compose --profile app up -d --build --wait      # thư mục gốc; mở Docker Desktop trước
 ```
+Mở http://localhost:8090, chờ `/health` báo `engine: up` (~30–40 s).
 
 ## Load test
 ```bash
@@ -133,7 +132,7 @@ Script tự bật API thật ở cổng 8013 (backend đang chạy ở 8000 khô
 | `/health` `down`, `postgres: down` hoặc `neo4j: down` | Container tắt / sai cổng | `docker compose ps`; kiểm `POSTGRES_PORT` trong `.env`. Neo4j trục trặc lúc demo: `GRAPH_BACKEND=networkx` (chậm hơn, cùng kết quả) |
 | Kết nối DB chậm vài giây mỗi lần | `localhost` trên Windows thử `::1` trước | Dùng `127.0.0.1` trong `.env` (mặc định đã vậy) |
 | Câu hỏi nhận 503 `BUSY` | Hàng đợi đầy hoặc phải chờ quá `QA_MAX_WAIT_SECONDS` | Đúng thiết kế (một GPU, một câu một lúc); frontend tự cho thử lại sau `Retry-After` |
-| Câu hỏi nhận 429 `RATE_LIMITED` | Quá `RATE_LIMIT_LOOKUP` câu/phút cho một tài khoản | Chờ `Retry-After` giây |
+| Câu hỏi nhận 429 `RATE_LIMITED` | Quá `RATE_LIMIT_LOOKUP` (tra cứu, 10/phút) hoặc `RATE_LIMIT_CASE` (tình huống, 3/phút) cho một tài khoản | Chờ `Retry-After` giây |
 | Tin nhắn kẹt `pending` sau khi tắt API giữa chừng | Tiến trình bị dừng khi đang trả lời | Khởi động lại API: tin `pending` cũ tự chuyển `failed` |
 | `/meta` + log WARNING lệch `config_version` | Prompt hoặc `data/config/retrieval.json` đã bị sửa | Khôi phục file từ git; hai thứ này đóng băng |
 
