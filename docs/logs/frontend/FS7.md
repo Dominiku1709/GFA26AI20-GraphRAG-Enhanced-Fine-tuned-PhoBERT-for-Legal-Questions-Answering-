@@ -1,4 +1,4 @@
-# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — ĐANG LÀM (chờ Ollama cho 7.5)
+# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — XONG, chờ sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS7), 11.1, 11.3, 11.4, 12.1, 12.2. Code nằm trong `frontend/`, cộng thêm service `web` trong `docker-compose.yml` và job `frontend-e2e-backend` trong `.github/workflows/ci.yml` (chỉ thêm khối mới). Không sửa `backend/`: chỉ **chạy** backend chế độ mock để test.
 
@@ -49,6 +49,10 @@
     - SSE qua nginx **không dồn cục**: câu đầu (`extractive`) nhận `status` ở 0,04 s → 1,25 s → 2,57 s → 2,62 s, `answer` ở 2,84 s. Trong trình duyệt, khung tiến trình đổi theo từng bước (có lần cách nhau 1,1 s), rồi ra câu "Trích nguyên văn" kèm 2 thẻ căn cứ (LLM tắt ⇒ engine trích nguyên văn).
     - Theme Tối giữ đúng khi tải lại (script theme được CSP cho phép theo `sha256`).
     - Console báo 1 lỗi CSP `script-src eval`: zod 4 thử `Function("")` để chọn chế độ JIT (lỗi bị bắt, app vẫn chạy). Sửa: `z.config({ jitless: true })` trong `src/features/auth/schemas.ts`. Build lại ⇒ console sạch.
+- **7.5** Chạy tay với backend thật (2026-11-20, Docker như 7.4, Ollama native 0.40.9 — CLAUDE.md ghi 0.40.6 —, `qwen3.5:4b` digest `d8b0f5e9760c` khớp). `verify_inputs.py`: dữ liệu, artifacts (PhoBERT `F1-D2-s42`, FAISS), đầu vào parity, engine vendored đều OK.
+  - `llm`, lần đầu (mô hình chưa nạp): `status` ở 0,02 / 0,02 / 0,11 / 0,13 s, rồi đứng ở "Đang soạn câu trả lời…" tới 71,4 s ⇒ `answered`, 5 căn cứ, `llm_calls` 1.
+  - `llm` trong trình duyệt (mô hình đã nạp): khung tiến trình đi đủ 5 bước, "Đang kiểm tra trích dẫn…" ở 7,9 s; nhãn "Đã kiểm tra trích dẫn", dòng phụ "Qwen3.5-4B · 7,3 giây", 5 thẻ (1 thẻ "Từ đồ thị tri thức" có câu lý do theo vị trí), link "Xem toàn văn Điều"; panel kỹ thuật mở đủ mục (thống kê, phân tích câu hỏi, 6 đoạn ngữ cảnh, bản nháp đầu, kiểm tra cuối). Console sạch.
+  - `extractive`: 0,14 s, `fallback`, 2 căn cứ, `llm_calls` 0. Khi Ollama tắt, câu `llm` cũng ra "Trích nguyên văn" kèm bước "Chuyển sang trích nguyên văn điều luật…" (7.4).
 - **7.6** `frontend/README.md` viết lại: cài đặt, 3 cách chạy (`dev:mock`, `dev`, Docker), kịch bản mock (MSW và backend), đổi tên thương hiệu, bảng lệnh, xử lý sự cố.
 
 - **7.7** Đồng bộ contract v2.2.0:
@@ -58,9 +62,10 @@
   - Không làm giao diện tình huống (công tắc, thẻ IRAC…): thuộc FS6b. App không gửi `mode`, nên luôn ở chế độ tra cứu (contract quy tắc 8.18).
 
 ## Còn lại
-- **7.5**: chạy tay với backend thật trên máy demo (1 câu `llm`, 1 câu `extractive`). Cần Docker (PostgreSQL, Neo4j, Redis), Ollama và artifacts.
+- Không còn việc của FS7. Chờ người dùng: bỏ 2 `test.fixme` (backend đã sửa unit), và sign-off.
 
 ## Kiểm tra (2026-11-17)
+- Sau 7.4/7.5 (2026-11-20): `lint`, `typecheck`, `prettier --check`, `test` (56/56), `build`, `check:no-msw`, `check:csp` pass; `test:e2e` (MSW) 90/90. CI xanh cả 3 job ở `1645168`.
 - Sau 7.7 (2026-11-19): `lint`, `prettier --check`, `typecheck`, `test` (56/56), `build`, `check:no-msw`, `check:csp` đều pass; `gen:api` không tạo diff với contract v2.2.0.
 - `test:e2e` (MSW): **90/90** (30 kịch bản × 3 khổ, khoảng 3 phút).
 - `test:e2e:backend`: **72 qua, 18 bỏ qua** (6 kịch bản × 3 khổ):
@@ -71,7 +76,7 @@
 - `git diff 122e0b8 -- backend/`: rỗng.
 
 ## DoD FS7 (PRD 1.3 mục 13)
-- [~] E2E pass trên cả MSW và backend mock, không sửa code app: MSW pass hết; backend pass trừ 2 `fixme` chờ backend sửa (không sửa app để chiều theo).
+- [~] E2E pass trên cả MSW và backend mock, không sửa code app: MSW pass hết; backend pass trừ 2 `fixme`. Backend đã sửa (`7c0a29a`); bỏ 2 `fixme` khi người dùng đồng ý.
 - [x] `docker compose --profile app up` mở được app (2026-11-20, cổng 8090 theo `.env` máy demo).
 - [x] SSE qua nginx không bị dồn cục; console không lỗi CSP (sau khi tắt phép thử `eval` của zod).
 - [x] axe pass (cả 2 theme, cả panel kỹ thuật).
