@@ -2,8 +2,8 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.3 (thêm chế độ **"Phân tích tình huống"** — thử nghiệm, contract v2.1.0 — xem phụ lục D) |
-| Ngày | 2026-11-11 (1.2: 2026-11-07) |
+| Phiên bản | 1.4 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ — xem phụ lục D) |
+| Ngày | 2026-11-21 (1.3: 2026-11-11, 1.2: 2026-11-07) |
 | Trạng thái | Sẵn sàng FS0. FS1–FS6 và **FS6b** (chế độ tình huống) chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
@@ -78,7 +78,7 @@
 | Tải tài liệu / ảnh lên để hỏi | Ngoài phạm vi backend (OCR = future work) |
 | Gói dịch vụ, nâng cấp, tích hợp API, "AI rà soát" | Tính năng thương mại của AI Luật, không liên quan đồ án |
 | Hội thoại nhiều lượt có ngữ cảnh | Engine single-turn; lịch sử chỉ để hiển thị |
-| Stream từng token câu trả lời | Contract D13: chỉ gửi câu trả lời sau khi kiểm tra trích dẫn |
+| Stream từng token câu trả lời | Contract D13: chỉ gửi câu trả lời sau khi kiểm tra trích dẫn. Hiệu ứng gõ chữ **sau** kiểm tra: FD27 |
 | Huỷ câu hỏi đang xử lý | Contract không có endpoint huỷ; server luôn chạy xong |
 | Xoá tài khoản, đổi mật khẩu | Không có trong contract v2.1.0 |
 | Chế độ tự động nhận diện tình huống (`auto`) | Backend không hỗ trợ (PRD backend D23: bộ định tuyến regex nhầm 24%) |
@@ -136,6 +136,7 @@
 | FD24 | `/meta.case_analysis.enabled = false` (hoặc `/meta` chưa tải xong) ⇒ ẩn công tắc và 2 thẻ câu hỏi mẫu tình huống. Nhận `MODE_UNAVAILABLE` (409) ⇒ đưa công tắc về "Tra cứu", toast "Chế độ phân tích tình huống đang tạm tắt.", `refetch` `/meta` | Backend tắt nhanh được khi demo có sự cố (D30) |
 | FD25 | Giới hạn chờ khôi phục khi rớt mạng (thay "tối đa 3 phút"): `(mode = case_analysis ? 300 : 180) + eta_seconds cuối cùng nhận được` (giây) | Câu tình huống chậm gấp 2–3 lần; có thể phải xếp hàng |
 | FD26 | `GeneratorToggle` vẫn áp dụng ở chế độ tình huống. Chọn "Trích nguyên văn" (`extractive`) ⇒ backend không gọi LLM và luôn trả **khung đối chiếu** (nhãn `no_conclusion`) | PRD backend 8.7.4: `llm = None` ⇒ khung dự phòng |
+| FD27 | Câu trả lời **vừa nhận** (thấy ở trạng thái `pending`, hoặc vừa về qua SSE) hiện dần **từng chữ** như ChatGPT: khoảng 30 ms/chữ, tối đa 5 giây cả câu; bấm vào câu trả lời ⇒ hiện hết ngay. Đang gõ: `aria-busy`, chưa hiện câu miễn trừ, thẻ căn cứ và thanh 👍/👎. Lịch sử mở lại và `prefers-reduced-motion` ⇒ hiện ngay toàn bộ. Đây **không** phải stream token (2.2, D13): câu trả lời đã qua kiểm tra trích dẫn rồi mới gõ ra | Người dùng muốn cảm giác "đang viết" (2026-11-21) mà không lộ bản nháp chưa kiểm chứng |
 
 ---
 
@@ -1173,6 +1174,7 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.4 | 2026-11-21 | **FD27**: câu trả lời mới hiện dần từng chữ (sau kiểm tra trích dẫn, không phải stream token); mục 2.2 dẫn sang FD27 |
 | 1.3 | 2026-11-11 | **Chế độ "Phân tích tình huống"** (Ch.20B, IRAC, thử nghiệm) theo `docs/PRD.md` v2.1 phụ lục B (contract v2.1.0): FD21–FD26 (công tắc không persist, thẻ IRAC từ `case_analysis`, nhãn "Thử nghiệm", ẩn khi tắt / `MODE_UNAVAILABLE`, giới hạn chờ theo chế độ, bộ sinh `extractive` ⇒ khung đối chiếu); 9.5.5 `CaseAnalysisCard`; `StageProgress` 6 bước; `ModeToggle`; phần tình huống trong panel kỹ thuật; 2 thẻ mẫu tình huống (lưới 6 thẻ); lỗi `MODE_UNAVAILABLE`, `BUSY` có ETA; MSW `case_*`; E18–E22; phiên **FS6b**, mốc cứng dời sang sau FS6b; phụ lục B.2 nhãn |
 | 1.2 | 2026-11-07 | **Chốt giao diện "Thư viện luật" tông đỏ đô** (FD19): thay toàn bộ token 8.1 (thêm nhóm "da bọc sách", teal cho GraphRAG thay cam), kiểu chữ 8.2 (Cormorant Garamond + EB Garamond + IBM Plex Mono, khung viền kép, `Ornament`, góc vuông), logo 8.5; **trang chủ công khai `/`** (FD20, 9.11, E0, FS 3.5) và chuyển chat sang `/chat`, `/chat/:id`; `LeftNav` nền da, `ThemeToggle` lên `TopBar`; bỏ mục "Cài đặt" của mockup; nguồn thiết kế = trang canvas "Thư viện luật" + `LegalQA-ThuVienLuat.zip` |
 | 1.1 | 2026-11-06 | **Làm giao diện trước**: FS1–FS6 không cần backend, mock bằng MSW (FD17, FD18, mục 10.9); bỏ Prism; thêm scripts `dev:mock`, `gen:mock-corpus`, `test:e2e:backend`, `check:no-msw`; kịch bản mock `drop`, `rate_limited`, `not_ready`; một bộ E2E chạy 2 đích (MSW / backend); FS7 thành phiên ghép nối; mốc cứng sau FS6; PRD backend v2.1 (phụ lục C) hoãn tới sau FS6. Contract v2.0.0 (FS0) vẫn làm đầu tiên |
