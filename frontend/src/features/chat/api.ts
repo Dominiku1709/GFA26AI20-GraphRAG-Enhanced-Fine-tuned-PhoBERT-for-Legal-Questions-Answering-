@@ -103,6 +103,9 @@ function pendingAnswer(id: string, user: UserMessage): AssistantMessage {
   };
 }
 
+/** Answers received over SSE in this tab and not typed out yet (FD27): a fast answer can complete before its page. */
+export const liveAnswers = new Set<string>();
+
 const refreshLists = (conversationId: string) => {
   void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
   void queryClient.invalidateQueries({ queryKey: queryKeys.conversation(conversationId) });
@@ -155,6 +158,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
             now: Date.now(),
           }),
         answer: (m) => {
+          liveAnswers.add(m.id);
           updateMessage(conversationId, m.id, () => m);
           dispatch(conversationId, { type: "answer" });
         },

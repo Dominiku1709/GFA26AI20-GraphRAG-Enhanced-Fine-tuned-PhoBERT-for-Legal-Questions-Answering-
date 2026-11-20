@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, RotateCcw, Zap } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useCallback, useState } from "react";
 
 import type { AssistantMessage as AssistantMessageT } from "@/api/types";
 import { BRAND_NAME } from "@/components/brand/brand";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { StageState } from "@/stores/streams";
 
 import { AnswerContent } from "./AnswerContent";
+import { liveAnswers } from "./api";
 import { CitationCard } from "./CitationCard";
 import { FeedbackBar } from "./FeedbackBar";
 import { StageProgress } from "./StageProgress";
@@ -65,6 +66,16 @@ export const AssistantMessage = memo(function AssistantMessage({
   onRetry?: () => void;
 }) {
   const meta = useMeta();
+  // FD27: type out only a new answer (pending when first shown, or just received); history and reduced motion
+  // show it whole.
+  const [arrived] = useState(() => msg.state === "pending" || liveAnswers.has(msg.id));
+  const [typed, setTyped] = useState(false);
+  const finishTyping = useCallback(() => {
+    liveAnswers.delete(msg.id);
+    setTyped(true);
+  }, [msg.id]);
+  const typing =
+    arrived && !typed && msg.state === "completed" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Small talk (contract 5.1): a plain message, no status line.
   const sub =
     msg.state === "completed" && msg.status !== "chitchat"
@@ -149,9 +160,11 @@ export const AssistantMessage = memo(function AssistantMessage({
               content={msg.content ?? ""}
               citations={msg.citations}
               disclaimer={meta?.texts.disclaimer ?? ""}
+              typing={typing}
+              onTyped={finishTyping}
             />
 
-            {msg.status !== "refused" && msg.citations.length > 0 && (
+            {!typing && msg.status !== "refused" && msg.citations.length > 0 && (
               <section aria-label="Căn cứ pháp lý" className="mt-1.5 flex flex-col gap-3">
                 <h3 className="flex items-center gap-3.5 font-display text-2xl font-semibold">
                   Căn cứ pháp lý ({msg.citations.length})
@@ -165,7 +178,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               </section>
             )}
 
-            <FeedbackBar message={msg} />
+            {!typing && <FeedbackBar message={msg} />}
           </>
         )}
       </div>

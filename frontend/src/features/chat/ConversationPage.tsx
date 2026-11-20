@@ -136,6 +136,17 @@ export default function ConversationPage() {
     nearBottom.current = true;
     toBottom();
   }, [conversationId]);
+  // Content growing in place (an answer being typed out, FD27) also keeps a reader at the bottom there.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current && prevHeight.current === null) toBottom();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const onScroll = () => {
     const el = scroller.current;
@@ -183,7 +194,7 @@ export default function ConversationPage() {
           )}
           {history.isError && <LoadError onRetry={() => void history.refetch()} />}
           {history.isFetchingNextPage && <Skeleton className="mx-auto mb-6 h-10 max-w-[860px]" />}
-          <ol className="mx-auto flex max-w-[860px] flex-col gap-7" aria-label="Tin nhắn">
+          <ol ref={list} className="mx-auto flex max-w-[860px] flex-col gap-7" aria-label="Tin nhắn">
             {messages.map((m) => (
               <li key={m.id}>
                 {m.role === "user" ? (

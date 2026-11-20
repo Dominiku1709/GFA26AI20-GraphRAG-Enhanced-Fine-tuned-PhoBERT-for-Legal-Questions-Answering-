@@ -132,3 +132,38 @@ test("Small talk: a plain message - no badge, no citations, no technical panel, 
   await expect(citations(page)).toHaveCount(0);
   await expect(reply.getByRole("button", { name: "Chi tiết kỹ thuật" })).toHaveCount(0);
 });
+
+test("FD27: a new answer is typed out word by word, a click shows it whole; reopened, it is whole at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await useScenario(page, "answered");
+  await registerUser(page);
+  const replies = page.getByRole("article", { name: /^Câu trả lời của/ });
+  const helpful = (n: number) => replies.nth(n).getByRole("button", { name: "Câu trả lời hữu ích" });
+
+  // Checked inside one frame: typing lasts ~2 s, a busy runner may take longer between two expect() calls.
+  await ask(page, QUESTION);
+  await page.waitForFunction(() => {
+    const answer = document.querySelector("article");
+    const busy = answer?.querySelector("[aria-busy=true]");
+    // part of the text, no cards and no thumbs yet
+    return (
+      busy && busy.textContent !== "" && !answer?.querySelector("section, button[aria-label='Câu trả lời hữu ích']")
+    );
+  });
+  await expect(helpful(0)).toBeVisible({ timeout: 10_000 });
+  await expect(replies.nth(0).locator("[aria-busy=true]")).toHaveCount(0);
+
+  await ask(page, QUESTION);
+  await page.waitForFunction(() => {
+    const busy = document.querySelectorAll("article")[1]?.querySelector<HTMLElement>("[aria-busy=true]");
+    busy?.click();
+    return !!busy;
+  });
+  await expect(helpful(1)).toBeVisible();
+
+  await page.reload();
+  await expect(helpful(1)).toBeVisible();
+  await expect(page.locator("article [aria-busy=true]")).toHaveCount(0);
+});

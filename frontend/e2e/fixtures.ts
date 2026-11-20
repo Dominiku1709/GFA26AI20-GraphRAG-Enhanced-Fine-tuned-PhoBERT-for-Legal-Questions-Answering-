@@ -1,9 +1,13 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-/** Every test starts with the mock delays off (localStorage["lqa.mockNoDelay"], PRD_FRONTEND 10.9.2). */
+/**
+ * Every test starts with the mock delays off (localStorage["lqa.mockNoDelay"], PRD_FRONTEND 10.9.2) and with reduced
+ * motion, so answers appear whole instead of being typed out (FD27); the typing test turns it back on.
+ */
 export const test = base.extend({
   page: async ({ page }, run) => {
     await page.addInitScript(() => localStorage.setItem("lqa.mockNoDelay", "1"));
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await run(page);
   },
 });
