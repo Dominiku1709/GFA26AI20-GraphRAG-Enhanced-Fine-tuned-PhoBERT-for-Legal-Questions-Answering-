@@ -1,4 +1,4 @@
-# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — XONG, chờ sign-off
+# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — XONG, đã sign-off (2026-11-20)
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS7), 11.1, 11.3, 11.4, 12.1, 12.2. Code nằm trong `frontend/`, cộng thêm service `web` trong `docker-compose.yml` và job `frontend-e2e-backend` trong `.github/workflows/ci.yml` (chỉ thêm khối mới). Không sửa `backend/`: chỉ **chạy** backend chế độ mock để test.
 
@@ -62,7 +62,7 @@
   - Không làm giao diện tình huống (công tắc, thẻ IRAC…): thuộc FS6b. App không gửi `mode`, nên luôn ở chế độ tra cứu (contract quy tắc 8.18).
 
 ## Còn lại
-- Không còn việc của FS7. Chờ người dùng: bỏ 2 `test.fixme` (backend đã sửa unit), và sign-off.
+- Không còn việc của FS7. Chờ người dùng: bỏ 2 `test.fixme` (backend đã sửa unit). Đã sign-off 2026-11-20 (CI xanh sau push).
 
 ## Kiểm tra (2026-11-17)
 - Sau 7.4/7.5 (2026-11-20): `lint`, `typecheck`, `prettier --check`, `test` (56/56), `build`, `check:no-msw`, `check:csp` pass; `test:e2e` (MSW) 90/90. CI xanh cả 3 job ở `1645168`.
