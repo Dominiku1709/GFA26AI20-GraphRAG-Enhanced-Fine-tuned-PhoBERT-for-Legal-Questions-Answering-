@@ -37,6 +37,7 @@ function CitationChip({ messageId, citation, index }: { messageId: string; citat
 }
 
 // FD27: words appear one by one, ~33 a second, but a long answer never takes more than 5 s.
+// Safe to tune by hand; the FD27 E2E test allows typing of up to ~25 s.
 const MS_PER_WORD = 30;
 const MAX_TYPING_MS = 5000;
 

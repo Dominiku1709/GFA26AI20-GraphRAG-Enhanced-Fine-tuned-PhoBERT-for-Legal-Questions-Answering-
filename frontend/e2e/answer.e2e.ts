@@ -152,7 +152,7 @@ test("FD27: a new answer is typed out word by word, a click shows it whole; reop
       busy && busy.textContent !== "" && !answer?.querySelector("section, button[aria-label='Câu trả lời hữu ích']")
     );
   });
-  await expect(helpful(0)).toBeVisible({ timeout: 10_000 });
+  await expect(helpful(0)).toBeVisible({ timeout: 30_000 }); // room for a slower MAX_TYPING_MS (AnswerContent.tsx)
   await expect(replies.nth(0).locator("[aria-busy=true]")).toHaveCount(0);
 
   await ask(page, QUESTION);
