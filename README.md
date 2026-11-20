@@ -105,7 +105,7 @@ Engine nạp khoảng 20–40 giây sau khi API lên; trong lúc đó `/health` 
 | Truy vấn mẫu | `docs/ops/queries.sql` |
 
 ## Demo (backend thật + frontend)
-Từng bước, kèm danh sách kiểm tra trước buổi demo: `docs/ops/RUNBOOK.md`. Tóm tắt (`.env`: `QA_MODE=real`, `APP_ENV=demo`, `WEB_PORT=8090`):
+Từng bước, kèm danh sách kiểm tra trước buổi demo: `docs/ops/RUNBOOK.md`; trình bày gì, theo thứ tự nào: `docs/ops/DEMO_SCRIPT.md`. Tóm tắt (`.env`: `QA_MODE=real`, `APP_ENV=demo`, `WEB_PORT=8090`):
 ```bash
 ollama serve                                           # nếu Ollama chưa chạy nền
 docker compose --profile app up -d --build --wait      # thư mục gốc; mở Docker Desktop trước
