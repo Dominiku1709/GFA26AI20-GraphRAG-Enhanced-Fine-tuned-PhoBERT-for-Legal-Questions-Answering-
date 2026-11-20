@@ -14,11 +14,14 @@ Frontend (cửa sổ khác): `cd frontend && npm run dev` → http://localhost:5
 
 `APP_ENV=demo` tắt header `X-Mock-Scenario` và trang `/docs`. Chỉ dùng `dev` khi phát triển.
 
+Buổi demo bật chế độ phân tích tình huống (thử nghiệm): `.env` có `CASE_ANALYSIS_ENABLED=true` (quyết định 2026-11-20).
+
 ## 2. Kiểm tra trước buổi demo (khoảng 5 phút)
 | Kiểm | Lệnh / cách | Đạt khi |
 |---|---|---|
 | Sức khoẻ | `curl -s http://127.0.0.1:8000/api/v1/health` | `status: ok`, mọi thành phần `up` |
 | Đúng bản đã đánh giá | `curl -s http://127.0.0.1:8000/api/v1/meta` | `prompt_sha = b1907aa72cee`, `config_version = b4c24a0975c8` |
+| Chế độ tình huống | Cùng lệnh `/meta` | `case_analysis.enabled = true`, `case_analysis.config_version = c8aac2245fe4` |
 | Model | `ollama list` | `qwen3.5:4b` digest `d8b0f5e9760c` |
 | Nạp sẵn model vào GPU | Hỏi một câu bất kỳ trên giao diện | Có câu trả lời; các câu sau nhanh hơn (model đã nằm trong VRAM 30 phút) |
 | Admin (frontend chưa có trang admin) | `curl -s -X POST http://127.0.0.1:8000/api/v1/admin/login -H "Content-Type: application/json" -d '{"username": "...", "password": "..."}'` rồi `GET /api/v1/admin/stats` với `Authorization: Bearer <token>` | Có token; thống kê có số câu hôm nay |
