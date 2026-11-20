@@ -564,7 +564,7 @@ Người dùng: "Duyệt C1, làm C2 luôn".
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-19 | Ghi chú: duyệt C2, đồng ý dời C2.7 vào C3.7; cho làm C3 luôn.
 
-## C3 — Service + API + DB cho tình huống (2026-11-19) — DoD đạt, chờ sign-off
+## C3 — Service + API + DB cho tình huống (2026-11-19) — DoD đạt, đã sign-off
 Người dùng: "Duyệt C2, làm C3 luôn".
 
 ### Đã làm
@@ -606,4 +606,4 @@ Người dùng: "Duyệt C2, làm C3 luôn".
 - Đánh giá chất lượng nhánh tình huống (ít nhất người chấm 16 câu mẫu) trước khi bỏ nhãn "thử nghiệm".
 
 ### Sign-off
-- Người duyệt: _chờ_ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-20 | Ghi chú: duyệt C3; nhánh tình huống xong phía backend.
