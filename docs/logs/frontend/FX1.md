@@ -1,4 +1,4 @@
-# FX1 — Hiệu ứng gõ từng chữ cho câu trả lời (2026-11-21) — XONG, chờ sign-off
+# FX1 — Hiệu ứng gõ từng chữ cho câu trả lời (2026-11-21) — XONG, đã sign-off (2026-11-21, CI xanh)
 
 Việc thêm ngoài các phiên FS, theo yêu cầu người dùng ngày 2026-11-21 ("gõ từng chữ như ChatGPT, làm bây giờ luôn").
 PRD_FRONTEND lên 1.4, quyết định **FD27**.
