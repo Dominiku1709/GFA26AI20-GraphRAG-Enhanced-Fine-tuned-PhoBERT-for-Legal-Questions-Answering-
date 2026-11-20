@@ -1,4 +1,4 @@
-# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — ĐANG LÀM (chờ Docker cho 7.4, 7.5)
+# FS7 — Ghép nối backend, hoàn thiện, đóng gói (2026-11-17 → 19) — ĐANG LÀM (chờ Ollama cho 7.5)
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.3) mục 13 (FS7), 11.1, 11.3, 11.4, 12.1, 12.2. Code nằm trong `frontend/`, cộng thêm service `web` trong `docker-compose.yml` và job `frontend-e2e-backend` trong `.github/workflows/ci.yml` (chỉ thêm khối mới). Không sửa `backend/`: chỉ **chạy** backend chế độ mock để test.
 
@@ -45,7 +45,10 @@
     - header CSP đúng 11.3 (script theme cho phép bằng `sha256`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
   - `npm run check:csp`: báo lỗi khi script theme trong `index.html` đổi mà CSP chưa cập nhật. Chạy trong CI và trong Docker build.
   - `docker-compose.yml`: service `web` (profile `app`, cổng `127.0.0.1:${WEB_PORT:-8080}`, phụ thuộc `api`).
-  - **Chưa build thử image**: Docker Desktop đang tắt.
+  - **Chạy thử 2026-11-20** (`docker compose --profile app up -d --build`, `.env` của máy demo: `QA_MODE=real`, `WEB_PORT=8090`): 5 container lên; `/api/v1/health` qua nginx = `degraded` (PostgreSQL, Neo4j, Redis, engine `up`; Ollama `down` vì chưa bật). Header CSP, `nosniff`, `no-referrer` đúng.
+    - SSE qua nginx **không dồn cục**: câu đầu (`extractive`) nhận `status` ở 0,04 s → 1,25 s → 2,57 s → 2,62 s, `answer` ở 2,84 s. Trong trình duyệt, khung tiến trình đổi theo từng bước (có lần cách nhau 1,1 s), rồi ra câu "Trích nguyên văn" kèm 2 thẻ căn cứ (LLM tắt ⇒ engine trích nguyên văn).
+    - Theme Tối giữ đúng khi tải lại (script theme được CSP cho phép theo `sha256`).
+    - Console báo 1 lỗi CSP `script-src eval`: zod 4 thử `Function("")` để chọn chế độ JIT (lỗi bị bắt, app vẫn chạy). Sửa: `z.config({ jitless: true })` trong `src/features/auth/schemas.ts`. Build lại ⇒ console sạch.
 - **7.6** `frontend/README.md` viết lại: cài đặt, 3 cách chạy (`dev:mock`, `dev`, Docker), kịch bản mock (MSW và backend), đổi tên thương hiệu, bảng lệnh, xử lý sự cố.
 
 - **7.7** Đồng bộ contract v2.2.0:
@@ -55,7 +58,6 @@
   - Không làm giao diện tình huống (công tắc, thẻ IRAC…): thuộc FS6b. App không gửi `mode`, nên luôn ở chế độ tra cứu (contract quy tắc 8.18).
 
 ## Còn lại
-- **7.4**: build thử `docker compose --profile app up -d --build` rồi mở http://localhost:8080. Xem các bước xử lý có đổi theo thời gian thực qua nginx không (DoD), và console có lỗi CSP không.
 - **7.5**: chạy tay với backend thật trên máy demo (1 câu `llm`, 1 câu `extractive`). Cần Docker (PostgreSQL, Neo4j, Redis), Ollama và artifacts.
 
 ## Kiểm tra (2026-11-17)
@@ -70,11 +72,11 @@
 
 ## DoD FS7 (PRD 1.3 mục 13)
 - [~] E2E pass trên cả MSW và backend mock, không sửa code app: MSW pass hết; backend pass trừ 2 `fixme` chờ backend sửa (không sửa app để chiều theo).
-- [ ] `docker compose --profile app up` mở được app: chờ Docker.
-- [ ] SSE qua nginx không bị dồn cục: chờ Docker.
+- [x] `docker compose --profile app up` mở được app (2026-11-20, cổng 8090 theo `.env` máy demo).
+- [x] SSE qua nginx không bị dồn cục; console không lỗi CSP (sau khi tắt phép thử `eval` của zod).
 - [x] axe pass (cả 2 theme, cả panel kỹ thuật).
 - [x] Bản build không chứa MSW.
-- [ ] CI xanh trên GitHub: chờ người dùng push. Lần này có thêm job `frontend-e2e-backend`.
+- [x] CI xanh trên GitHub (2026-11-20, cả 3 job, sau khi sửa các test phụ thuộc tốc độ máy CI).
 
 ## Lệch PRD / ghi chú
 - Toast (sonner) không có `role="status"` trên từng toast; thư viện đặt `aria-live="polite"` trên vùng chứa toast. Trình đọc màn hình đọc như nhau, nên giữ nguyên.
@@ -83,8 +85,8 @@
 - CI chậm (2026-11-20): job `frontend` đỏ ở E3 (câu lý do GraphRAG) và axe. Thử lại trên máy với CPU chậm 4 lần (CDP `Emulation.setCPUThrottlingRate`) thì axe bắt được một lỗi thật: 3 khung "đang tải" (`DebugPanel`, `ConversationPage`, `HistorySidebar`) có `aria-label` trên `div` không có `role`, nên bị `aria-prohibited-attr` ⇒ đã thêm `role="status"`, giống danh sách văn bản. E3 và cuộc hội thoại của test axe được chờ tối đa 15 s (mock tải corpus 4,9 MB). CI tải trace Playwright lên khi E2E đỏ (`actions/upload-artifact@v7`, tag đã kiểm trên GitHub).
 
 ## Vấn đề cho backend
-1. **Mock `GET /units/{id}` chỉ có unit của contract examples** (`document_service.py`, `_collect_units`), trong khi `GET /documents/{id}/outline` dựng từ cả `data/corpus/units.jsonl`. Hậu quả: mục lục liệt kê "Điều 9" nhưng mở ra 404; thẻ căn cứ không có link "Xem toàn văn Điều"; câu lý do GraphRAG hiện mã `ND332_2026.D12.K4` thay vì vị trí. Đề nghị: khi có `units.jsonl` thì phục vụ mọi unit từ file đó (như mock MSW của frontend). Sửa xong thì bỏ 2 `test.fixme` trong `e2e/answer.e2e.ts` và `e2e/documents.e2e.ts`.
-2. **Sau nginx, mọi request tới API có cùng địa chỉ nguồn** (container `web`). `REGISTER_RATE_LIMIT` (theo IP) vì vậy dùng chung cho mọi người dùng. nginx đã gửi `X-Forwarded-For`, nhưng uvicorn mặc định chỉ tin header này từ `127.0.0.1`. Đề nghị: chạy uvicorn với `--forwarded-allow-ips` là mạng compose (hoặc đặt `FORWARDED_ALLOW_IPS`), vẫn không lưu IP. Việc này quan trọng hơn khi có Cloudflare Tunnel.
+1. **Đã sửa ở backend `7c0a29a`** (chờ người dùng quyết bỏ 2 `test.fixme`). Mock `GET /units/{id}` chỉ có unit của contract examples** (`document_service.py`, `_collect_units`), trong khi `GET /documents/{id}/outline` dựng từ cả `data/corpus/units.jsonl`. Hậu quả: mục lục liệt kê "Điều 9" nhưng mở ra 404; thẻ căn cứ không có link "Xem toàn văn Điều"; câu lý do GraphRAG hiện mã `ND332_2026.D12.K4` thay vì vị trí. Đề nghị: khi có `units.jsonl` thì phục vụ mọi unit từ file đó (như mock MSW của frontend). Sửa xong thì bỏ 2 `test.fixme` trong `e2e/answer.e2e.ts` và `e2e/documents.e2e.ts`.
+2. **Đã sửa ở backend** (`docker-compose.yml` đặt `FORWARDED_ALLOW_IPS`). Sau nginx, mọi request tới API có cùng địa chỉ nguồn (container `web`). `REGISTER_RATE_LIMIT` (theo IP) vì vậy dùng chung cho mọi người dùng. nginx đã gửi `X-Forwarded-For`, nhưng uvicorn mặc định chỉ tin header này từ `127.0.0.1`. Đề nghị: chạy uvicorn với `--forwarded-allow-ips` là mạng compose (hoặc đặt `FORWARDED_ALLOW_IPS`), vẫn không lưu IP. Việc này quan trọng hơn khi có Cloudflare Tunnel.
 
 ## Sign-off
 - Người duyệt: … | Ngày: … | Ghi chú: …
