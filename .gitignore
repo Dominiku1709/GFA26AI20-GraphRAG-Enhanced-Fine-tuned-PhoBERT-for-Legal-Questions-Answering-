@@ -54,7 +54,8 @@ frontend/.next/
 frontend/.vite/
 *.tsbuildinfo
 
-# Claude Code (cấu hình cá nhân; CLAUDE.md vẫn commit)
+# Claude Code (cấu hình cá nhân và CLAUDE.md: chỉ giữ ở máy, không commit)
+/CLAUDE.md
 .claude/settings.local.json
 CLAUDE.local.md
 
