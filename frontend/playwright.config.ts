@@ -28,6 +28,7 @@ const api = {
     MOCK_SCENARIO: "answered",
     MOCK_DELAY_MIN: "2.4",
     MOCK_DELAY_MAX: "3.0",
+    CASE_ANALYSIS_ENABLED: "true", // FS6b: E18-E22 (off by default in the backend)
     REGISTER_RATE_LIMIT: "10000/minute",
     USER_LOGIN_RATE_LIMIT: "10000/minute",
     RATE_LIMIT_LOOKUP: "10000/minute",

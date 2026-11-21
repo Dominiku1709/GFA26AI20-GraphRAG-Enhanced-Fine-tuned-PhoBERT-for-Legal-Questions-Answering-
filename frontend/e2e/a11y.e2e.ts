@@ -8,13 +8,15 @@ import { ask, expect, registerUser, test, useScenario } from "./fixtures";
 const PUBLIC = ["/", "/login", "/register", "/khong-co"];
 const APP = ["/chat", "/documents", "/documents/ND332_2026", "/documents/ND332_2026/ND332_2026.D9?hl=ND332_2026.D9.K4"];
 
-// One answer of every kind the contract examples show (DoD FS5: each renders in both themes).
+// One answer of every kind the contract examples show (DoD FS5, FS6b: each renders in both themes).
 const ANSWERS = ["answered", "fallback", "refused", "partial_refusal", "llm_unavailable", "failed"];
+const CASE_ANSWERS = ["case_answered", "case_fallback", "case_out_of_scope"];
 
-/** Asks one question per kind in a new conversation; returns its path. */
-async function conversationWithEveryAnswer(page: Page): Promise<string> {
+/** Asks one question per kind in a new conversation (case answers in "Phân tích tình huống"); returns its path. */
+async function conversationWithEveryAnswer(page: Page, answers: string[], caseMode = false): Promise<string> {
   await page.goto("/chat");
-  for (const [i, scenario] of ANSWERS.entries()) {
+  if (caseMode) await page.getByRole("button", { name: "Phân tích tình huống" }).click();
+  for (const [i, scenario] of answers.entries()) {
     await useScenario(page, scenario);
     await ask(page, `Câu hỏi thử số ${i + 1}`);
     const done = page.getByRole("button", { name: /^(Câu trả lời hữu ích|Thử lại)$/ });
@@ -25,7 +27,7 @@ async function conversationWithEveryAnswer(page: Page): Promise<string> {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`axe, ${scheme}`, async ({ page }) => {
-    test.setTimeout(120_000); // 9 pages + 6 questions × (load + axe): ~25 s here, several times that on a CI runner
+    test.setTimeout(180_000); // 10 pages + 9 questions × (load + axe): ~60 s here, several times that on a CI runner
     await page.emulateMedia({ colorScheme: scheme });
     const check = async (path: string) => {
       await page.goto(path);
@@ -39,7 +41,8 @@ for (const scheme of ["light", "dark"] as const) {
     for (const path of PUBLIC) await check(path);
     await registerUser(page);
     for (const path of APP) await check(path);
-    await check(await conversationWithEveryAnswer(page));
+    await check(await conversationWithEveryAnswer(page, CASE_ANSWERS, true));
+    await check(await conversationWithEveryAnswer(page, ANSWERS));
     // Technical panel of the first answer (inline at 1440, a sheet below 1280)
     await page.getByRole("button", { name: "Chi tiết kỹ thuật" }).first().click();
     await expect(page.getByRole("heading", { name: "Phân tích câu hỏi" })).toBeVisible();

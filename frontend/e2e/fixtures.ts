@@ -25,6 +25,9 @@ const BACKEND_SCENARIOS = new Set([
   "failed",
   "busy",
   "queued",
+  "case_answered",
+  "case_fallback",
+  "case_out_of_scope",
 ]);
 const scenarioOf = new WeakMap<Page, string>();
 
