@@ -16,7 +16,8 @@ test("E14: technical panel of a fallback answer shows the first draft and its E6
   await expect(page).toHaveURL(/[?&]debug=/);
 
   const panel = page.getByRole("heading", { name: "Chi tiết kỹ thuật" }).locator("xpath=../..");
-  await expect(panel.getByRole("heading", { name: "Bản nháp đầu" })).toBeVisible();
+  // The panel is a lazy chunk (more modules since FS6b) plus a fetch: over 5 s once with 4 busy workers.
+  await expect(panel.getByRole("heading", { name: "Bản nháp đầu" })).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByText("E6", { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(/^Mô hình .+ · cấu hình/)).toBeVisible();
 
