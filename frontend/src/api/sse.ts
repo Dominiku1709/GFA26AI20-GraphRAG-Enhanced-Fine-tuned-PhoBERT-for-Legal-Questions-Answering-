@@ -4,7 +4,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { useAuthStore } from "@/stores/auth";
 
 import { toApiError } from "./errors";
-import type { AssistantMessage, Generator, SseDone, SseError, SseMessageCreated, SseStatus } from "./types";
+import type { AnswerMode, AssistantMessage, Generator, SseDone, SseError, SseMessageCreated, SseStatus } from "./types";
 
 export interface StreamHandlers {
   created: (data: SseMessageCreated) => void;
@@ -23,11 +23,12 @@ export async function streamAnswer(opts: {
   conversationId: string;
   content: string;
   generator: Generator;
+  mode: AnswerMode;
   debug: boolean;
   signal: AbortSignal;
   handlers: StreamHandlers;
 }): Promise<"ended" | "dropped"> {
-  const { conversationId, content, generator, debug, signal, handlers } = opts;
+  const { conversationId, content, generator, mode, debug, signal, handlers } = opts;
   const token = useAuthStore.getState().session?.token;
   const base = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
   let ended = false;
@@ -42,7 +43,7 @@ export async function streamAnswer(opts: {
         "X-Request-Id": crypto.randomUUID(),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: JSON.stringify({ content, generator, debug }),
+      body: JSON.stringify({ content, generator, mode, debug }),
       signal,
       openWhenHidden: true, // otherwise the library closes and re-POSTs when the tab is hidden
       async onopen(res) {

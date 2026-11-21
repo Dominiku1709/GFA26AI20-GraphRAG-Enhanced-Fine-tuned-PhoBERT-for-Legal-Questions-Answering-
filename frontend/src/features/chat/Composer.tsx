@@ -13,9 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMeta } from "@/features/system/useMeta";
+import { CASE_TEXTS } from "@/lib/caseLabels";
 import { useStreamsStore } from "@/stores/streams";
 import { cn } from "@/lib/utils";
 import { usePrefsStore } from "@/stores/prefs";
+
+import { ModeToggle, useEffectiveMode } from "./ModeToggle";
 
 const LINE_PX = 28.5; // 19 px × 1.5
 
@@ -88,6 +91,7 @@ export function Composer({
   const inputId = useId();
   const counterId = useId();
   const generator = usePrefsStore((s) => s.generator);
+  const caseMode = useEffectiveMode() === "case_analysis";
   const meta = useMeta();
   const max = meta?.limits.max_question_chars ?? 1000; // contract SendMessageRequest maxLength
   const length = value.trim().length;
@@ -137,12 +141,18 @@ export function Composer({
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={onKeyDown}
             aria-describedby={counterId}
-            placeholder={busy ? "Đang xử lý câu hỏi trước, vui lòng chờ…" : placeholder}
+            placeholder={
+              busy ? "Đang xử lý câu hỏi trước, vui lòng chờ…" : caseMode ? CASE_TEXTS.placeholder : placeholder
+            }
             disabled={busy}
             rows={2}
             className="block w-full resize-none bg-transparent text-[19px] leading-[1.5] outline-none placeholder:text-placeholder"
           />
-          <span className="flex flex-wrap items-center justify-end gap-x-3 pr-1 text-sm text-fg-muted italic">
+          {caseMode && <p className="text-sm text-fg-muted italic">{CASE_TEXTS.composerHint}</p>}
+          <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 pr-1 text-sm text-fg-muted italic">
+            <span className="mr-auto">
+              <ModeToggle disabled={busy} />
+            </span>
             {generator === "extractive" && <span>Chế độ: Trích nguyên văn</span>}
             <span id={counterId} className={cn("tabular-nums", tooLong && "font-semibold text-danger not-italic")}>
               {length} / {max} ký tự

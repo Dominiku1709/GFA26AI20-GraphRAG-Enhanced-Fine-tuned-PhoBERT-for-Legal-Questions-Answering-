@@ -1,7 +1,7 @@
 // SSE sessions per conversation (PRD_FRONTEND 10.4): a pure reducer + a store. Side effects live in features/chat/api.ts.
 import { create } from "zustand";
 
-import type { Stage } from "@/api/types";
+import type { AnswerMode, Stage } from "@/api/types";
 
 export interface StageState {
   stage: Stage;
@@ -29,11 +29,11 @@ export type StreamEvent =
   | { type: "answer" }
   | { type: "error" }
   /** Closed without `done`/`error`, or network error after the request went out. */
-  | { type: "drop"; now: number }
+  | { type: "drop"; now: number; mode: AnswerMode }
   | { type: "reset" };
 
-// FD25 (lookup mode): give up waiting 180 s + the last ETA after the stream broke.
-export const RECOVERY_BASE_S = 180;
+// FD25: give up waiting (300 s for case analysis, 180 s for lookup) + the last ETA after the stream broke.
+export const recoveryBaseSeconds = (mode: AnswerMode): number => (mode === "case_analysis" ? 300 : 180);
 
 export function streamReducer(state: ConvStream, event: StreamEvent): ConvStream {
   switch (event.type) {
@@ -75,7 +75,7 @@ export function streamReducer(state: ConvStream, event: StreamEvent): ConvStream
           phase: "recovering",
           assistantId: state.assistantId,
           progress: state.progress,
-          deadline: event.now + (RECOVERY_BASE_S + eta) * 1000,
+          deadline: event.now + (recoveryBaseSeconds(event.mode) + eta) * 1000,
         };
       }
       // No assistant id yet: nothing to poll; the caller reloads the history instead.

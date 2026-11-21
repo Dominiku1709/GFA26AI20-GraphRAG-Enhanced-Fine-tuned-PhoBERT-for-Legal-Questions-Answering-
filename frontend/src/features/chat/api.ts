@@ -7,7 +7,7 @@ import { ApiError, mapErrorToUi } from "@/api/errors";
 import { queryClient } from "@/api/queryClient";
 import { queryKeys } from "@/api/queryKeys";
 import { streamAnswer } from "@/api/sse";
-import type { AssistantMessage, Feedback, Message, MessagePage, UserMessage } from "@/api/types";
+import type { AnswerMode, AssistantMessage, Feedback, Message, MessagePage, Meta, UserMessage } from "@/api/types";
 import { usePrefsStore } from "@/stores/prefs";
 import { controllers, useStreamsStore } from "@/stores/streams";
 
@@ -75,7 +75,7 @@ export function seedEmptyHistory(conversationId: string) {
   });
 }
 
-function pendingAnswer(id: string, user: UserMessage): AssistantMessage {
+function pendingAnswer(id: string, user: UserMessage, mode: AnswerMode): AssistantMessage {
   return {
     id,
     conversation_id: user.conversation_id,
@@ -96,7 +96,7 @@ function pendingAnswer(id: string, user: UserMessage): AssistantMessage {
     feedback: null,
     error: null,
     debug: null,
-    mode: "lookup",
+    mode, // the server knows it from `pending` on (contract 5.5)
     case_analysis: null,
     created_at: new Date().toISOString(),
     completed_at: null,
@@ -118,7 +118,10 @@ const refreshLists = (conversationId: string) => {
 export async function sendQuestion(conversationId: string, content: string, notReadyRetried = false): Promise<void> {
   if (controllers.has(conversationId)) return;
   const { dispatch, lock, setReturned } = useStreamsStore.getState();
-  const { generator, debugMode } = usePrefsStore.getState();
+  const { generator, debugMode, mode: chosen, setMode } = usePrefsStore.getState();
+  // FD24: case analysis only while /meta says it is on (a stale /meta may still say so: the server answers 409).
+  const caseOn = queryClient.getQueryData<Meta>(queryKeys.meta)?.case_analysis?.enabled === true;
+  const mode: AnswerMode = chosen === "case_analysis" && caseOn ? "case_analysis" : "lookup";
   const controller = new AbortController();
   controllers.set(conversationId, controller);
   setReturned(conversationId, undefined);
@@ -139,13 +142,14 @@ export async function sendQuestion(conversationId: string, content: string, notR
       conversationId,
       content,
       generator,
+      mode,
       debug: debugMode,
       signal: controller.signal,
       handlers: {
         created: (d) => {
           assistantId = d.assistant_message_id;
           updateMessage(conversationId, tempId, () => d.user_message); // the stored, PII-masked question
-          appendNewest(conversationId, pendingAnswer(d.assistant_message_id, d.user_message));
+          appendNewest(conversationId, pendingAnswer(d.assistant_message_id, d.user_message, mode));
           dispatch(conversationId, { type: "created", assistantId: d.assistant_message_id, now: Date.now() });
           refreshLists(conversationId); // the server titles a conversation with its first question
         },
@@ -174,7 +178,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
     });
     if (result === "dropped") {
       if (assistantId) {
-        dispatch(conversationId, { type: "drop", now: Date.now() }); // ConversationPage polls the answer
+        dispatch(conversationId, { type: "drop", now: Date.now(), mode }); // ConversationPage polls the answer
       } else {
         // Broke before message.created: the server may or may not have the question.
         dispatch(conversationId, { type: "reset" });
@@ -192,6 +196,10 @@ export async function sendQuestion(conversationId: string, content: string, notR
     dispatch(conversationId, { type: "reset" });
     controllers.delete(conversationId);
     const ui = mapErrorToUi(error);
+    if (error instanceof ApiError && error.code === "MODE_UNAVAILABLE") {
+      setMode("lookup"); // FD24: back to "Tra cứu"; the question returns to the composer below
+      void queryClient.invalidateQueries({ queryKey: queryKeys.meta });
+    }
     if (ui.kind === "toast" && ui.retryOnce && !notReadyRetried) {
       toast(ui.message);
       setTimeout(() => void sendQuestion(conversationId, content, true), (ui.retryAfter ?? 5) * 1000);

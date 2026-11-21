@@ -70,6 +70,8 @@ export function mapErrorToUi(error: unknown): UiError {
       return { kind: "toast", message: "Hệ thống đang khởi động…", retryAfter, retryOnce: true };
     case "NOT_FOUND":
       return { kind: "toast", message: "Cuộc trò chuyện không còn tồn tại." };
+    case "MODE_UNAVAILABLE":
+      return { kind: "toast", message: "Chế độ phân tích tình huống đang tạm tắt." }; // FD24
     case "INVALID_STATE":
       return { kind: "toast", message: "Câu trả lời chưa hoàn tất." };
     case "UNAUTHORIZED":

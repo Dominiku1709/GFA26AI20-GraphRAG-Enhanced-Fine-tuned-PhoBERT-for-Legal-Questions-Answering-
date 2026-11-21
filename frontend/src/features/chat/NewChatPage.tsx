@@ -10,16 +10,35 @@ import { toast } from "sonner";
 
 import { mapErrorToUi } from "@/api/errors";
 import { useMeta } from "@/features/system/useMeta";
+import type { AnswerMode } from "@/api/types";
 import { formatDate, vnDay } from "@/lib/format";
+import { usePrefsStore } from "@/stores/prefs";
 
 import { startConversation } from "./api";
 import { Composer } from "./Composer";
+import { ExperimentalTag, useCaseEnabled } from "./ModeToggle";
 
-const SAMPLES = [
-  { label: "ĐỊNH NGHĨA", question: "Dữ liệu cá nhân nhạy cảm gồm những loại nào?" },
-  { label: "MỨC PHẠT", question: "Mua bán dữ liệu cá nhân trái phép bị phạt bao nhiêu tiền?" },
-  { label: "THỜI HẠN", question: "Bị lộ dữ liệu khách hàng thì phải báo cho ai trong bao lâu?" },
-  { label: "HƯỚNG DẪN THI HÀNH", question: "Hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng gồm những gì?" },
+const SAMPLES: { label: string; question: string; mode: AnswerMode }[] = [
+  { label: "ĐỊNH NGHĨA", question: "Dữ liệu cá nhân nhạy cảm gồm những loại nào?", mode: "lookup" },
+  { label: "MỨC PHẠT", question: "Mua bán dữ liệu cá nhân trái phép bị phạt bao nhiêu tiền?", mode: "lookup" },
+  { label: "THỜI HẠN", question: "Bị lộ dữ liệu khách hàng thì phải báo cho ai trong bao lâu?", mode: "lookup" },
+  {
+    label: "HƯỚNG DẪN THI HÀNH",
+    question: "Hồ sơ xin giấy phép kinh doanh sản phẩm an ninh mạng gồm những gì?",
+    mode: "lookup",
+  },
+  {
+    label: "TÌNH HUỐNG",
+    question:
+      "Ứng dụng giao đồ ăn gửi tin nhắn hỏi khách có đồng ý cho dùng dữ liệu để gửi quảng cáo không. Nhiều khách không trả lời, công ty coi như họ đã đồng ý và bắt đầu gửi quảng cáo. Làm vậy có đúng luật không?",
+    mode: "case_analysis",
+  },
+  {
+    label: "TÌNH HUỐNG",
+    question:
+      "Công ty tôi bán danh sách số điện thoại khách hàng cho đối tác với giá 50 triệu đồng, không hỏi ý kiến khách. Như vậy có vi phạm không?",
+    mode: "case_analysis",
+  },
 ];
 
 const PILL =
@@ -30,6 +49,8 @@ export default function NewChatPage() {
   const navigate = useNavigate();
   const meta = useMeta();
   const [starting, setStarting] = useState(false);
+  const caseEnabled = useCaseEnabled();
+  const setMode = usePrefsStore((s) => s.setMode);
   // FD10: the conversation is created with the first question, then the page moves to it while it streams.
   const send = async (content: string) => {
     setStarting(true);
@@ -72,16 +93,22 @@ export default function NewChatPage() {
             </Link>
           </div>
 
-          <ul className="mt-6 grid w-full grid-cols-1 gap-4 text-left sm:grid-cols-2">
-            {SAMPLES.map((s) => (
-              <li key={s.label}>
+          <ul className="mt-6 grid w-full grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
+            {SAMPLES.filter((s) => s.mode === "lookup" || caseEnabled).map((s) => (
+              <li key={s.question}>
                 <button
                   type="button"
                   disabled={starting}
-                  onClick={() => void send(s.question)}
+                  onClick={() => {
+                    setMode(s.mode); // a case card switches to "Phân tích tình huống" first (9.4)
+                    void send(s.question);
+                  }}
                   className="flex h-full w-full flex-col gap-1.5 border border-t-[3px] border-border border-t-gold bg-surface px-5 pt-4 pb-5 text-left hover:bg-surface-2"
                 >
-                  <span className="group-label text-gold-strong">{s.label}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="group-label text-gold-strong">{s.label}</span>
+                    {s.mode === "case_analysis" && <ExperimentalTag />}
+                  </span>
                   <span className="text-lg leading-snug">{s.question}</span>
                 </button>
               </li>

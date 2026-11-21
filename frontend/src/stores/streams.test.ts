@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Stage } from "@/api/types";
 
-import { type ConvStream, IDLE, RECOVERY_BASE_S, streamReducer, type StreamEvent } from "./streams";
+import { type ConvStream, IDLE, streamReducer, type StreamEvent } from "./streams";
 
 const run = (events: StreamEvent[], from: ConvStream = IDLE) => events.reduce(streamReducer, from);
 const status = (stage: Stage, extra: Partial<Extract<StreamEvent, { type: "status" }>> = {}): StreamEvent => ({
@@ -51,17 +51,20 @@ describe("streamReducer (PRD_FRONTEND 10.4)", () => {
     expect(s).toEqual(IDLE);
   });
 
-  it("drop after message.created ⇒ recovering until 180 s + last ETA (FD25)", () => {
+  it.each([
+    ["lookup", 180],
+    ["case_analysis", 300],
+  ] as const)("drop after message.created (%s) ⇒ recovering until %i s + last ETA (FD25)", (mode, base) => {
     const s = run([
       { type: "send", now: 0 },
       { type: "created", assistantId: "a1", now: 0 },
       status("queued", { queuePosition: 1, etaSeconds: 15 }),
-      { type: "drop", now: 10_000 },
+      { type: "drop", now: 10_000, mode },
     ]);
     expect(s).toMatchObject({
       phase: "recovering",
       assistantId: "a1",
-      deadline: 10_000 + (RECOVERY_BASE_S + 15) * 1000,
+      deadline: 10_000 + (base + 15) * 1000,
     });
   });
 
@@ -69,7 +72,7 @@ describe("streamReducer (PRD_FRONTEND 10.4)", () => {
     expect(
       run([
         { type: "send", now: 0 },
-        { type: "drop", now: 1 },
+        { type: "drop", now: 1, mode: "lookup" },
       ]),
     ).toEqual(IDLE);
   });
@@ -77,6 +80,6 @@ describe("streamReducer (PRD_FRONTEND 10.4)", () => {
   it("ignores events that do not fit the phase", () => {
     expect(run([status("retrieving")])).toEqual(IDLE);
     expect(run([{ type: "created", assistantId: "a1", now: 0 }])).toEqual(IDLE);
-    expect(run([{ type: "drop", now: 0 }])).toEqual(IDLE);
+    expect(run([{ type: "drop", now: 0, mode: "lookup" }])).toEqual(IDLE);
   });
 });

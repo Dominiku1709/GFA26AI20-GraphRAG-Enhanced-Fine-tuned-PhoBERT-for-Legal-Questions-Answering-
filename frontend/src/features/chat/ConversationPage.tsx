@@ -16,7 +16,7 @@ import {
   type ConvStream,
   IDLE,
   keepStream,
-  RECOVERY_BASE_S,
+  recoveryBaseSeconds,
   type StageState,
   useStreamsStore,
 } from "@/stores/streams";
@@ -35,7 +35,10 @@ const isPending = (m: Message): m is AssistantMessageT => m.role === "assistant"
  * when a conversation is reopened while an answer is still being made. Gives up at the FD25 deadline.
  */
 function useRecovery(conversationId: string, messages: Message[], stream: ConvStream) {
-  const pendingIds = messages.filter(isPending).map((m) => m.id);
+  const pending = messages.filter(isPending);
+  const pendingIds = pending.map((m) => m.id);
+  // An answer found pending on reload: the longest limit of the modes waiting (FD25).
+  const baseS = Math.max(0, ...pending.map((m) => recoveryBaseSeconds(m.mode)));
   const live = stream.phase === "sending" || stream.phase === "streaming";
   const deadline = stream.phase === "recovering" ? stream.deadline : null;
   const [round, setRound] = useState(0);
@@ -45,7 +48,7 @@ function useRecovery(conversationId: string, messages: Message[], stream: ConvSt
 
   useEffect(() => {
     if (live || !key) return;
-    const until = deadline ?? Date.now() + RECOVERY_BASE_S * 1000;
+    const until = deadline ?? Date.now() + baseS * 1000;
     const timer = setInterval(async () => {
       if (Date.now() > until) {
         clearInterval(timer);
@@ -65,7 +68,7 @@ function useRecovery(conversationId: string, messages: Message[], stream: ConvSt
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [conversationId, live, key, deadline, run]);
+  }, [conversationId, live, key, deadline, run, baseS]);
 
   return { timedOut: key !== "" && expired === run, retry: () => setRound((r) => r + 1) };
 }
