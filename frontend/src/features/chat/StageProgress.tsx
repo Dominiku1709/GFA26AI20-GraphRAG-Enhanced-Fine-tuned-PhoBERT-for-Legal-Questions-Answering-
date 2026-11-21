@@ -1,10 +1,13 @@
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { Stage } from "@/api/types";
+import type { AnswerMode, Stage } from "@/api/types";
+import { CASE_PROGRESS_STEPS, CASE_STAGE_LABELS, CASE_TEXTS } from "@/lib/caseLabels";
 import { PROGRESS_STEPS, STAGE_LABELS } from "@/lib/labels";
 import type { StageState } from "@/stores/streams";
 import { cn } from "@/lib/utils";
+
+import { ExperimentalTag } from "./ModeToggle";
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
@@ -16,21 +19,24 @@ function useNow() {
 }
 
 /** Steps order index; regenerating goes back to "generating", fallback sits after verifying. */
-function stepIndex(stage: Stage): number {
-  if (stage === "regenerating") return 3;
-  if (stage === "fallback") return 5;
-  return PROGRESS_STEPS.findIndex((s) => s.stage === stage);
+function stepIndex(steps: typeof PROGRESS_STEPS, stage: Stage): number {
+  if (stage === "regenerating") return steps.findIndex((s) => s.stage === "generating");
+  if (stage === "fallback") return steps.length;
+  return steps.findIndex((s) => s.stage === stage);
 }
 
 function Diamond({ filled }: { filled: boolean }) {
   return <span className={cn("size-[9px] rotate-45", filled ? "bg-accent" : "border-[1.5px] border-disabled-fg")} />;
 }
 
-/** PRD_FRONTEND 9.5.1. */
-export function StageProgress({ state }: { state: StageState }) {
+/** PRD_FRONTEND 9.5.1; `mode` comes from the answer itself (known while pending), not from the switch. */
+export function StageProgress({ state, mode = "lookup" }: { state: StageState; mode?: AnswerMode }) {
   const now = useNow();
   const elapsed = Math.max(0, Math.floor((now - state.startedAt) / 1000));
-  const current = stepIndex(state.stage);
+  const isCase = mode === "case_analysis";
+  const steps = isCase ? CASE_PROGRESS_STEPS : PROGRESS_STEPS;
+  const label = (isCase && CASE_STAGE_LABELS[state.stage]) || STAGE_LABELS[state.stage];
+  const current = stepIndex(steps, state.stage);
   const queued = state.stage === "queued";
   // Counts down from when the ETA arrived; reaching 0 is not an error, just "sắp tới lượt…" (9.5.1).
   const eta =
@@ -44,8 +50,9 @@ export function StageProgress({ state }: { state: StageState }) {
           className="size-[18px] shrink-0 animate-spin rounded-full border-[2.5px] border-accent-soft border-t-accent motion-reduce:m-1 motion-reduce:size-2.5 motion-reduce:border-0 motion-reduce:bg-accent"
         />
         <span className="font-display text-2xl font-semibold" aria-live="polite">
-          {STAGE_LABELS[state.stage]}
+          {label}
         </span>
+        {isCase && <ExperimentalTag />}
         <span className="ml-auto text-base text-fg-muted italic tabular-nums">{elapsed} giây</span>
       </div>
 
@@ -57,7 +64,7 @@ export function StageProgress({ state }: { state: StageState }) {
         </p>
       ) : (
         <ol className="flex flex-col gap-2.5 text-[17px]">
-          {PROGRESS_STEPS.map((step, i) => {
+          {steps.map((step, i) => {
             const done = i < current;
             const now = i === current;
             return (
@@ -83,14 +90,18 @@ export function StageProgress({ state }: { state: StageState }) {
 
       {(state.stage === "regenerating" || state.regenerated) && (
         <p className="border border-warn-border bg-warn-soft px-3 py-2 text-[15px] text-warn-fg">
-          Trích dẫn chưa đạt, đang soạn lại…
+          {isCase ? CASE_STAGE_LABELS.regenerating : STAGE_LABELS.regenerating}
         </p>
       )}
       {state.stage === "fallback" && (
-        <p className="border bg-surface-3 px-3 py-2 text-[15px] text-fg-2">Chuyển sang trích nguyên văn điều luật…</p>
+        <p className="border bg-surface-3 px-3 py-2 text-[15px] text-fg-2">
+          {isCase ? CASE_STAGE_LABELS.fallback : STAGE_LABELS.fallback}
+        </p>
       )}
       <p className="border-t pt-3 text-base leading-normal text-fg-muted italic">
-        Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây.
+        {isCase
+          ? CASE_TEXTS.progressFooter
+          : "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây."}
       </p>
     </div>
   );

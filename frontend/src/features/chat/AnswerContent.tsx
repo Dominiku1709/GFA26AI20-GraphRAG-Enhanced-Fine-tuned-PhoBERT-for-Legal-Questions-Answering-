@@ -36,6 +36,19 @@ function CitationChip({ messageId, citation, index }: { messageId: string; citat
   );
 }
 
+/** One line of text with its citation chips (IRAC rules, conditions, conclusion: PRD_FRONTEND 9.5.5). FD6: no HTML. */
+export function CitedText({ messageId, text, citations }: { messageId: string; text: string; citations: Citation[] }) {
+  const byId = new Map(citations.map((c) => [c.id, c]));
+  return parseCitations(
+    text,
+    citations.map((c) => c.id),
+  ).map((seg, i) => {
+    if (seg.type === "text") return <Fragment key={i}>{seg.value}</Fragment>;
+    const c = byId.get(seg.id);
+    return c && <CitationChip key={i} messageId={messageId} citation={c} index={seg.index} />;
+  });
+}
+
 // FD27: words appear one by one, ~14 a second, but a long answer never takes more than 12 s.
 // Safe to tune by hand; the FD27 E2E test allows typing of up to ~25 s.
 const MS_PER_WORD = 70;

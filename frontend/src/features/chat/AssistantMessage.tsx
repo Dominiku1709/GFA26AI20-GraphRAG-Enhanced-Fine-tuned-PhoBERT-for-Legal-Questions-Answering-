@@ -1,18 +1,21 @@
 import { AlertTriangle, Check, RotateCcw, Zap } from "lucide-react";
-import { memo, type ReactNode, useCallback, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
 
 import type { AssistantMessage as AssistantMessageT } from "@/api/types";
 import { BRAND_NAME } from "@/components/brand/brand";
 import { Logo } from "@/components/brand/Logo";
 import { useMeta } from "@/features/system/useMeta";
+import { CASE_TEXTS } from "@/lib/caseLabels";
 import { formatSeconds } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { StageState } from "@/stores/streams";
 
 import { AnswerContent } from "./AnswerContent";
 import { liveAnswers } from "./api";
+import { CaseAnalysisCard, CaseLabelBadge } from "./CaseAnalysisCard";
 import { CitationCard } from "./CitationCard";
 import { FeedbackBar } from "./FeedbackBar";
+import { ExperimentalTag } from "./ModeToggle";
 import { StageProgress } from "./StageProgress";
 
 type Tone = "success" | "neutral" | "warn";
@@ -31,15 +34,20 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
-/** "ollama:qwen3.5:4b" → "Qwen3.5-4B". */
+/** "ollama:qwen3.5:4b" → "Qwen3.5-4B"; "extractive" (no LLM call) → "Trích nguyên văn". */
 function modelLabel(model: string): string {
+  if (model === "extractive") return "Trích nguyên văn";
   const [name = model, size] = model.replace(/^ollama:/, "").split(":");
   const pretty = name.charAt(0).toUpperCase() + name.slice(1);
   return size ? `${pretty}-${size.toUpperCase()}` : pretty;
 }
 
+/** Case analysis answer (contract 5.5); small talk stays a plain message in both modes. */
+const isCaseAnswer = (msg: AssistantMessageT) => msg.mode === "case_analysis" && msg.status !== "chitchat";
+
 function StatusBadges({ msg }: { msg: AssistantMessageT }) {
   if (msg.state !== "completed") return null;
+  const isCase = isCaseAnswer(msg);
   return (
     <>
       {msg.status === "answered" && (
@@ -48,9 +56,13 @@ function StatusBadges({ msg }: { msg: AssistantMessageT }) {
           Đã kiểm tra trích dẫn
         </Badge>
       )}
-      {msg.status === "fallback" && <Badge tone="neutral">Trích nguyên văn</Badge>}
+      {msg.status === "fallback" && (
+        <Badge tone="neutral">{isCase ? CASE_TEXTS.fallbackStatus : "Trích nguyên văn"}</Badge>
+      )}
       {msg.status === "refused" && <Badge tone="neutral">Không tìm thấy căn cứ</Badge>}
       {msg.partial_refusal && <Badge tone="warn">Trả lời một phần</Badge>}
+      {isCase && msg.case_analysis && <CaseLabelBadge label={msg.case_analysis.label} />}
+      {isCase && <ExperimentalTag />}
     </>
   );
 }
@@ -66,6 +78,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   onRetry?: () => void;
 }) {
   const meta = useMeta();
+  const isCase = isCaseAnswer(msg);
+  const caseCard = isCase && msg.state === "completed" ? msg.case_analysis : null;
+  const missingCard = isCase && msg.state === "completed" && !msg.case_analysis;
+  useEffect(() => {
+    // 9.5.5: not expected from a server that follows the contract; `content` is shown instead.
+    if (missingCard) console.warn("case_analysis is null for a case answer", msg.id);
+  }, [missingCard, msg.id]);
   // FD27: type out only a new answer (pending when first shown, or just received); history and reduced motion
   // show it whole.
   const [arrived] = useState(() => msg.state === "pending" || liveAnswers.has(msg.id));
@@ -75,7 +94,11 @@ export const AssistantMessage = memo(function AssistantMessage({
     setTyped(true);
   }, [msg.id]);
   const typing =
-    arrived && !typed && msg.state === "completed" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    arrived &&
+    !typed &&
+    msg.state === "completed" &&
+    !caseCard && // the IRAC card is shown whole
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Small talk (contract 5.1): a plain message, no status line.
   const sub =
     msg.state === "completed" && msg.status !== "chitchat"
@@ -108,7 +131,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           )}
         </header>
 
-        {msg.state === "pending" && stage && <StageProgress state={stage} />}
+        {msg.state === "pending" && stage && <StageProgress state={stage} mode={msg.mode} />}
 
         {msg.state === "failed" && (
           <div
@@ -142,7 +165,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 </div>
               </div>
             )}
-            {msg.status === "fallback" && msg.system_warnings.length === 0 && (
+            {msg.status === "fallback" && !isCase && msg.system_warnings.length === 0 && (
               <p className="border bg-surface-3 px-4 py-3 text-base text-fg-2 italic">
                 {msg.generator === "extractive"
                   ? "Bạn đã chọn chế độ trích nguyên văn."
@@ -155,14 +178,18 @@ export const AssistantMessage = memo(function AssistantMessage({
               </p>
             )}
 
-            <AnswerContent
-              messageId={msg.id}
-              content={msg.content ?? ""}
-              citations={msg.citations}
-              disclaimer={meta?.texts.disclaimer ?? ""}
-              typing={typing}
-              onTyped={finishTyping}
-            />
+            {caseCard ? (
+              <CaseAnalysisCard msg={msg} analysis={caseCard} />
+            ) : (
+              <AnswerContent
+                messageId={msg.id}
+                content={msg.content ?? ""}
+                citations={msg.citations}
+                disclaimer={meta?.texts.disclaimer ?? ""}
+                typing={typing}
+                onTyped={finishTyping}
+              />
+            )}
 
             {!typing && msg.status !== "refused" && msg.citations.length > 0 && (
               <section aria-label="Căn cứ pháp lý" className="mt-1.5 flex flex-col gap-3">
