@@ -1,4 +1,4 @@
-# FS6b — Chế độ phân tích tình huống, thử nghiệm (2026-11-21) — đang kiểm tra
+# FS6b — Chế độ phân tích tình huống, thử nghiệm (2026-11-21) — XONG, chờ sign-off
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.4) mục 13 (FS6b), 9.4, 9.5.1, 9.5.5, 9.6, 9.8, 10.9.4–10.9.5, 12.2 (E18–E22), phụ lục B.2, FD21–FD26; contract v2.2.0 mục 5.5. Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -41,9 +41,14 @@
 - MSW: `case_fallback` / `case_out_of_scope` không có file SSE thật, dùng các bước của `sse_case_answered.txt` (ngoài phạm vi: rút gọn). Khoảng chờ sau `generating` vẫn 2–4 s như tra cứu (PRD ghi 4–8 s), để E2E không chậm thêm.
 - PRD 9.8 ghi "Câu {sentence_index}" cho lỗi trong thẻ tình huống; dữ liệu thật có `sentence_index = 0` (câu đầu của phần), nên panel hiện "Câu 0". Giữ đúng chữ PRD.
 
+## Sửa trong lúc kiểm tra
+- **E14 hỏng 1 lần ở 1024 px khi chạy cả bộ** (4 luồng): panel kỹ thuật là chunk tải muộn, FS6b thêm vài module nên lần mở đầu trên server dev chậm hơn 5 s. Chạy riêng qua 15/15. Đã nới thời gian chờ bước đầu sau khi mở panel lên 15 s.
+
 ## Mốc cứng sau FS6b
 UI hoàn tất với MSW. Không làm thêm tính năng UI ngoài PRD.
 
 ## Kiểm tra cuối phiên (2026-11-21)
 - lint, typecheck, prettier, unit test (69): qua.
 - E2E `case.e2e.ts`: 15/15 (5 test × 3 khổ). axe (có thêm câu trả lời tình huống) ở 390 và 1440: qua.
+- E2E cả bộ, MSW (4 luồng): 107 qua, 1 hỏng (E14 ở 1024, xem trên; đã sửa, chạy lại qua). Backend mock (2 luồng như CI, `CASE_ANALYSIS_ENABLED=true`): 93 qua, 15 bỏ qua (kịch bản chỉ có ở MSW, gồm E21); E3 và E15 đã chạy với backend sau khi bỏ `test.fixme`.
+- **Chạy thật** (Docker + nginx, `QA_MODE=real`, Ollama `qwen3.5:4b`, `/meta.case_analysis.enabled = true`): bấm thẻ mẫu "Công ty tôi bán danh sách số điện thoại…" ⇒ công tắc chuyển sang tình huống rồi gửi. Bước hiện: trích tình tiết (1 s) → tìm điều luật (15 s) → phân tích IRAC (18 s) → kiểm tra trích dẫn (39 s). Kết quả: `answered`, "Đã kiểm tra trích dẫn" + nhãn "Cần thêm thông tin" + "Thử nghiệm", "Qwen3.5-4B · 38,6 giây"; thẻ IRAC đủ Vấn đề / Quy định / Áp dụng (4 dòng) / Kết luận / Cần làm rõ thêm, 10 chip, 5 thẻ căn cứ (1 "Đính kèm theo quy tắc"). Panel: "Lần gọi LLM" 2, "Tình tiết đã nhận diện", "Kiểm tra phân tích". Console sạch (không lỗi, không cảnh báo, không vi phạm CSP).
