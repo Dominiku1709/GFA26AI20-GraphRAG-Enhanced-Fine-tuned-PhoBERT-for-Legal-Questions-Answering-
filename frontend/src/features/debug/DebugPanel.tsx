@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import type { CheckIssue, CitationCheck, ContextItem } from "@/api/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,45 +7,12 @@ import { useDebugMessage } from "@/features/chat/api";
 import { LoadError } from "@/features/system/LoadError";
 import { useMeta } from "@/features/system/useMeta";
 import { formatDate, formatInt, formatMs, formatScore, formatSecondsShort } from "@/lib/format";
-import { CHECK_LABELS, QUESTION_TYPE_LABELS, SOURCE_LABELS } from "@/lib/labels";
+import { QUESTION_TYPE_LABELS, SOURCE_LABELS } from "@/lib/labels";
 import { reasonSentence } from "@/lib/reason";
 import { cn } from "@/lib/utils";
 
-function Section({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2.5">
-        <h3 className="flex-1 font-display text-[22px] font-bold">{title}</h3>
-        {badge}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 border bg-surface px-3 py-2.5">
-      <span className="text-sm text-fg-muted italic">{label}</span>
-      <span className="font-display text-2xl font-bold tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-function PassBadge({ passed }: { passed: boolean }) {
-  return (
-    <span
-      className={cn(
-        "border px-2.5 py-px text-sm font-semibold",
-        passed
-          ? "border-success-border bg-success-soft text-success"
-          : "border-danger-border bg-danger-soft text-danger",
-      )}
-    >
-      {passed ? CHECK_LABELS.passed : CHECK_LABELS.failed}
-    </span>
-  );
-}
+import { CaseCheckSection, CaseFactsTable } from "./CaseCheckSection";
+import { DL, DT, PassBadge, Section, Tile } from "./parts";
 
 function Issues({ check }: { check: CitationCheck }) {
   const row = (issue: CheckIssue, error: boolean, key: number) => (
@@ -99,9 +66,6 @@ function ContextRow({ item, n, locate }: { item: ContextItem; n: number; locate:
   );
 }
 
-const DL = "grid grid-cols-[140px_minmax(0,1fr)] gap-x-3 gap-y-2 text-base";
-const DT = "text-fg-muted italic";
-
 /** PRD_FRONTEND 9.8. Lazy-loaded chunk. */
 export default function DebugPanel({
   conversationId,
@@ -117,6 +81,7 @@ export default function DebugPanel({
   const msg = query.data?.role === "assistant" ? query.data : undefined;
   const debug = msg?.debug;
   const timings = msg?.timings_ms;
+  const caseAnalysis = msg?.mode === "case_analysis" ? msg.case_analysis : null; // 9.8 case mode
   // Seeds of graph items are usually in the context too; otherwise the reason shows the raw id.
   const where = new Map(debug?.context.map((c) => [c.id, c.location]));
 
@@ -157,6 +122,7 @@ export default function DebugPanel({
             <Tile label="Token vào" value={msg.usage ? formatInt(msg.usage.prompt_tokens) : "—"} />
             <Tile label="Token ra" value={msg.usage ? formatInt(msg.usage.completion_tokens) : "—"} />
             <Tile label="Dự phòng" value={debug.fallback ? "Có" : "Không"} />
+            {caseAnalysis && <Tile label="Lần gọi LLM" value={msg.usage ? String(msg.usage.llm_calls) : "—"} />}
             {timings && timings.queue_wait > 0 && (
               <Tile label="Chờ hàng đợi" value={formatSecondsShort(timings.queue_wait)} />
             )}
@@ -193,6 +159,13 @@ export default function DebugPanel({
               ))}
             </ol>
           </Section>
+
+          {caseAnalysis && (
+            <>
+              <CaseFactsTable facts={caseAnalysis.facts} />
+              <CaseCheckSection check={caseAnalysis.check} />
+            </>
+          )}
 
           {debug.first_draft && (
             <Section title="Bản nháp đầu" badge={<PassBadge passed={debug.first_draft.check.passed} />}>
