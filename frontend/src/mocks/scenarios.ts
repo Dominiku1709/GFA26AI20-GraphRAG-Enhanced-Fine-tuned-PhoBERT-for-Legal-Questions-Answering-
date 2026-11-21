@@ -14,6 +14,12 @@ export const SCENARIOS = [
   "queued",
   "drop",
   "random",
+  // case analysis (10.9.4): used by questions sent with mode = case_analysis
+  "case_answered",
+  "case_fallback",
+  "case_out_of_scope",
+  "case_disabled",
+  "case_rate_limited",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 

@@ -3,6 +3,7 @@ import { delay, http, HttpResponse, type PathParams } from "msw";
 
 import type {
   AdminToken,
+  AnswerMode,
   AssistantMessage,
   AuthToken,
   Conversation,
@@ -19,7 +20,7 @@ import type {
 
 import { type ConversationRow, db, maskPii, type MockUser, save, type Session } from "./db";
 import { errorMessages, examples, sseText } from "./fixtures";
-import { currentScenario, isSmallTalk, noDelay, resolveScenario } from "./scenarios";
+import { currentScenario, isSmallTalk, noDelay, resolveScenario, type Scenario } from "./scenarios";
 import { type Frame, isStage, parseSse, type Step, sseStream } from "./sse";
 
 const API = "*/api/v1";
@@ -34,6 +35,7 @@ const MSG_DOCUMENT_NOT_FOUND = "Không tìm thấy văn bản hoặc văn bản 
 const MSG_NOT_FOUND = "Không tìm thấy tài nguyên yêu cầu.";
 const MSG_INPUT_EMPTY = "Câu hỏi không được để trống.";
 const MSG_INTERNAL = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.";
+const MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa được bật."; // backend qa_service.py
 
 // ---------------------------------------------------------------- helpers
 
@@ -176,7 +178,7 @@ function storeMessage(message: AssistantMessage): void {
   save();
 }
 
-function pendingAnswer(conversationId: string, replyTo: string): AssistantMessage {
+function pendingAnswer(conversationId: string, replyTo: string, mode: AnswerMode): AssistantMessage {
   return {
     id: uuid(),
     conversation_id: conversationId,
@@ -197,7 +199,7 @@ function pendingAnswer(conversationId: string, replyTo: string): AssistantMessag
     feedback: null,
     error: null,
     debug: null,
-    mode: "lookup",
+    mode,
     case_analysis: null,
     created_at: now(),
     completed_at: null,
@@ -215,6 +217,7 @@ function finalAnswer(example: AssistantMessage, pending: AssistantMessage): Assi
     created_at: pending.created_at,
     completed_at: example.completed_at === null ? null : now(),
     feedback: null,
+    mode: pending.mode, // small talk keeps the mode it was asked in (backend qa_service)
     // Examples without debug borrow the fallback one (PRD_FRONTEND 10.9.5); small talk has none (contract 5.1).
     debug: completed && example.status !== "chitchat" ? (example.debug ?? examples.fallbackDebug.debug) : null,
   };
@@ -230,8 +233,25 @@ const EXAMPLE_OF = {
   partial_refusal: examples.partialRefusal,
   llm_unavailable: examples.llmUnavailable,
   failed: examples.failed,
+  case_answered: examples.caseAnswered,
+  case_fallback: examples.caseFallback,
+  case_out_of_scope: examples.caseOutOfScope,
   chitchat: examples.chitchat, // not a scenario: chosen by the question itself
 } as const;
+
+type Resolved = Exclude<Scenario, "random">;
+type Answering = Exclude<Resolved, "case_disabled" | "case_rate_limited">;
+
+/**
+ * The scenario that answers a question in `mode` (10.9.4): case_* only for case analysis, any other scenario there ⇒
+ * case_answered (case_fallback with `extractive`, like the backend mock); errors and limits apply to both modes.
+ */
+function scenarioForMode(s: Resolved, mode: AnswerMode, generator: unknown): Answering {
+  if (s === "case_disabled" || s === "case_rate_limited") return mode === "lookup" ? "answered" : "case_answered";
+  if (mode === "lookup") return s.startsWith("case_") ? "answered" : s;
+  if (["case_fallback", "case_out_of_scope", "failed", "busy", "rate_limited", "not_ready"].includes(s)) return s;
+  return generator === "extractive" ? "case_fallback" : "case_answered";
+}
 
 type AnswerScenario = keyof typeof EXAMPLE_OF;
 
@@ -249,7 +269,9 @@ function streamSteps(
         ? sseText.error
         : scenario === "chitchat"
           ? sseText.chitchat
-          : sseText.answered;
+          : scenario.startsWith("case_")
+            ? sseText.caseAnswered // case_fallback / case_out_of_scope have no recorded stream: same stages
+            : sseText.answered;
   let steps: Step[] = parseSse(source).map((frame): Step => {
     if ("ping" in frame || frame.event === "status") return { frame };
     switch (frame.event) {
@@ -268,11 +290,12 @@ function streamSteps(
     }
   });
   const queued = (frame: Frame) => isStage(frame, "queued");
-  if (scenario === "refused") {
+  if (scenario === "refused" || scenario === "case_out_of_scope") {
     // Short chain: the engine refuses right after retrieval.
     steps = steps.filter(
       ({ frame }) =>
-        !("ping" in frame) && (frame.event !== "status" || ["analyzing", "retrieving"].some((s) => isStage(frame, s))),
+        !("ping" in frame) &&
+        (frame.event !== "status" || ["analyzing", "extracting_facts", "retrieving"].some((s) => isStage(frame, s))),
     );
   } else if (scenario === "queued") {
     const status = (position: number, eta: number): Step => ({
@@ -314,7 +337,11 @@ export const handlers = [
   }),
   http.get(`${API}/meta`, async () => {
     await latency();
-    return ok({ ...examples.meta, qa_mode: "mock" });
+    const caseAnalysis = examples.meta.case_analysis && {
+      ...examples.meta.case_analysis,
+      enabled: currentScenario() !== "case_disabled", // FD24
+    };
+    return ok({ ...examples.meta, qa_mode: "mock", case_analysis: caseAnalysis });
   }),
 
   // 3–5 user accounts (contract 7.1)
@@ -482,6 +509,19 @@ export const handlers = [
       if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
       const body = await readBody(request);
       if (typeof body?.content !== "string") return invalid(["body", "content"], "Field required");
+      if (body.mode !== undefined && body.mode !== "lookup" && body.mode !== "case_analysis")
+        return invalid(["body", "mode"], "mode must be lookup or case_analysis");
+      const mode: AnswerMode = body.mode === "case_analysis" ? "case_analysis" : "lookup";
+      const picked = resolveScenario(currentScenario());
+      // Contract 8.18: checked before anything else (after the conversation).
+      if (mode === "case_analysis" && picked === "case_disabled")
+        return fail(409, "MODE_UNAVAILABLE", { message: MSG_MODE_UNAVAILABLE });
+      if (mode === "case_analysis" && picked === "case_rate_limited")
+        return fail(429, "RATE_LIMITED", {
+          retryAfter: 20,
+          message: "Bạn gửi quá nhiều câu hỏi. Vui lòng thử lại sau 20 giây.",
+        });
+      const scenario = scenarioForMode(picked, mode, body.generator);
       const content = body.content.trim();
       if (!content) return fail(422, "INPUT_EMPTY", { message: MSG_INPUT_EMPTY });
       if (body.content.length > MAX_QUESTION)
@@ -495,7 +535,6 @@ export const handlers = [
 
       // Small talk (contract rule 8.17): after the rate limit, but no queue, engine or scenario answer.
       const smallTalk = isSmallTalk(content);
-      const scenario = resolveScenario(currentScenario());
       const chosen = smallTalk && scenario !== "rate_limited" ? "chitchat" : scenario;
       if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8, eta_seconds: 135 } });
       if (chosen === "rate_limited")
@@ -517,7 +556,7 @@ export const handlers = [
         content: maskPii(content),
         created_at: now(),
       };
-      const pending = pendingAnswer(row.id, userMessage.id);
+      const pending = pendingAnswer(row.id, userMessage.id, mode);
       db.messages.push(userMessage, pending);
       row.title ??= userMessage.content.slice(0, 60);
       row.updated_at = userMessage.created_at;
