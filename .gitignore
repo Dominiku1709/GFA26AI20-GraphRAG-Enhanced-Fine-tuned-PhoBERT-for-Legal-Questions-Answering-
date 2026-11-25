@@ -59,6 +59,12 @@ frontend/.vite/
 .claude/settings.local.json
 CLAUDE.local.md
 
+# Report drafts and team Word files (local only)
+docs/writting/
+docs/fix/
+/*.docx
+~$*
+
 # IDE / OS
 .vscode/
 .idea/
