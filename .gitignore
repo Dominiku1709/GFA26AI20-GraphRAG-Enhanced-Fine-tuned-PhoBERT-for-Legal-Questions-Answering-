@@ -22,6 +22,8 @@ build/
 artifacts/*
 !artifacts/README.md
 !artifacts/manifest.json
+# Gói yêu cầu gửi thành viên nhóm (dữ liệu chấm, tin nhắn): chỉ giữ ở máy
+artifacts/team_requests/
 
 # Dữ liệu chạy / log
 logs/
