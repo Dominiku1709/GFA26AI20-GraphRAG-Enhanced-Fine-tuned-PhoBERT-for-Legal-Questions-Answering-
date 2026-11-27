@@ -43,6 +43,9 @@ backup*.sql
 # File JSON của export_answers / batch_ask (câu hỏi + tên tài khoản, PRD D32)
 /runs/
 
+# Dữ liệu gốc chưa xử lý (chỉ giữ ở máy)
+/data/raw/
+
 # Docker volumes (nếu bind mount cục bộ)
 .docker-data/
 
