@@ -67,6 +67,8 @@ CLAUDE.local.md
 # Report drafts and team Word files (local only)
 docs/writting/
 docs/fix/
+# QA set provenance notes (mention test-set hashes and review process): local only
+docs/qa_sets/
 /*.docx
 ~$*
 
