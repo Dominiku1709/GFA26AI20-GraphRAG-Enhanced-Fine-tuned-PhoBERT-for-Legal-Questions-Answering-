@@ -1,8 +1,8 @@
-# API Contract v2.2.0 — GraphRAG-PhoBERT-LegalQA
+# API Contract v2.3.0 — GraphRAG-PhoBERT-LegalQA
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | 2.2.0 (2026-11-19): thêm chế độ **phân tích tình huống** (`mode = case_analysis`, thử nghiệm), tương thích ngược. Bản trước: 2.1.0 (2026-11-18), câu xã giao `chitchat`; 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
+| Phiên bản contract | 2.3.0 (2026-12-14): thêm **tệp đính kèm** (ảnh / PDF) và chế độ **kiểm tra văn bản** (`mode = doc_check`), thử nghiệm, chỉ thêm, tương thích ngược. Bản trước: 2.2.0 (2026-11-19), chế độ **phân tích tình huống** (`mode = case_analysis`, thử nghiệm); 2.1.0 (2026-11-18), câu xã giao `chitchat`; 2.0.0 (2026-11-06), **breaking change**: tài khoản người dùng + JWT thay `X-Client-Id`. Bản trước: 1.1.0 (2026-11-05), 1.0.0 (2026-11-04). Xem mục 12 |
 | Nguồn chuẩn | `contract/openapi.yaml` (OpenAPI 3.1) |
 | Ví dụ | `contract/examples/` — mọi file đã được kiểm khớp schema (`validate_examples.py`) |
 | Thay thế | PRD mục 10 (PRD giờ chỉ trỏ về đây) |
@@ -38,17 +38,17 @@ Thuật ngữ: *codegen* = sinh code tự động từ đặc tả. Tương tự
 | Admin | Header `Authorization: Bearer <access_token>` (scheme `AdminBearer`, token riêng) cho `/admin/*` (trừ `/admin/login`) |
 | Truy vết | Response luôn có `X-Request-Id`; frontend có thể gửi kèm để gom log |
 | Thời gian | ISO 8601 UTC (`2026-10-01T09:01:10.823Z`); ngày thuần là `YYYY-MM-DD` |
-| Id | UUID (hội thoại, tin nhắn); mã đơn vị luật dạng `ND332_2026.D9.K5` |
+| Id | UUID (hội thoại, tin nhắn, tệp đính kèm); mã đơn vị luật dạng `ND332_2026.D9.K5`; mã đoạn chữ của tệp dạng `F1.P2.C3` (v2.3.0) |
 | Trường | **Luôn có mặt đủ trường**; không có giá trị thì là `null` (không bỏ trường). Không có trường lạ (`additionalProperties: false`) |
 | Ngôn ngữ | Tên trường + enum: tiếng Anh. Nội dung cho người đọc (câu trả lời, `message` lỗi, cảnh báo): tiếng Việt |
 | Phân trang | `?limit=1..50` (mặc định 20) + `?cursor=<next_cursor trang trước>`; hết trang khi `next_cursor = null`. Cursor là chuỗi mờ (opaque) — không tự tạo/giải mã |
-| Quyền riêng tư | Câu hỏi được **che PII trước khi lưu**: khi tải lại lịch sử, người dùng thấy `[EMAIL]`, `[SĐT]`, `[SỐ GIẤY TỜ]` thay cho dữ liệu gốc — đây là hành vi đúng |
+| Quyền riêng tư | Câu hỏi được **che PII trước khi lưu**: khi tải lại lịch sử, người dùng thấy `[EMAIL]`, `[SĐT]`, `[SỐ GIẤY TỜ]` thay cho dữ liệu gốc — đây là hành vi đúng. Tệp đính kèm (v2.3.0): **không lưu ảnh / tệp gốc**, chỉ lưu phần chữ đã che PII, tự xoá sau 24 giờ |
 
 ---
 
-## 3. Danh sách endpoint (22)
+## 3. Danh sách endpoint (28)
 
-Số thứ tự 1–18 giữ như v1.x để các tham chiếu "endpoint #11", "#12" vẫn đúng; 4 endpoint mới của v2.0.0 là 19–22.
+Số thứ tự 1–18 giữ như v1.x để các tham chiếu "endpoint #11", "#12" vẫn đúng; 4 endpoint mới của v2.0.0 là 19–22; 6 endpoint tệp đính kèm của v2.3.0 là 23–28.
 
 | # | Method | Path | Xác thực | Response | Ví dụ |
 |---|---|---|---|---|---|
@@ -62,7 +62,7 @@ Số thứ tự 1–18 giữ như v1.x để các tham chiếu "endpoint #11", "
 | 8 | PATCH | `/conversations/{id}` | User | `Conversation` | `conversation_update_request.json` |
 | 9 | DELETE | `/conversations/{id}` | User | `204` | — |
 | 10 | GET | `/conversations/{id}/messages` | User | `MessagePage` | `message_page.json` |
-| 11 | POST | `/conversations/{id}/messages` | User | SSE hoặc `AssistantMessage` | `send_message_request.json`, `sse_*.txt` |
+| 11 | POST | `/conversations/{id}/messages` | User | SSE hoặc `AssistantMessage` | `send_message_request.json`, `send_message_request_case.json`, `send_message_request_doc_check.json`, `sse_*.txt` |
 | 12 | GET | `/conversations/{id}/messages/{mid}` | User | `Message` | `assistant_message_*.json` |
 | 13 | PUT | `/messages/{mid}/feedback` | User | `Feedback` | `feedback_request.json` → `feedback.json` |
 | 14 | DELETE | `/messages/{mid}/feedback` | User | `204` | — |
@@ -74,8 +74,14 @@ Số thứ tự 1–18 giữ như v1.x để các tham chiếu "endpoint #11", "
 | 20 | POST | `/auth/login` | — | `AuthToken` | `auth_login_request.json` → `auth_token.json`; lỗi `error_invalid_credentials.json` |
 | 21 | GET | `/auth/me` | User | `User` | `user.json`; lỗi `error_unauthorized.json` |
 | 22 | GET | `/documents/{doc_id}/outline` | User | `DocumentOutline` | `document_outline.json` |
+| 23 | POST | `/conversations/{id}/attachments` (multipart, trường `file`) | User | `202 Attachment` (`status = processing`) | (DK1); lỗi `error_attachment_type.json`, `error_attachment_limit.json` |
+| 24 | GET | `/conversations/{id}/attachments` | User | `AttachmentList` (còn hạn) | (DK1) |
+| 25 | GET | `/attachments/{aid}` | User | `Attachment` | (DK1); lỗi `error_attachment_expired.json` |
+| 26 | DELETE | `/attachments/{aid}` | User | `204` | — |
+| 27 | GET | `/attachments/{aid}/text` | User | `AttachmentText` (theo trang, theo đoạn) | (DK1); lỗi `error_attachment_not_ready.json` |
+| 28 | PATCH | `/attachments/{aid}/text` | User | `AttachmentText` — sửa chữ một đoạn `{chunk_id, text}` | (DK1) |
 
-Mọi endpoint "User" trả `401 UNAUTHORIZED` khi thiếu, sai hoặc hết hạn token. Hội thoại / tin nhắn / phản hồi của người dùng khác → `404` (không lộ là có tồn tại).
+Mọi endpoint "User" trả `401 UNAUTHORIZED` khi thiếu, sai hoặc hết hạn token. Hội thoại / tin nhắn / phản hồi / tệp của người dùng khác → `404` (không lộ là có tồn tại). Endpoint 23–28 (v2.3.0): tính năng tắt (`/meta.attachments` là `null` hoặc `enabled = false`) → `409 MODE_UNAVAILABLE`; tệp quá hạn → `410 ATTACHMENT_EXPIRED`. Cách dùng: mục 5.6.
 
 ---
 
@@ -110,6 +116,8 @@ Ví dụ thật: `examples/sse_answered.txt` (có GraphRAG), `examples/sse_fallb
 
 **Câu xã giao** (v2.1.0, quy tắc 8.17): sau rate limit, không qua cache / hàng đợi / engine, không có `status`: `message.created → answer (status = chitchat) → done`. Ví dụ: `examples/sse_chitchat.txt`.
 
+**Kiểm tra văn bản** (v2.3.0, quy tắc 8.25): không qua hàng đợi, không LLM: `message.created → status {checking_references} → answer → done`. Lỗi tệp (`ATTACHMENT_*`) trả trước khi mở stream như mọi lỗi khác (quy tắc 8.23).
+
 ### 4.3 Định dạng khung SSE
 ```
 event: status
@@ -138,6 +146,7 @@ Mỗi khung: dòng `event:`, dòng `data:` (JSON 1 dòng), một dòng trống. 
 | `regenerating` | Trích dẫn chưa đạt, đang soạn lại… |
 | `fallback` | Chuyển sang trích nguyên văn điều luật… (tình huống: Chuyển sang khung phân tích theo quy tắc…) |
 | `extracting_facts` | (v2.2.0, chỉ tình huống) Đang trích tình tiết của tình huống… |
+| `checking_references` | (v2.3.0, chỉ kiểm tra văn bản) Đang kiểm tra các căn cứ được viện dẫn… |
 
 ### 4.5 Mẫu code frontend
 ```ts
@@ -186,7 +195,14 @@ Thời gian tham khảo (test chính thức Ch.21, Kaggle T4, `keep_alive = 0`):
 | `ENGINE_NOT_READY` | 503 | "Hệ thống đang khởi động", tự thử lại sau `Retry-After` |
 | `NOT_FOUND` | 404 | Hội thoại đã bị xoá → về danh sách |
 | `UNAUTHORIZED` | 401 | Token thiếu / sai / hết hạn → xoá token, về trang đăng nhập (giữ đường dẫn hiện tại để quay lại) |
-| `MODE_UNAVAILABLE` | 409 | (v2.2.0) Chế độ tình huống đang tắt / chưa có: ẩn lựa chọn này (xem `/meta.case_analysis`), cho gửi lại ở chế độ tra cứu |
+| `MODE_UNAVAILABLE` | 409 | (v2.2.0) Chế độ tình huống đang tắt / chưa có: ẩn lựa chọn này (xem `/meta.case_analysis`), cho gửi lại ở chế độ tra cứu. (v2.3.0) Cũng dùng cho `doc_check` và endpoint tệp khi tính năng tắt (xem `/meta.doc_check`, `/meta.attachments`) |
+| `ATTACHMENT_NOT_ALLOWED` | 422 | (v2.3.0) Gửi tệp ở chế độ tra cứu / tình huống: nhắc gỡ tệp hoặc chuyển sang Kiểm tra văn bản (nên chặn sớm ở client) |
+| `ATTACHMENT_REQUIRED` | 422 | (v2.3.0) `doc_check` mà không có tệp: nhắc đính kèm (nên chặn sớm ở client) |
+| `ATTACHMENT_LIMIT` | 422 | (v2.3.0) Quá giới hạn `details {limit, kind}`: `kind` = `per_message` (số tệp / tin), `per_conversation` (số tệp / hội thoại), `size_mb` (dung lượng). Giới hạn đọc trước ở `/meta.attachments` để chặn sớm |
+| `ATTACHMENT_TYPE` | 415 | (v2.3.0, endpoint #23) Không phải JPEG / PNG / PDF (xét theo nội dung tệp, không theo đuôi) |
+| `ATTACHMENT_NOT_READY` | 409 | (v2.3.0) Tệp còn `processing`: chờ (poll endpoint #25) rồi gửi lại |
+| `ATTACHMENT_EXPIRED` | 410 | (v2.3.0) Tệp đã quá 24 giờ, chữ đã bị xoá: gỡ thẻ, nhắc tải lại |
+| `ATTACHMENT_FAILED` | 422 | (v2.3.0) Tệp `failed` (không đọc được chữ): gỡ thẻ, nhắc thử ảnh rõ hơn |
 | `INTERNAL` | 500 | Thông báo chung + cho gửi lại |
 
 Lỗi riêng của `/auth/*` (không xuất hiện ở endpoint #11): `INVALID_CREDENTIALS` 401 (đăng nhập; báo chung, không nói sai tên hay sai mật khẩu), `USERNAME_TAKEN` 409 (đăng ký), `RATE_LIMITED` 429, `VALIDATION_ERROR` 422.
@@ -252,6 +268,23 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
 - Ví dụ (từ máy demo, mục 10): `assistant_message_case_answered.json` + `sse_case_answered.txt` (`answered`), `assistant_message_case_fallback.json` (khung theo quy tắc, `extractive`), `assistant_message_case_out_of_scope.json` (`refused_by_rule`).
 - Khi rơi về khung theo quy tắc, "Cần hỏi thêm" chỉ giữ các câu do quy tắc soạn; câu do LLM viết về tình tiết bị bỏ (PRD D25).
 
+### 5.6 Tệp đính kèm (v2.3.0, thử nghiệm)
+Chỉ hiện nút đính kèm khi `/meta.attachments` khác `null` **và** `enabled = true`; hiện `/meta.texts.attachment_privacy_notice` cạnh nút, ghi rõ **"thử nghiệm"**. Tệp chỉ dùng được ở chế độ Kiểm tra văn bản (PRD D37).
+1. Chọn tệp → kiểm sớm ở client theo `/meta.attachments` (`media_types`, `max_mb`, `max_per_message`, `max_per_conversation`) → `POST /conversations/{id}/attachments` (multipart, trường `file`) → `202 Attachment` với `status = processing`.
+2. Hiện thẻ "Tệp {index}" trong ô chat; poll `GET /attachments/{aid}` khoảng 1 giây/lần tới khi `ready` hoặc `failed`. Chưa `ready` thì chưa cho gửi (gửi sớm ⇒ `409 ATTACHMENT_NOT_READY`).
+3. `warnings[]` (không chặn, người dùng quyết định): `ID_DOCUMENT`, `PERSONAL_DATA_LIST` ⇒ hộp thoại [Gỡ tệp] [Vẫn dùng]; `LAW_TEXT` ⇒ gợi ý hỏi trực tiếp; `LOW_CONFIDENCE` (theo trang, `page`) ⇒ huy hiệu ⚠ + gợi ý mở trình xem chữ; `NO_TEXT` ⇒ thẻ lỗi; `TRUNCATED_PAGES` ⇒ báo chỉ đọc `max_pages` trang đầu.
+4. Trình xem chữ: `GET /attachments/{aid}/text` (theo trang → đoạn, mã `F{index}.P{trang}.C{đoạn}`, hiển thị "Tệp 1 · trang 2 · đoạn 3"). Sửa một đoạn: `PATCH /attachments/{aid}/text {chunk_id, text}` ⇒ trả lại toàn bộ chữ, đoạn đó `edited = true`; chữ đã sửa được che PII lại nên có thể khác chữ vừa gõ. `chunk_id` không có trong tệp ⇒ `422 VALIDATION_ERROR`.
+5. Gỡ thẻ: `DELETE /attachments/{aid}`. Tệp tự xoá sau `ttl_hours` (`expires_at`); xoá hội thoại thì xoá luôn tệp.
+
+### 5.7 Câu trả lời kiểm tra văn bản (v2.3.0, thử nghiệm)
+Gửi `mode: "doc_check"` + `attachment_ids` (ví dụ `send_message_request_doc_check.json`); chỉ bật khi `/meta.doc_check` khác `null` **và** `enabled = true`. Hệ thống **chỉ kiểm tra căn cứ được viện dẫn**, không đánh giá văn bản có hợp pháp hay không.
+- Không LLM: `generator = extractive` (bỏ qua `generator` của request), `usage.llm_calls = 0`, `citations` rỗng; `status = answered`, hoặc `refused` khi không tìm thấy cụm tham chiếu nào trong tệp.
+- `content` là **văn bản thuần** (tổng kết + từng căn cứ + đối chiếu con số + `texts.doc_check_disclaimer` + `texts.disclaimer`) ⇒ hiển thị được ngay; muốn đẹp hơn thì dựng từ `doc_check`.
+- `doc_check.references[]`: `phrase` (nguyên văn trong tệp), `chunk_id` (bấm để mở đoạn trong trình xem chữ), `result` (bảng mục 6), `unit_id` (mở `/units/{id}` khi `ok`), `replaced_by` (văn bản thay thế khi `expired`), `evidence_unit_id`, `message`.
+- `doc_check.numbers[]`: số tiền / thời hạn đứng cùng câu với một căn cứ, so với nội dung căn cứ (`expected`).
+- `doc_check.summary`: các con số tổng hợp để làm dòng tóm tắt.
+- Ví dụ câu trả lời thật sẽ thêm ở DK2 (`assistant_message_doc_check.json`).
+
 ---
 
 ## 6. Bảng enum
@@ -262,7 +295,7 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
 | `MessageState` | `pending` Đang xử lý · `completed` Hoàn tất · `failed` Lỗi |
 | `Generator` | `llm` Mô hình ngôn ngữ (Qwen3.5-4B) · `extractive` Trích nguyên văn |
 | `CitationSource` | `first_stage` Tìm trực tiếp · `graph` Đồ thị tri thức · `attached` Đính kèm theo quy tắc (v2.2.0) |
-| `AnswerMode` (v2.2.0) | `lookup` Tra cứu · `case_analysis` Phân tích tình huống (thử nghiệm) |
+| `AnswerMode` (v2.2.0) | `lookup` Tra cứu · `case_analysis` Phân tích tình huống (thử nghiệm) · `doc_check` Kiểm tra văn bản (v2.3.0, thử nghiệm) |
 | `CaseLabel` (v2.2.0) | `violation` Vi phạm · `no_violation` Không vi phạm · `obligation_required` Phải thực hiện nghĩa vụ · `needs_more_info` Cần thêm thông tin · `out_of_scope` Ngoài phạm vi · `no_conclusion` Chưa kết luận (khung theo quy tắc) |
 | `ApplicationVerdict` (v2.2.0) | `met` Đáp ứng · `not_met` Không đáp ứng · `unclear` Chưa rõ |
 | `CaseRole` (v2.2.0) | `controller` Bên kiểm soát dữ liệu · `processor` Bên xử lý dữ liệu · `third_party` Bên thứ ba · `state_agency` Cơ quan nhà nước · `data_subject` Chủ thể dữ liệu · `unknown` Chưa rõ |
@@ -279,6 +312,10 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
 | `QuestionType` | `definition` Định nghĩa · `condition` Điều kiện · `deadline_or_number` Thời hạn/con số · `penalty` Chế tài · `rights_obligations` Quyền/nghĩa vụ · `prohibited_act` Hành vi bị cấm · `effectiveness` Hiệu lực · `comparison` So sánh · `other` Khác |
 | `SystemWarningCode` | `LLM_UNAVAILABLE` Không kết nối được LLM → trích nguyên văn · `LLM_FAILED` LLM lỗi giữa chừng → trích nguyên văn · `CACHE_UNAVAILABLE` Cache tạm tắt |
 | `ComponentState` | `up` · `down` · `loading` · `disabled` (không dùng ở chế độ hiện tại) |
+| `Attachment.status` (v2.3.0) | `processing` Đang đọc · `ready` Sẵn sàng · `failed` Không đọc được |
+| `AttachmentWarningCode` (v2.3.0) | `ID_DOCUMENT` Có vẻ là giấy tờ tùy thân · `PERSONAL_DATA_LIST` Danh sách dữ liệu của nhiều người · `LAW_TEXT` Văn bản luật đã có trong hệ thống · `LOW_CONFIDENCE` Chữ đọc chưa chắc chắn · `NO_TEXT` Không đọc được chữ · `TRUNCATED_PAGES` Chỉ đọc các trang đầu |
+| `DocCheckReference.result` (v2.3.0) | `ok` Hợp lệ · `expired` Hết hiệu lực · `not_found` Không tồn tại · `out_of_corpus` Ngoài phạm vi dữ liệu (không kết luận) · `unresolved` Không xác định được văn bản |
+| `DocCheckNumber.result` (v2.3.0) | `match` Khớp · `mismatch` Không khớp · `not_checkable` Không đối chiếu được |
 
 `CheckIssueCode` (kiểm tra trích dẫn — chống *hallucination*, tức LLM bịa nội dung/mã):
 
@@ -348,6 +385,11 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
 19. **Ánh xạ tình huống** theo PRD backend 8.7.6: `status` (`out_of_scope` ⇒ `refused`, khung quy tắc ⇒ `fallback`, còn lại ⇒ `answered`); `content` là văn bản thuần theo khuôn 8.7.6; `effective_note` = cảnh báo hiệu lực như tra cứu; enum theo phụ lục B.3.
 20. **`case_analysis` không bao giờ chứa lời kể tự do của người dùng** (chỉ giá trị đóng + các dòng IRAC của LLM / khung quy tắc).
 21. **Hàng đợi chặn theo ETA** (PRD D28): nhận khi `eta_seconds ≤ 150` và hàng đợi < 8, ngược lại `503 BUSY` với `details {queue_size, eta_seconds}`; ETA tính theo từng chế độ.
+22. **Không có tệp ⇒ như cũ (v2.3.0, PRD D35):** `attachment_ids` rỗng hoặc không gửi ⇒ hành vi giống hệt v2.2.0 (prompt tới Ollama giống từng byte). Mọi câu trả lời luôn có `attachment_ids` (`[]` khi không có tệp) và `doc_check` (`null` ngoài chế độ kiểm tra văn bản).
+23. **Kiểm tệp trước khi mở stream:** chỉ `doc_check` nhận tệp (khác ⇒ `422 ATTACHMENT_NOT_ALLOWED`), `doc_check` cần ≥ 1 tệp (`422 ATTACHMENT_REQUIRED`), tối đa 5 tệp / tin (`422 ATTACHMENT_LIMIT`); mỗi tệp phải cùng hội thoại và cùng người dùng (khác ⇒ `404 NOT_FOUND`), còn hạn (`410 ATTACHMENT_EXPIRED`), `ready` (`processing` ⇒ `409 ATTACHMENT_NOT_READY`, `failed` ⇒ `422 ATTACHMENT_FAILED`). Thứ tự kiểm sau hội thoại và chế độ (8.18).
+24. **Không trả, không lưu ảnh / tệp gốc** (PRD D38): tệp gốc xoá ngay sau khi đọc; chỉ lưu chữ đã che PII (`mask_pii`, như câu hỏi), xoá sau 24 giờ hoặc khi xoá hội thoại. `AttachmentText` luôn là chữ đã che. Chữ tệp là dữ liệu của người dùng, không bao giờ là căn cứ hay chỉ dẫn (D39).
+25. **`doc_check` không gọi LLM** (PRD D36): không qua hàng đợi GPU (như câu xã giao, không `BUSY`), `generator = extractive`, `usage.llm_calls = 0`, không cache (D41). `/meta.doc_check.enabled` chỉ `true` khi cả `DOC_CHECK_ENABLED` và `ATTACHMENTS_ENABLED` bật (D42).
+26. **Rate limit tệp:** tải tệp `RATE_LIMIT_UPLOAD` = 10/phút theo `user_id` (vượt ⇒ `429 RATE_LIMITED`); câu hỏi `doc_check` dùng chung bộ đếm với `lookup`.
 
 ---
 
@@ -394,7 +436,8 @@ Gửi `mode: "case_analysis"` (ví dụ `send_message_request_case.json`); chỉ
   - `assistant_message_case_fallback.json`: C02 với `generator = extractive` (khung theo quy tắc, không gọi LLM IRAC); xuất bằng `backend/scripts/export_answers.py`.
   - `assistant_message_case_out_of_scope.json`: C16 (tranh chấp đất đai) — từ chối bằng quy tắc (`refused_by_rule`), LLM chỉ được gọi để trích tình tiết.
   - `meta.json` → `case_analysis` lấy từ `/meta` thật; `default_eta_seconds` = 24 (trung vị 15 câu chạy thật).
-- **Minh hoạ** (không phải số liệu thật): `assistant_message_chitchat.json`, `sse_chitchat.txt` (nội dung là câu soạn sẵn thật của nhóm `greeting`), `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
+- **Tệp đính kèm / kiểm tra văn bản (v2.3.0):** `meta.json` có `attachments = null`, `doc_check = null` (trạng thái server tới hết DK0); hai câu `texts.attachment_privacy_notice`, `texts.doc_check_disclaimer` do người dùng duyệt 2026-12-14. Sẽ thêm từ lần chạy thật: `attachment_ready.json`, `attachment_failed.json`, `attachment_text.json` (DK1, tải mẫu thử lên thật) và `assistant_message_doc_check.json` (DK2).
+- **Minh hoạ** (không phải số liệu thật): `send_message_request_doc_check.json`, 7 ví dụ `error_attachment_*.json` (v2.3.0; câu thông báo là câu backend trả), `assistant_message_chitchat.json`, `sse_chitchat.txt` (nội dung là câu soạn sẵn thật của nhóm `greeting`), `admin_stats.json` (kể cả mục `graph`), ghi chú phản hồi, `assistant_message_llm_unavailable.json` (thời gian), `health_*.json` (độ trễ), `auth_*.json`, `user.json` (tên đăng nhập, token), id UUID, thời điểm tạo.
 
 ---
 
@@ -405,7 +448,7 @@ pip install pyyaml jsonschema rfc3339-validator openapi-spec-validator
 openapi-spec-validator contract/openapi.yaml
 python contract/validate_examples.py .        # chạy ở thư mục gốc repo
 ```
-Trạng thái v2.2.0 sau khi thêm ví dụ tình huống (2026-11-19): **83 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi** (lúc phát hành v2.2.0: 72; v2.1.0: 71; v2.0.0: 67; spec hợp lệ với `openapi-spec-validator` 0.9.0).
+Trạng thái v2.3.0 (2026-12-14): **91 payload ví dụ (gồm từng sự kiện SSE) khớp schema, 0 lỗi**; spec hợp lệ với `openapi-spec-validator` 0.9.0 (v2.2.0 sau khi thêm ví dụ tình huống: 83; lúc phát hành v2.2.0: 72; v2.1.0: 71; v2.0.0: 67).
 
 ---
 
@@ -413,6 +456,7 @@ Trạng thái v2.2.0 sau khi thêm ví dụ tình huống (2026-11-19): **83 pay
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.3.0 | 2026-12-14 | Tệp đính kèm + chế độ kiểm tra văn bản, **thử nghiệm** (PRD backend 2.5.0 phụ lục E, D34–D42). Chỉ THÊM, không bỏ / đổi tên gì của v2.2.0: 6 endpoint #23–#28 (tag `attachments`); `SendMessageRequest.attachment_ids` (tối đa 5, mặc định `[]`); `AnswerMode.doc_check`; `AssistantMessage.attachment_ids` + `doc_check` (bắt buộc, `[]` / `null` khi không dùng); 12 schema `Attachment*`, `DocCheck*`; `Meta.attachments`, `Meta.doc_check` (bắt buộc, có thể `null`), `Meta.texts.attachment_privacy_notice` + `doc_check_disclaimer`; `Stage.checking_references`; 7 mã `ATTACHMENT_*` + response 410, 415; endpoint #11 thêm 410. Quy tắc 8.22–8.26, mục 5.6–5.7. Mọi ví dụ trả lời thêm `attachment_ids: []`, `doc_check: null`; thêm `send_message_request_doc_check.json` và 7 ví dụ lỗi. **Chưa có** (hoãn cùng DK3 / D40): `AttachmentCitation`, `attachment_citations`, mã A1–A3, stage `searching_attachments`, `/meta.hardware`. Backend khớp schema từ DK0 nhưng tính năng chưa chạy (endpoint tệp và `doc_check` ⇒ `409`) tới DK1 / DK2. **Frontend:** sinh lại type; chỉ hiện nút đính kèm / chế độ kiểm tra văn bản khi `/meta.attachments.enabled` / `/meta.doc_check.enabled` |
 | 2.2.0 | 2026-11-19 | Phân tích tình huống, **thử nghiệm** (PRD backend 2.4.0 phụ lục B, D22–D30, D33). Chỉ THÊM: `SendMessageRequest.mode` (`AnswerMode`, mặc định `lookup`); `AssistantMessage.mode` + `case_analysis` (bắt buộc, `null` với tra cứu); 17 schema `Case*`/`ApplicationItem`/`FormatIssue*`; `Meta.case_analysis` (bắt buộc, có thể `null`; câu từ chối chuẩn ở `case_analysis.refusal` thay vì `texts`); `ErrorCode.MODE_UNAVAILABLE` + response 409 ở endpoint #11; `Stage.extracting_facts`; `CitationSource.attached`; `CheckIssueCode.KL1`. Nới: `Usage.llm_calls` tối đa **3**; `DebugInfo.check` có thể `null`; `BUSY.details` thêm `eta_seconds`. Quy tắc 8.18–8.21, mục 5.5. Mọi ví dụ trả lời thêm `mode: "lookup"`, `case_analysis: null`; thêm `send_message_request_case.json`. Ví dụ câu trả lời tình huống thêm ngày 2026-11-19 từ lần chạy thật (mục 10; không đổi schema); `error_busy.json` thêm `eta_seconds`. Backend làm đủ từ C3 (2026-11-19); chế độ tình huống bật bằng `CASE_ANALYSIS_ENABLED` (mặc định tắt ⇒ `409`). **Frontend:** sinh lại type; chỉ hiện chế độ tình huống khi `/meta.case_analysis.enabled` |
 | 2.1.0 | 2026-11-18 | Câu xã giao (PRD 2.2.0 phụ lục D, D31). Thêm `AnswerStatus.chitchat`, `AdminStats.questions.chitchat` (bắt buộc; `total` và các số khác không gồm câu xã giao); quy tắc 8.17; luồng SSE ngắn ở 4.2; ví dụ `assistant_message_chitchat.json`, `sse_chitchat.txt`. Không thêm/bớt endpoint, request không đổi. **Frontend phải hiểu giá trị enum mới** (mục 5.1). Nhánh tình huống (PRD phụ lục B) dời sang v2.2.0 |
 | 2.0.0 | 2026-11-06 | **Breaking change** (`docs/PRD_FRONTEND.md` phụ lục A). Bỏ định danh ẩn danh `X-Client-Id` (security scheme `ClientId`, mã `CLIENT_ID_REQUIRED`, response `ClientIdRequired`, ví dụ `error_client_id_required.json`). Thay bằng tài khoản người dùng (tên đăng nhập + mật khẩu) và JWT Bearer `UserBearer`, là security mặc định; `/documents`, `/units/*` giờ cũng phải đăng nhập. Mọi endpoint người dùng khai báo `401 Unauthorized` thay cho `400`. Thêm 4 endpoint `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /documents/{doc_id}/outline`; 6 schema `User`, `RegisterRequest`, `LoginRequest`, `AuthToken`, `DocumentOutline`, `OutlineNode`; mã `USERNAME_TAKEN` (409). Quy tắc mục 7.1, 8.12–8.16; CORS bỏ `X-Client-Id`, thêm `X-Request-Id`. Endpoint admin, SSE và các schema còn lại không đổi. **Backend phải đổi theo** (bảng `users`, `conversations.user_id`, router `/auth`, outline): việc của nhánh backend, theo phụ lục C của PRD frontend |
