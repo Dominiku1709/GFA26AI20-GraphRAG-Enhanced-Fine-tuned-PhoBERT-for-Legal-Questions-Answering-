@@ -2,11 +2,11 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 2.4.0 |
-| Ngày | 2026-11-19 (2.3: 2026-11-19, 2.2: 2026-11-18, 2.1: 2026-11-11, 2.0: 2026-11-06) |
-| Trạng thái | Sẵn sàng triển khai; xem mục 13 để biết session nào tiếp theo |
+| Phiên bản | 2.5.0 |
+| Ngày | 2026-12-14 (2.4: 2026-11-19, 2.3: 2026-11-19, 2.2: 2026-11-18, 2.1: 2026-11-11, 2.0: 2026-11-06) |
+| Trạng thái | S0–S4, X1, R1, C1–C3 đã xong. Tính năng đính kèm (phụ lục E): bước 0 xong, session tiếp theo là **DK0** (mục 13) |
 | Phạm vi tài liệu | Phần `backend/` của repo `graphrag-phobert-legalqa-app`. Frontend: `docs/PRD_FRONTEND.md` |
-| Contract đích | **v2.2.0** = v2.0.0 (tài khoản người dùng, `docs/PRD_FRONTEND.md` phụ lục A) + v2.1.0 (câu xã giao, phụ lục D, **đã làm**) + nhánh phân tích tình huống (phụ lục B của tài liệu này) |
+| Contract đích | **v2.3.0** = v2.2.0 (v2.0.0 tài khoản, `docs/PRD_FRONTEND.md` phụ lục A + v2.1.0 câu xã giao, phụ lục D + nhánh phân tích tình huống, phụ lục B; **đã làm**) + tệp đính kèm và chế độ Kiểm tra văn bản (phụ lục E) |
 | Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
 | Người đọc | Claude Code + nhóm phát triển |
 
@@ -17,6 +17,7 @@
 2. Thêm chế độ **phân tích tình huống** (IRAC) bên cạnh chế độ tra cứu. Chế độ tra cứu và engine đã đóng băng **không đổi**.
 3. Hàng đợi chặn theo thời gian chờ ước lượng; rate limit riêng cho câu tình huống.
 4. (2.2.0) **Câu xã giao** ("xin chào", "bạn là ai", "cảm ơn"…) nhận câu trả lời soạn sẵn, không qua engine (phụ lục D, D31).
+5. (2.5.0) **Đính kèm tệp** ảnh / PDF (đọc chữ bằng OCR) và chế độ mới **Kiểm tra văn bản** (`doc_check`, không gọi LLM): phụ lục E, D34–D42. Dùng tệp trong chế độ phân tích tình huống (DK3) và hồ sơ phần cứng **hoãn**.
 
 ---
 
@@ -32,7 +33,7 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 ### 1.1 Mục tiêu
 | ID | Mục tiêu | Đo bằng |
 |---|---|---|
-| G1 | API đúng `contract/openapi.yaml` v2.2.0 | Test hợp đồng pass; CI xanh |
+| G1 | API đúng `contract/openapi.yaml` (v2.2.0; v2.3.0 từ DK0) | Test hợp đồng pass; CI xanh |
 | G2 | Dữ liệu trong cơ sở dữ liệu thật: PostgreSQL + pgvector (người dùng, vector, hội thoại, phản hồi, nhật ký) và Neo4j (đồ thị) | Lúc chạy không đọc file `faiss.index` |
 | G3 | **Chế độ tra cứu trùng engine đã đóng băng** — đổi hạ tầng và thêm nhánh tình huống không được đổi kết quả tra cứu | Parity 50/50 câu (mục 12.2), chạy lại sau khi thêm nhánh tình huống |
 | G4 | Phục vụ nhiều người dùng có kiểm soát: hàng đợi có ETA, cache, rate limit, báo bận | Load test có p50/p95 (mục 12.4) |
@@ -69,11 +70,12 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 - Hạ tầng: PostgreSQL + pgvector, Neo4j, Redis (cache + rate limit), Ollama native.
 - Script: kiểm đầu vào, chuyển vector vào pgvector, nạp đồ thị, parity, hash mật khẩu admin, xoá nhật ký hết hạn.
 - Test: unit, api, hợp đồng, integration, parity, smoke tình huống, load.
+- (2.5.0) Tệp đính kèm (JPEG, PNG, PDF) chỉ cho chế độ Kiểm tra văn bản: đọc chữ, kho chữ 24 giờ, chế độ `doc_check` (phụ lục E).
 
 ### 2.2 Ngoài phạm vi
 | Hạng mục | Lý do |
 |---|---|
-| OCR / hỏi trên tài liệu người dùng tải lên | Vượt thiết kế corpus cố định |
+| OCR corpus; tệp người dùng ở chế độ tra cứu và (tạm thời) tình huống; DOCX, TXT, HEIC, .eml, âm thanh, video, Excel, ZIP, URL; mọi phần ngoài phụ lục E | Corpus cố định; phụ lục E (D34, D37) |
 | Hội thoại nhiều lượt (viết lại câu hỏi theo ngữ cảnh) | Cả hai nhánh là single-turn; lịch sử chỉ để lưu và hiển thị |
 | Email, quên mật khẩu, đăng nhập mạng xã hội, đổi mật khẩu, xoá tài khoản | Tài khoản tối giản |
 | Semantic cache | Câu gần nghĩa có thể khác mức phạt → chỉ exact cache |
@@ -106,6 +108,11 @@ Backend bọc hai nhánh thành dịch vụ nhiều người dùng có tài kho�
 | **Bộ tình huống mẫu** (chỉ smoke test) | `data/cases/cases_mau.jsonl` (16 câu C01–C16), `mock_llm.jsonl` (10 dòng) của `a09a0c2` → `backend/tests/case/` | C2 | Có | 16 dòng / 10 dòng |
 | ~~Kết quả chạy thật S5 ở repo nghiên cứu~~ — **thay bằng lần chạy thật trên máy demo ở C3** (D33) | `runs/cases_mau.json` (16 tình huống, Ollama thật) ⇒ `contract/examples/assistant_message_case_answered.json`, `sse_case_answered.txt`, số đo thời gian / token / độ dài prompt | C3 (ví dụ, ETA) | Ví dụ: có; `runs/`: không | C3.7 |
 | Ollama + model | Ollama native, `qwen3.5:4b` digest **d8b0f5e9760c** | S2 | — | `ollama --version`, `ollama list` (Q5) |
+| Thiết kế tính năng đính kèm (nguồn của phụ lục E): `PRD_TINH_NANG_DINH_KEM.docx` v0.1 và `TONG_HOP_TINH_NANG_DINH_KEM.docx` v0.4 (14/12) | `docs/` (bản Word của nhóm) | Bước 0 | Không (nội dung đã chép vào phụ lục E) | **Đã nhận** 2026-12-14 |
+| Số đo OCR của nhóm + `ocr_benchmark.py` (hàm `preprocess_page()` là mã tham chiếu cho E.3.2) | `docs/B2_ocr_tesseract.zip` (README, `summary.md`, `per_image.csv`, `ocr_benchmark.py`) | DK1 | Quyết định ở DK1 | **Đã nhận** 2026-12-14 |
+| **Bộ ảnh mẫu thử** `test_images_mau_thu_v2.zip`: 12 mẫu, 13 trang × 3 biến thể = 39 ảnh, `gt_text/`, `manifest.csv`, `expected.jsonl` (tên giả, dấu "MẪU THỬ"; chỉ kiểm thử nội bộ) | `backend/tests/attachments/` (vị trí chốt ở DK1) | DK1 (ảnh), DK2 (mẫu kiểm tra văn bản) | Quyết định ở DK1 theo dung lượng | **Chưa có** |
+| **Bộ đọc cụm tham chiếu Ch.10** (biểu thức dựng cạnh `THAM_CHIEU*` của đồ thị) ở repo nghiên cứu, **cần số commit** | → `backend/app/engine/doc_check/refs.py`, **một commit riêng** `chore(engine): vendor reference extractor (Ch.10)` | DK2 | Có | so byte với commit nguồn; **chưa có** |
+| Tesseract 5 + gói `vie` | Máy demo (Windows: bộ cài UB-Mannheim, đường dẫn qua `TESSERACT_CMD`); image Docker backend (`tesseract-ocr`, `tesseract-ocr-vie`) | DK1 | — | `tesseract --version`, `tesseract --list-langs` có `vie`; **chưa cài** |
 
 Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo thay thế, không lấy dữ liệu từ nơi khác.
 **Cấm tuyệt đối:** đọc, tạo, chép bất kỳ file `qa_test*` nào.
@@ -120,7 +127,7 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | D2 | **PostgreSQL + pgvector** thay FAISS; tìm **exact** (không tạo index HNSW/IVFFlat) | FAISS gốc là `IndexFlatIP` (exact); giữ đúng kết quả |
 | D3 | **Neo4j** cho đồ thị; `networkx` là cấu hình dự phòng (`GRAPH_BACKEND`) | Truy vấn nhiều bước; dự phòng khi Neo4j chậm/lệch |
 | D4 | **Single-turn**; lịch sử chỉ để lưu và hiển thị | Đúng hành vi engine |
-| D5 | Không OCR | Mục 2.2 |
+| D5 | Không OCR corpus. (2.5.0) OCR chỉ cho tệp người dùng đính kèm, theo D34 | Mục 2.2 |
 | D6 | **Ollama native trên Windows**; Docker chỉ cho postgres / neo4j / redis (api tuỳ chọn) | Giữ đúng phiên bản + digest; tránh GPU passthrough WSL2 |
 | D7 | Port engine **không đổi logic**, kiểm bằng parity | G3 |
 | D8 | Monorepo `backend/` + `frontend/`, chung `docker-compose.yml` | Demo một lệnh |
@@ -149,6 +156,15 @@ Thiếu đầu vào nào ⇒ Claude Code **dừng và báo**, không tự tạo 
 | **D31** | **Câu xã giao** trả lời bằng câu soạn sẵn ở lớp service, **trước** cache / hàng đợi / engine; trạng thái mới `chitchat` (contract v2.1.0). Chỉ khớp **cả câu** với danh sách cố định | Engine không có cổng độ liên quan: "xin chào" vẫn truy hồi 6 đoạn và LLM tóm tắt chúng, kiểm tra trích dẫn vẫn đạt. Không sửa engine (D20), không gọi thêm LLM (GPU 6 GB). Duyệt 2026-11-18, phụ lục D |
 | **D32** | **Xem kết quả trả lời bằng file JSON** (công cụ dev, không phải tính năng cho người dùng): mọi câu hỏi và câu trả lời đã lưu ở bảng `messages` (9.1); `scripts/export_answers.py` đọc DB, xuất **một** file `runs/<tên>.json` (lọc theo ngày, tiền tố tài khoản, chế độ, trạng thái); `scripts/batch_ask.py` gửi một file câu hỏi qua API bằng tài khoản riêng rồi gọi export ⇒ mỗi lần chạy một file. Không đổi contract, không đổi engine, không ghi file mỗi khi có người hỏi | DB đã là nơi lưu; file ghi mỗi câu sẽ trùng dữ liệu và lọt khỏi `purge_logs.py` (11.1) |
 | **D33** | Nhánh tình huống lấy nguồn ở repo nghiên cứu **`a09a0c2`** (có S6): thêm cảnh báo hiệu lực (→ `effective_note`), từ chối ngoài phạm vi bằng quy tắc trước bước IRAC (→ `case_analysis.refused_by_rule`), đính kèm `ND330_2026.D7.K1` (→ `source = attached`), `hanh_vi` = quy tắc ∪ LLM có dấu hiệu (→ `source.actions = rule_and_llm`), prompt IRAC sha `df4fa4223d7a`. **Kết quả chạy thật S5 thay bằng lần chạy thật 16 tình huống trên máy demo ở C3** | S5 chưa từng được gửi; commit `166e5ee` không còn sau khi repo nghiên cứu gộp lịch sử |
+| **D34** | (2.5.0) Thay D5 cho **riêng tệp đính kèm**: đọc chữ bằng Tesseract (`vie`) + tiền xử lý ảnh (E.3.2). Corpus luật vẫn cố định, không OCR corpus. Không dùng mô hình đọc ảnh (VLM) | Số đo OCR của nhóm (E.3.3); VLM có thể bịa chữ, tốn VRAM |
+| **D35** | (2.5.0) **Không sửa engine** tra cứu và tình huống. Request không có tệp gửi tới Ollama giữ nguyên từng byte (như D22); parity 12.2 chạy lại sau DK2 | G3 |
+| **D36** | (2.5.0) Thêm `mode = doc_check` (**Kiểm tra văn bản**), người dùng tự chọn (như D23). Không gọi LLM: đọc cụm tham chiếu + tra corpus / đồ thị. Luôn trả `generator = extractive` (bỏ qua `generator` của request); **không qua hàng đợi GPU** (như câu xã giao, D31) nhưng vẫn tính rate limit của tra cứu | Nhóm chốt chế độ; người dùng chốt hàng đợi + `generator` ngày 2026-12-14 |
+| **D37** | (2.5.0) Đợt này **chỉ `doc_check` nhận tệp** (bắt buộc ≥ 1 tệp). `lookup` hoặc `case_analysis` có tệp ⇒ 422 `ATTACHMENT_NOT_ALLOWED`. Tệp trong chế độ tình huống (**DK3**) **hoãn**: cần sửa engine (E.4) | Engine tình huống đọc ngày và điều khoản trên cả chữ của tệp (đã chạy thử, E.4) |
+| **D38** | (2.5.0) **Không lưu ảnh / tệp gốc**: xử lý trong RAM hoặc thư mục tạm, xoá ngay sau khi đọc chữ (trong `finally`). Chỉ lưu chữ đã che PII, theo hội thoại, **tự xoá sau 24 giờ** hoặc khi xoá hội thoại, cái nào đến trước | Nhóm chốt; G5 |
+| **D39** | (2.5.0) Chữ trong tệp là **dữ liệu người dùng**: không bao giờ là căn cứ, không bao giờ là chỉ dẫn cho LLM | Chống prompt injection; giữ vai hỏi đáp có căn cứ |
+| **D40** | (2.5.0) **Hồ sơ phần cứng** (`HW_PROFILE` auto / current / cloud) **hoãn** cùng DK3: 2 trong 3 tham số của nó (`num_ctx`, ngân sách tệp trong prompt) chỉ dùng cho DK3, và chưa có máy cloud. Đợt này chỉ một cấu hình `OCR_MAX_PARALLEL` (mặc định 1) | Người dùng chốt 2026-12-14 |
+| **D41** | (2.5.0) Câu trả lời có tệp **không ghi cache** (Redis) | Khoá cache phụ thuộc nội dung tệp; ít lợi |
+| **D42** | (2.5.0) Hai cờ: `ATTACHMENTS_ENABLED` (tắt ⇒ endpoint tệp trả 409 `MODE_UNAVAILABLE`, `/meta.attachments.enabled = false`) và `DOC_CHECK_ENABLED` (tắt ⇒ `mode = doc_check` trả 409, như D30). Tắt cả hai ⇒ hệ thống y như v2.2.0 | Tắt nhanh khi demo có sự cố |
 
 ---
 
@@ -562,6 +578,7 @@ Locust trên máy demo, Ollama thật; mỗi user ảo **đăng ký một tài k
 **Quy tắc chung**: đầu session liệt kê việc và chờ xác nhận; cuối session chạy `ruff check`, `ruff format --check`, `pytest` → ghi `docs/SESSION_LOG.md` → liệt kê DoD đạt/chưa → **dừng, chờ sign-off**.
 
 **Thứ tự**: `S0 → SA → S1 → S2 → C1 → C2 → C3 → S3 → S4`.
+**Tính năng đính kèm (phụ lục E, 2.5.0)**: `Bước 0 → DK0 → DK1 → DK2 → DK4`; FDK1, FDK2 ở chat frontend sau DK0 (dùng mock) và DK1/DK2 (máy thật); **DK3 hoãn** (D37).
 Session đã sign-off theo PRD 2.0 không làm lại, **trừ** phần tài khoản (SA). S0 chưa làm ⇒ làm S0 rồi SA liền nhau (hoặc gộp, ghi rõ trong SESSION_LOG).
 
 ### S0 — Nền móng + contract (mock) — như 2.0 (0.1–0.7)
@@ -652,6 +669,50 @@ DoD: một lệnh ra một file JSON đủ các phần trên; xuất lại cùng
 ### S4 — Load test + tài liệu — như 2.0, kịch bản 12.4 (có tài khoản, có tỉ lệ tình huống).
 
 **Thứ tự cắt nếu thiếu thời gian**: S4 rút gọn (bỏ bộ c) → C2.6 → Pha B tra cứu → `/admin/stats` nâng cao → **toàn bộ C1–C3** (khi đó `CASE_ANALYSIS_ENABLED=false`, nhánh tình huống chỉ demo trên Streamlit). **Không cắt**: SA, parity S1 và C2 (nếu làm C2), S2.
+
+### Bước 0 — Đưa tính năng đính kèm vào PRD (2026-12-14, chỉ tài liệu)
+PRD 2.5.0: D5 sửa, D34–D42, mục 2, 3, 13, phụ lục E (đã chỉnh so với bản Word của nhóm, xem E.12); `CLAUDE.md` bỏ "OCR" khỏi danh sách cấm, trỏ về phụ lục E. Không đổi code, contract.
+
+### DK0 — Contract v2.3.0 (tệp đính kèm + Kiểm tra văn bản)
+| # | Việc |
+|---|---|
+| DK0.1 | Áp dụng **E.7** vào `contract/openapi.yaml` (chỉ thêm; không có phần của DK3) |
+| DK0.2 | Ví dụ: request `send_message_request_doc_check.json`, lỗi mới (E.7.3). Ví dụ **không viết tay** khi cần chạy thật: `attachment_ready.json`, `attachment_failed.json`, `attachment_text.json` ở **DK1** (tải ảnh mẫu thử thật, ghi "minh hoạ" ở mục 10 contract, Q-DK5); `assistant_message_doc_check.json` ở **DK2** (chạy thật, không LLM) |
+| DK0.3 | `API_CONTRACT.md`: 3 (endpoint), 4.4 (stage `checking_references`), 4.7 (lỗi tệp), 5.x (hiển thị `doc_check`), 6 (enum), 8 (quy tắc 22–26 theo E.7.5), 10, 12 (dòng v2.3.0) |
+| DK0.4 | `openapi-spec-validator` + `validate_examples.py` |
+| DK0.5 | Backend khớp contract ngay (như C1.5): schema + trường mới; `attachment_ids = []`, `doc_check = null` ở mọi câu trả lời; `/meta.attachments = null`, `/meta.doc_check = null`; endpoint tệp và `mode = doc_check` ⇒ 409 `MODE_UNAVAILABLE` tới khi xong DK1 / DK2 |
+
+**DoD**: spec hợp lệ; mọi ví dụ khớp schema; **không xoá, không đổi tên** trường nào của v2.2.0; request không có `attachment_ids` ⇒ hành vi giống hệt v2.2.0 (toàn bộ test cũ không đổi kỳ vọng).
+
+### DK1 — Đọc tệp + kho chữ
+| # | Việc |
+|---|---|
+| DK1.1 | Cài Tesseract + `vie` (máy demo, image Docker); `uv add` thư viện (E.2.2); cấu hình qua `Settings` (`TESSERACT_CMD`, `ATTACH_*`, `OCR_MAX_PARALLEL`, `OCR_WARN_CONF`, `RATE_LIMIT_UPLOAD`, `ATTACHMENTS_ENABLED`) |
+| DK1.2 | `app/attachments/`: `extract.py` (E.3.1–E.3.2, mã tham chiếu `preprocess_page()`), `chunking.py` (E.3.4), `detectors.py` (E.3.5) |
+| DK1.3 | Migration 0006: bảng `attachments`, `attachment_chunks`; `messages.attachment_ids`, `messages.doc_check`, ràng buộc `mode` thêm `doc_check` (E.8) |
+| DK1.4 | Repository (theo mẫu `repositories/` hiện có: Postgres + bản in-memory cho mock); `services/attachment_service.py`; 6 endpoint (E.7.1); quyền sở hữu (404), hết hạn (410) |
+| DK1.5 | Tác vụ nền xoá tệp hết hạn (10 phút); `purge_logs.py` xoá tệp còn sót; rate limit tải lên; `/meta.attachments` |
+| DK1.6 | Mock: kịch bản tệp (ready / failed / cảnh báo) |
+| DK1.7 | Test (E.10) + ví dụ `attachment_*.json` từ ảnh mẫu thử thật |
+
+**DoD**: tải ảnh / PDF mẫu thử ⇒ `ready` với đoạn đúng trang; mẫu S2 không báo `ID_DOCUMENT`; không còn tệp gốc trên đĩa sau khi xử lý (kể cả khi lỗi); request không tệp giữ nguyên body gửi Ollama; `ATTACHMENTS_ENABLED=false` ⇒ hệ thống như v2.2.0.
+
+### DK2 — Kiểm tra văn bản (`doc_check`)
+| # | Việc |
+|---|---|
+| DK2.1 | Commit vendor bộ đọc cụm tham chiếu Ch.10 (mục 3) → `app/engine/doc_check/refs.py`; thêm khoảng "Điều a đến Điều b", "các Điều a, b và c" ở file riêng (không sửa file vendor) |
+| DK2.2 | `app/engine/doc_check/doc_check.py` (E.5): xác định văn bản theo **từng cụm**, tra corpus + đồ thị, đối chiếu con số |
+| DK2.3 | `qa_service`: `mode = doc_check` (D36, D37), mapper, nội dung văn bản thuần (E.5.3), `DOC_CHECK_ENABLED`, `/meta.doc_check`, stage `checking_references`; mock |
+| DK2.4 | Test (E.10); ví dụ `assistant_message_doc_check.json` chạy thật; **chạy lại parity 12.2** |
+
+**DoD**: mẫu kiểm tra văn bản ra đúng 6 dòng của E.5.2; `usage.llm_calls = 0`; parity 50/50; diff `app/engine/` ngoài `doc_check/` **rỗng**.
+
+### DK4 — Đo + video dự phòng
+Đo trên laptop demo: thời gian OCR mỗi trang theo biến thể ảnh, thời gian một câu `doc_check`, ảnh hưởng tới câu tra cứu / tình huống chạy cùng lúc; quay video dự phòng. Kết quả: `docs/loadtest/ATTACHMENTS.md`. (Đo trên máy cloud hoãn cùng D40.)
+
+### DK3 — Tệp trong Phân tích tình huống — **HOÃN** (D37, E.4)
+
+**Thứ tự cắt (đính kèm)**: PDF scan → sửa đoạn trong trình xem (frontend) → DK4 rút gọn. **Không cắt**: cờ tắt (D42), hồi quy request không tệp, không lưu tệp gốc, xoá sau 24 giờ.
 
 ---
 
@@ -825,9 +886,307 @@ Câu trả lời là hằng số tiếng Việt trong code (không gọi LLM). C
 - Câu vu vơ ngoài danh sách ("hôm nay ăn gì") và câu hỏi luật ngoài phạm vi vẫn qua engine; có thể nhận câu trả lời gượng ⇒ ghi là hạn chế trong luận văn.
 - Không sửa engine, prompt, ngưỡng (D20); không dùng LLM để phân loại; so khớp theo embedding để làm hướng phát triển.
 
+## Phụ lục E — Tệp đính kèm và chế độ Kiểm tra văn bản (contract v2.3.0) — chỉ THÊM
+Nguồn: bản Word của nhóm `PRD_TINH_NANG_DINH_KEM.docx` v0.1 và `TONG_HOP_TINH_NANG_DINH_KEM.docx` v0.4 (2026-12-14, mục 3), đã chỉnh theo rà soát cùng ngày (E.12). **Tính năng demo**: không đưa vào quyển, không gắn RQ, có cờ tắt (D42).
+
+Mục tiêu: người dùng đính kèm ảnh / PDF như một thẻ trong ô chat; hệ thống đọc chữ (OCR) và, ở chế độ **Kiểm tra văn bản**, kiểm tra các căn cứ pháp luật được viện dẫn trong tệp. Mọi kết quả dẫn về được đơn vị trong corpus.
+
+Lộ trình của nhóm dùng mã B1–B6 (B1 mẫu thử, B2 số đo OCR, B3 bản thiết kế…). Để không nhầm với các bước B1–B3 của engine tình huống (8.7), phụ lục này gọi là "mẫu thử" và "số đo OCR".
+
+### E.1 Phạm vi
+Trong phạm vi: JPEG, PNG, PDF có lớp chữ; PDF scan (OCR từng trang) nếu DK1 còn thời gian (Q-DK4); kho chữ theo hội thoại 24 giờ (D38); 6 cảnh báo (E.3.5); chế độ `doc_check` (E.5).
+
+| Ngoài phạm vi / hoãn | Lý do |
+|---|---|
+| Tệp ở `lookup` | D37 |
+| Tệp ở `case_analysis` (DK3) | **Hoãn**, D37, E.4 |
+| Hồ sơ phần cứng, máy cloud | **Hoãn**, D40, E.6 |
+| DOCX, TXT, HEIC, .eml | Giai đoạn 2 |
+| Âm thanh, video, Excel/CSV, ZIP, URL, tệp có macro | Rủi ro / ngoài bài toán |
+| Mô hình đọc ảnh (VLM) | D34 |
+| "Rà soát toàn bộ hợp đồng", "có nên ký không", kết luận văn bản hợp pháp hay không | Thẩm định / tư vấn |
+| Tô sáng vùng chữ trên ảnh khi bấm vào kết quả (AT12) | Giai đoạn 2 (cần lưu ảnh hoặc toạ độ + ảnh phía client) |
+| Đánh giá chất lượng tính năng | Tính năng demo; chỉ kiểm chạy đúng và test theo `expected.jsonl` |
+
+### E.2 Kiến trúc
+#### E.2.1 Luồng
+```
+Frontend ──(multipart)──► POST /conversations/{id}/attachments ──► 202 Attachment (status = processing)
+   │                                     │
+   │                                     ▼ worker đọc chữ (semaphore riêng, OCR_MAX_PARALLEL, CPU)
+   │                       ảnh → tiền xử lý → Tesseract (vie);  PDF có chữ → đọc lớp chữ;  PDF scan → OCR từng trang
+   │                       → chuẩn hoá NFC → cảnh báo (trên chữ chưa che) → che PII → cắt đoạn
+   │                       → lưu attachments + attachment_chunks (Postgres) → xoá tệp gốc (finally)
+   │◄── GET /attachments/{aid} (poll 1 s) ── status: ready | failed, pages, confidence, warnings
+   │
+   └──► POST /conversations/{id}/messages {content, mode: doc_check, attachment_ids[]}
+            → kiểm tra văn bản (E.5): không LLM, không hàng đợi GPU
+        mode = lookup | case_analysis + có tệp ⇒ 422 ATTACHMENT_NOT_ALLOWED (D37)
+```
+
+#### E.2.2 Module mới
+| File | Vai trò | Không được |
+|---|---|---|
+| `app/attachments/extract.py` | Kiểm tệp, tiền xử lý ảnh, Tesseract, PDF | Gọi DB, LLM |
+| `app/attachments/chunking.py` | Cắt đoạn, mã `F{n}.P{p}.C{c}` | — |
+| `app/attachments/detectors.py` | 6 cảnh báo (E.3.5) | — |
+| `app/engine/doc_check/refs.py` | Bộ đọc cụm tham chiếu Ch.10, **vendor nguyên văn** (mục 3) | Sửa file vendor |
+| `app/engine/doc_check/` (file khác) | Khoảng "Điều a đến Điều b", "các Điều a, b và c"; `doc_check.py` | Sửa file engine đã có; gọi LLM |
+| `app/services/attachment_service.py` | Tải lên, poll, sửa chữ, xoá, hết hạn | Logic OCR |
+| `app/repositories/` | Bảng `attachments`, `attachment_chunks` (Postgres + bản in-memory cho mock, theo mẫu hiện có) | Logic nghiệp vụ |
+
+`app/attachments/` là thư viện thuần như `engine/` (không FastAPI, DB, Redis); phân lớp giữ 5.3. Thư viện mới (nhóm `attachments`, thêm bằng `uv add`, không tự ghi version): `pytesseract`, `opencv-python-headless`, `pypdf` (hoặc `pdfplumber`), `Pillow`, `python-multipart` (nếu chưa có).
+
+### E.3 Đọc chữ (OCR)
+#### E.3.1 Luồng
+1. Kiểm tệp: magic bytes (không tin đuôi), ≤ `ATTACH_MAX_MB` (10), PDF ≤ `ATTACH_MAX_PAGES` (20, xem Q-DK6); ảnh có cạnh dài > 4.000 px ⇒ thu nhỏ.
+2. PDF: trang có lớp chữ (≥ 50 ký tự) ⇒ lấy thẳng; trang không có ⇒ render 200 dpi rồi OCR như ảnh.
+3. Ảnh: tiền xử lý (E.3.2) → Tesseract `lang=vie`, `--oem 1 --psm 3`, `image_to_data` (chữ + độ tin cậy từng từ + toạ độ dòng).
+4. Ghép dòng theo block / par / line; chuẩn hoá NFC; chạy cảnh báo (E.3.5) **trên chữ chưa che**; che PII bằng `mask_pii` của `core/privacy.py` (cùng hàm che câu hỏi: email, SĐT, số CCCD/CMND). Đã thử 2026-12-14: giữ nguyên số hiệu văn bản và số tiền; dãy 10 chữ số (vd mã số thuế) bị che thành `[SĐT]`.
+5. Cắt đoạn (E.3.4); lưu; xoá tệp gốc trong `finally`.
+
+#### E.3.2 Tiền xử lý ảnh (bắt buộc, theo số đo E.3.3)
+Xám → làm mờ Gauss + Otsu → contour lớn nhất ≥ 30% diện tích có 4 góc ⇒ nắn phối cảnh; CLAHE (clip 2.0, ô 8×8); chiều rộng < 1.400 px ⇒ phóng to (cubic). Không tìm được khung ⇒ chỉ xám + CLAHE. Mã tham chiếu: `preprocess_page()` trong `ocr_benchmark.py` (mục 3).
+
+#### E.3.3 Số đo OCR của nhóm (CPU, Tesseract 5.3.4 + `vie`, 13 trang × 3 biến thể; `summary.md`)
+| Biến thể ảnh | CER không tiền xử lý | CER có tiền xử lý | Bắt cụm "khoản… Điều…" (có tiền xử lý) | Giây/trang (trung vị) |
+|---|---|---|---|---|
+| Sạch (ảnh chụp màn hình) | 0,038 | 0,038 | 16/16 | 0,31 |
+| Chất lượng thấp (gửi qua app chat) | 0,039 | 0,038 | 16/16 | 0,34 |
+| Chụp lại bằng điện thoại | 0,639 | 0,161 | 16/16 (trước: 3/16) | 0,30 |
+
+Hai trang còn CER cao là mẫu thẻ căn cước giả và danh sách khách hàng giả (độ tin cậy 0,56–0,69 ⇒ cảnh báo ⚠). Nhóm đo lại trên laptop demo: `ocr_benchmark.py --engines tesseract,tesseract_pre`.
+
+#### E.3.4 Cắt đoạn
+- Đơn vị: đoạn văn theo `par_num` của Tesseract (PDF có chữ: theo dòng trống); đoạn > 120 từ ⇒ tách theo câu; đoạn < 8 từ ⇒ gộp với đoạn sau.
+- Mã đoạn: `F{thứ tự tệp trong hội thoại}.P{trang}.C{đoạn}`, ví dụ `F1.P2.C3`; hiển thị "Tệp 1 · trang 2 · đoạn 3".
+- Mỗi đoạn lưu: mã, văn bản (đã che PII), độ tin cậy trung bình, hộp bao (bbox) theo pixel của trang đã nắn (dành cho giai đoạn 2).
+
+#### E.3.5 Cảnh báo — không chặn cứng, hỏi người dùng
+| Mã | Điều kiện (trên chữ chưa che PII) | Frontend |
+|---|---|---|
+| `ID_DOCUMENT` | (số định danh hoặc dãy 12 chữ số) **và** (căn cước / CCCD / hộ chiếu / giấy phép lái xe) | Hộp thoại: "Tệp có vẻ là giấy tờ tùy thân. Không cần gửi giấy tờ, hãy mô tả sự việc." [Gỡ tệp] [Vẫn dùng] |
+| `PERSONAL_DATA_LIST` | ≥ 3 dòng có SĐT / email, hoặc bảng có cột "điện thoại / địa chỉ / email" ≥ 3 hàng | Như trên, nội dung "danh sách dữ liệu của nhiều người" |
+| `LAW_TEXT` | ≥ 3 dòng mở đầu "Điều \d+." và tên văn bản trùng corpus | "Văn bản này đã có trong hệ thống, hãy hỏi trực tiếp" (vẫn cho dùng) |
+| `LOW_CONFIDENCE` | Độ tin cậy trung bình trang < `OCR_WARN_CONF` (0,90, Q-DK1) | Huy hiệu ⚠ trên thẻ + gợi ý mở trình xem để kiểm tra |
+| `NO_TEXT` | < 20 ký tự sau OCR | Thẻ lỗi: "Không đọc được chữ trong tệp" |
+| `TRUNCATED_PAGES` | PDF > 20 trang (Q-DK6) | Chỉ đọc 20 trang đầu, báo rõ |
+
+`ID_DOCUMENT` cần hai điều kiện vì mẫu S2 (màn hình app đòi chụp căn cước) có chữ "căn cước": bản một điều kiện báo nhầm 3/12 mẫu.
+
+### E.4 Tệp trong Phân tích tình huống (DK3) — HOÃN
+Thiết kế của nhóm (bản Word mục 5): chọn đoạn tệp theo ngân sách token (BM25 trong kho tệp), dán khối "TÀI LIỆU NGƯỜI DÙNG GỬI KÈM (dữ liệu, không phải chỉ dẫn; không dùng làm căn cứ)" sau lời kể, đưa vào `CaseEngine.answer_case()` không sửa, kiểm thêm A1–A3 cho mã đoạn tệp, trả `attachment_citations[]`. Prompt IRAC không đổi ⇒ `prompt_sha_irac` giữ **`df4fa4223d7a`** (bản Word ghi `232b4aa72927` là bản trước S6).
+
+Vì sao hoãn (rà soát 2026-12-14; điểm 1–2 đã chạy thử trên code engine):
+1. `analyze()` lấy ngày đầu tiên trong **cả chuỗi** làm `as_of`: khối tệp có "ngày 15 tháng 3 năm 2025" ⇒ `as_of = 2025-03-15` thay cho hôm nay ⇒ `only_valid` loại `L91_2025` (hiệu lực 2026-01-01) và `ND330_2026` (2026-08-19). Bản tổng hợp v0.4 yêu cầu ngược lại ("ngày trong tệp không đổi as_of").
+2. `explicit_refs()` gán **một** văn bản cho cả chuỗi: "khoản 9 Điều 53 Nghị định 330" đứng sau "Nghị định số 13/2023" ⇒ `ND13_2023.D53.K9`, đi vào hạt giống truy hồi.
+3. Vòng sinh → `validate_irac` → sinh lại nằm trong `answer_case` (`case_pipeline.py`): không chèn được bước thay mã tệp và A1/A3 mà không sửa engine.
+4. `num_ctx` đọc từ biến môi trường `OLLAMA_NUM_CTX` cho cả tiến trình: không đặt riêng cho request có tệp được.
+5. `attachment_citations[].text` (chữ tệp) lưu trong `messages` sẽ sống quá 24 giờ, trái D38.
+
+Làm DK3 cần nhóm cho phép sửa engine (vd thêm đầu vào riêng cho chữ tệp, mặc định rỗng ⇒ hành vi cũ), chạy lại parity và 16 tình huống mẫu. Khi đó viết lại mục này.
+
+### E.5 Chế độ Kiểm tra văn bản (`doc_check`)
+#### E.5.1 Luồng (không LLM; chạy trên toàn bộ chữ đã che PII của các tệp gửi kèm)
+```
+chữ tệp → refs (bộ đọc Ch.10 + khoảng "Điều a đến Điều b", "các Điều a, b và c")
+  → mỗi cụm: xác định văn bản đích THEO TỪNG CỤM (số hiệu → documents.json `number`; tên văn bản;
+            "Luật này" / "Nghị định này" ⇒ văn bản trong tệp, không tra được ⇒ unresolved)
+  → mã đơn vị (điểm: hậu tố .P<chữ>, đ ⇒ .Pdd; vd ND330_2026.D53.K3.Pa) → tra corpus + đồ thị, theo thứ tự:
+       văn bản lớp `lich_su` / status `het_hieu_luc`  → expired (+ văn bản thay thế: `replaced_by` / cạnh THAY_THE)
+                                                         (xét trước not_found: lớp lịch sử chỉ có metadata)
+       văn bản có trong corpus, có mã đơn vị        → ok
+       văn bản có trong corpus, không có mã đơn vị  → not_found (vd khoản 9 Điều 53 NĐ 330: Điều 53 chỉ có K1–K5)
+       văn bản không có trong corpus                → out_of_corpus (không kết luận)
+  → đối chiếu con số: số tiền / thời hạn trong CÙNG câu hoặc đoạn với cụm tham chiếu
+       đơn vị đích có khung "từ X đồng đến Y đồng" → match nếu X ≤ giá trị ≤ Y, ngược lại mismatch
+       đơn vị đích có con số đơn lẻ                → match nếu trùng, ngược lại mismatch
+       không có con số / không ghép được            → not_checkable
+  → content văn bản thuần (E.5.3) + doc_check (E.7.2); generator = extractive; status = answered
+     (không có cụm tham chiếu nào ⇒ status = refused, câu "Không tìm thấy căn cứ được viện dẫn trong tệp")
+```
+Không dùng `explicit_refs()` của engine (E.4 điểm 2).
+
+#### E.5.2 Kết quả mong đợi trên mẫu thử (có trong `expected.jsonl`; đã đối chiếu với corpus 2026-12-14)
+| Cụm trong tệp | Kết quả | Đơn vị / bằng chứng |
+|---|---|---|
+| Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 | ok | `L91_2025` (còn hiệu lực từ 2026-01-01) |
+| Nghị định số 13/2023/NĐ-CP | expired | `ND13_2023` (lớp `lich_su`, hết hiệu lực 2026-01-01), thay bằng `ND356_2025`; bằng chứng `ND356_2025.D42.K2` |
+| điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP | ok | `ND330_2026.D53.K3.Pa` |
+| khoản 9 Điều 53 Nghị định số 330/2026/NĐ-CP | not_found | Điều 53 chỉ có K1–K5 |
+| khoản 6 Điều 7 Luật Bảo vệ dữ liệu cá nhân | ok | `L91_2025.D7.K6` |
+| 150.000.000 đồng ↔ điểm a khoản 3 Điều 53 | mismatch | khung 70.000.000–100.000.000 đồng |
+
+#### E.5.3 Nội dung trả về (văn bản thuần)
+```
+Đã kiểm tra {n} căn cứ được viện dẫn trong tệp: {ok} hợp lệ, {exp} hết hiệu lực, {nf} không tồn tại, {oc} ngoài phạm vi dữ liệu.
+- {cụm} → {kết quả} [{mã đơn vị nếu có}]
+...
+Đối chiếu con số: {m} khớp, {mm} không khớp.
+- {giá trị} ↔ {cụm}: {kết quả} [{mã}]
+{texts.doc_check_disclaimer}   ("Hệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá tính hợp pháp của văn bản.")
+{texts.disclaimer}
+```
+
+### E.6 Hồ sơ phần cứng — HOÃN (D40)
+Thiết kế của nhóm (bản Word mục 7, tổng hợp mục 10) giữ để làm cùng DK3: chọn một lần lúc khởi động (`HW_PROFILE=auto|current|cloud`; `nvidia-smi`, VRAM ≥ 20 GB, Ollama nạp thử `num_ctx` 16.384 nằm trọn GPU), chỉ ảnh hưởng request có tệp, 9 test giả lập. Ghi chú khi làm lại: backend chạy trong Docker (image python slim, Ollama native) không có `nvidia-smi` ⇒ luôn `current`; cần kiểm qua Ollama `/api/ps` hoặc chạy backend native trên máy cloud.
+
+### E.7 Contract v2.3.0 (chỉ thêm so với v2.2.0)
+#### E.7.1 Endpoint mới
+| # | Method | Path | Xác thực | Response |
+|---|---|---|---|---|
+| 1 | POST | `/conversations/{id}/attachments` (multipart, trường `file`) | User | 202 `Attachment` (`status = processing`) |
+| 2 | GET | `/conversations/{id}/attachments` | User | `AttachmentList` (còn hạn) |
+| 3 | GET | `/attachments/{aid}` | User | `Attachment` |
+| 4 | GET | `/attachments/{aid}/text` | User | `AttachmentText` (theo trang, theo đoạn) |
+| 5 | PATCH | `/attachments/{aid}/text` | User | `AttachmentText` — sửa chữ một đoạn `{chunk_id, text}` (che PII lại khi lưu) |
+| 6 | DELETE | `/attachments/{aid}` | User | 204 |
+
+Tệp của người khác ⇒ 404 `NOT_FOUND`. Hết hạn ⇒ 410 `ATTACHMENT_EXPIRED`. `ATTACHMENTS_ENABLED=false` ⇒ 409 `MODE_UNAVAILABLE`.
+
+#### E.7.2 Schema
+```yaml
+SendMessageRequest:      # thêm
+  attachment_ids: { type: array, items: { type: string, format: uuid }, maxItems: 5, default: [] }
+AnswerMode:              # thêm giá trị
+  enum: [lookup, case_analysis, doc_check]
+Attachment:
+  required: [id, conversation_id, index, filename, media_type, size_bytes, pages, status, confidence, warnings, error, created_at, expires_at]
+  properties:
+    index:      { type: integer, minimum: 1 }            # "Tệp n" trong hội thoại
+    filename:   { type: string }                          # đã cắt 120 ký tự, không đường dẫn
+    media_type: { enum: [image/jpeg, image/png, application/pdf] }
+    pages:      { type: [integer, "null"] }
+    status:     { enum: [processing, ready, failed] }
+    confidence: { type: [number, "null"] }               # TB độ tin cậy OCR; null với PDF có chữ
+    warnings:   { type: array, items: { $ref: AttachmentWarning } }   # {code, page|null, message}
+    error:      { anyOf: [ { $ref: ErrorBody }, { type: "null" } ] }
+    expires_at: { type: string, format: date-time }
+AttachmentList:          # theo mẫu danh sách hiện có của contract
+AttachmentText:
+  required: [attachment_id, pages]
+  properties:
+    pages: { type: array, items: { required: [page, confidence, chunks],
+             properties: { chunks: { type: array, items: { required: [chunk_id, text, edited] } } } } }
+AssistantMessage:        # thêm (bắt buộc)
+  attachment_ids: { type: array, items: uuid }          # [] khi không có tệp
+  doc_check:      { anyOf: [ { $ref: DocCheckResult }, { type: "null" } ] }
+DocCheckResult:
+  required: [references, numbers, summary]
+  properties:
+    references: { type: array, items: { required: [phrase, chunk_id, unit_id, document_id, result, evidence_unit_id, replaced_by, message] } }
+      # result: ok | expired | not_found | out_of_corpus | unresolved
+    numbers:    { type: array, items: { required: [value, chunk_id, reference_phrase, unit_id, expected, result, message] } }
+      # result: match | mismatch | not_checkable
+    summary:    { required: [total, ok, expired, not_found, out_of_corpus, unresolved, numbers_match, numbers_mismatch] }
+```
+**Không có trong v2.3.0** (hoãn cùng DK3 / D40): `AttachmentCitation`, `AssistantMessage.attachment_citations`, `CheckIssueCode` A1–A3, stage `searching_attachments`, `/meta.hardware`.
+
+#### E.7.3 Enum / mã mới
+| Enum | Giá trị |
+|---|---|
+| `AttachmentWarningCode` | `ID_DOCUMENT`, `PERSONAL_DATA_LIST`, `LAW_TEXT`, `LOW_CONFIDENCE`, `NO_TEXT`, `TRUNCATED_PAGES` |
+| `Stage` | thêm `checking_references` (chỉ `doc_check`). Không có `reading_attachments` của bản Word: tệp phải `ready` trước khi gửi (quy tắc 23) |
+| `ErrorCode` | `ATTACHMENT_NOT_ALLOWED` 422 (tệp ở `lookup` / `case_analysis`), `ATTACHMENT_REQUIRED` 422 (`doc_check` không có tệp), `ATTACHMENT_LIMIT` 422 (`details {limit, kind}`: số tệp/tin, số tệp/hội thoại, MB; trang: Q-DK6), `ATTACHMENT_TYPE` 415, `ATTACHMENT_NOT_READY` 409, `ATTACHMENT_EXPIRED` 410, `ATTACHMENT_FAILED` 422 |
+
+#### E.7.4 `/meta` (bắt buộc, có thể `null` khi server chưa có tính năng — như `case_analysis`)
+```
+attachments: { enabled, experimental: true, max_per_message: 5, max_per_conversation: 20, max_mb: 10, max_pages: 20,
+               media_types: [...], ttl_hours: 24, warn_confidence: 0.90 } | null
+doc_check:   { enabled, experimental: true } | null        # enabled = DOC_CHECK_ENABLED và ATTACHMENTS_ENABLED
+texts:       thêm attachment_privacy_notice, doc_check_disclaimer
+```
+Giới hạn tệp nằm ở `/meta.attachments`, `/meta.limits` không đổi (người dùng chốt 2026-12-14).
+
+#### E.7.5 Quy tắc thêm vào `API_CONTRACT.md` mục 8 (đánh số 22–26 vì v2.2.0 đã dùng tới 21)
+22. `attachment_ids` rỗng hoặc không gửi ⇒ hành vi giống hệt v2.2.0 (byte-identical tới Ollama).
+23. Tệp phải `ready`, còn hạn, cùng hội thoại, cùng người dùng; sai ⇒ mã lỗi E.7.3 trước khi mở stream.
+24. Không trả, không lưu ảnh / tệp gốc; `AttachmentText` đã che PII.
+25. `doc_check` không gọi LLM, không qua hàng đợi GPU; `generator = extractive`; `usage.llm_calls = 0`.
+26. Rate limit tải tệp `RATE_LIMIT_UPLOAD` = 10/phút theo `user_id`; `doc_check` dùng bộ đếm của `lookup`.
+
+### E.8 Dữ liệu (PostgreSQL, migration 0006)
+```
+attachments
+  id uuid PK · conversation_id uuid FK ON DELETE CASCADE · user_id uuid FK ON DELETE CASCADE, INDEX
+  idx smallint (Tệp n) · filename text · media_type text · size_bytes int · pages smallint NULL
+  status text CHECK (processing|ready|failed) · confidence real NULL · warnings jsonb · error jsonb NULL
+  sha256 text            -- của tệp gốc, để nhận tải trùng; tệp gốc KHÔNG lưu
+  created_at timestamptz · expires_at timestamptz INDEX
+attachment_chunks
+  attachment_id uuid FK ON DELETE CASCADE · chunk_id text · page smallint · ord smallint
+  text text (đã che PII) · edited boolean · confidence real NULL · bbox jsonb NULL
+  PRIMARY KEY (attachment_id, chunk_id)
+messages: thêm attachment_ids uuid[] · doc_check jsonb NULL · ràng buộc mode thêm 'doc_check'
+```
+- Xoá hết hạn: tác vụ nền trong lifespan mỗi 10 phút `DELETE … WHERE expires_at < now()`; truy cập tệp quá `expires_at` ⇒ 410 kể cả khi tác vụ chưa chạy. `purge_logs.py` xoá luôn tệp còn sót. Xoá hội thoại ⇒ CASCADE xoá tệp.
+- `messages.doc_check` chỉ chứa cụm tham chiếu, mã đơn vị, con số và kết quả, không chứa đoạn chữ của tệp.
+- Log: chỉ `attachment_id`, số trang, số ký tự, thời gian OCR, cảnh báo; không in chữ.
+
+### E.9 Frontend (việc của chat frontend; cập nhật `docs/PRD_FRONTEND.md` ở chat đó)
+| Thành phần | Mô tả |
+|---|---|
+| `ModeToggle` | 3 lựa chọn: Tra cứu · Phân tích tình huống · Kiểm tra văn bản; ẩn lựa chọn theo `/meta.*.enabled`; không persist (như E22) |
+| `AttachButton` 📎 | Chọn tệp; kéo-thả và dán ảnh (AT9, Should); ẩn khi `/meta.attachments` là `null` hoặc `enabled = false`; ở Tra cứu / Phân tích tình huống: bấm ⇒ gợi ý "Tệp dùng ở chế độ Kiểm tra văn bản" + nút chuyển |
+| `AttachmentTray` + `AttachmentChip` | Dải thẻ trên ô nhập: ảnh thu nhỏ (object URL từ tệp trên máy người dùng, không tải lại từ server) hoặc biểu tượng PDF, tên, ✕; trạng thái ⏳ / ⚠ / lỗi; đếm "n/20 tệp" |
+| `AttachmentWarningDialog` | Cho `ID_DOCUMENT`, `PERSONAL_DATA_LIST`: [Gỡ tệp] [Vẫn dùng] |
+| `AttachmentViewer` | Bảng bên: ảnh (nếu còn object URL) \| chữ theo trang / đoạn; sửa một đoạn (PATCH); nhãn ⚠ trang tin cậy thấp; sau khi tải lại trang chỉ còn phần chữ ("Ảnh gốc không được lưu") |
+| `DocCheckCard` | Bảng căn cứ: cụm · kết quả (✓ / ⚠ hết hiệu lực / ✗ không tồn tại / ngoài phạm vi) · mã đơn vị (mở `/units/{id}`) · ghi chú; bảng con số; dòng miễn trừ; nhãn "Thử nghiệm" |
+| `PrivacyNotice` | Hiện lần đầu đính kèm: `/meta.texts.attachment_privacy_notice` |
+
+Hành vi: tải lên ngay khi chọn tệp; poll `GET /attachments/{aid}` mỗi 1 s tới `ready` / `failed` (tối đa 120 s); nút Gửi khoá khi còn tệp `processing` hoặc `doc_check` chưa có tệp `ready`; kiểm trước ở client theo `/meta.attachments` (server vẫn kiểm lại); `StageProgress` của `doc_check`: "Kiểm tra căn cứ"; lịch sử: tin nhắn có tệp hiện dải chip tên tệp, tệp hết hạn ⇒ chip xám "Đã hết hạn".
+
+E2E mới (MSW + backend mock): E23 đính kèm ảnh → ⏳ → ready → gửi Kiểm tra văn bản · E24 tệp sai loại / quá lớn bị chặn ở client · E25 `ID_DOCUMENT` → hộp thoại → Gỡ tệp · E26 `doc_check` → `DocCheckCard` đủ 6 dòng E.5.2 · E27 `doc_check` không tệp ⇒ nút Gửi khoá · E28 chọn tệp ở Tra cứu / Tình huống ⇒ gợi ý chuyển chế độ · E29 tệp hết hạn ⇒ 410 ⇒ chip xám · E30 `/meta.attachments` tắt ⇒ không có 📎, E3–E22 vẫn pass.
+FDK1: `ModeToggle`, `AttachButton`, Tray / Chip, poll, `AttachmentWarningDialog`, `PrivacyNotice`, giới hạn ⇒ E23–E25, E27–E30. FDK2: `DocCheckCard`, `AttachmentViewer` (xem + sửa đoạn) ⇒ E26; axe 0 lỗi nghiêm trọng. `AttachmentCitationChip` hoãn cùng DK3.
+
+### E.10 Kiểm thử backend
+| Loại | Nội dung |
+|---|---|
+| unit | magic bytes; giới hạn; tiền xử lý (ảnh giả có khung 4 góc); ghép dòng Tesseract (dữ liệu `image_to_data` giả); che PII trên chữ OCR; cắt đoạn + mã; 6 cảnh báo (gồm mẫu S2 không báo `ID_DOCUMENT`); bộ đọc tham chiếu (test vendor Ch.10 + "Điều 11 đến Điều 16" ra 6 đích); xác định văn bản theo từng cụm (cụm NĐ 330 đứng sau NĐ 13 không bị gán NĐ 13); `doc_check` 6 dòng E.5.2; đối chiếu khung tiền |
+| hồi quy | request không tệp: body gửi Ollama giống hệt (lookup và case); parity 12.2 chạy lại ở DK2 |
+| api / contract | 6 endpoint, mã lỗi E.7.3, quyền sở hữu (404), hết hạn (410), cờ tắt (409); `openapi.yaml` v2.3.0 + ví dụ mới validate |
+| integration (cần Tesseract; CI không chạy) | Tesseract thật trên ảnh mẫu thử: CER theo biến thể ≤ ngưỡng chốt theo số đo của nhóm; đầu ra đúng `expected.jsonl` cho các trường kiểm tự động được (cảnh báo, `doc_check`); không còn tệp gốc trên đĩa |
+
+### E.11 Rủi ro
+| Rủi ro | Ảnh hưởng | Giảm thiểu |
+|---|---|---|
+| Lấn thời gian việc chính (RQ1, đánh giá A/B/C, RQ4) | Mất điểm phần được chấm | Bản tổng hợp v0.4: làm sau việc chính; thứ tự cắt mục 13 |
+| Thêm tính năng làm lệch engine đóng băng | Mất G3 | D35; test body Ollama; parity lại ở DK2 |
+| OCR sai trên ảnh chụp kém | Bắt sai cụm tham chiếu / con số | Tiền xử lý (E.3.2); cảnh báo ⚠; trình xem cho sửa đoạn |
+| Dữ liệu cá nhân trong chữ tệp | Vi phạm G5 | Che PII; 24 giờ; không lưu ảnh; log không in chữ |
+| `doc_check` bị hiểu là thẩm định | Hiểu sai, rủi ro khi bảo vệ | Câu miễn trừ cố định; nhãn "Thử nghiệm"; không có nhãn hợp pháp / không hợp pháp |
+| Image Docker backend to thêm (Tesseract + `vie`) | Build lâu hơn | Đo ở DK1 |
+
+### E.12 Khác với bản Word của nhóm (rà soát 2026-12-14, người dùng duyệt)
+| Bản Word | Phụ lục E | Lý do |
+|---|---|---|
+| Contract đích v2.2.0, tương thích v2.1.0 | v2.3.0 | v2.2.0 đã dùng cho nhánh tình huống |
+| D31–D39 | D34–D42 | D31–D33 đã dùng |
+| Quy tắc `API_CONTRACT.md` 16–20 | 22–26 | mục 8 đã có tới 21 |
+| `prompt_sha_irac` `232b4aa72927` | `df4fa4223d7a` | `232b…` là bản trước S6 |
+| `PRD_Backend_App.md` v2.1, `PRD_Frontend_App.md` | `docs/PRD.md` 2.5.0, `docs/PRD_FRONTEND.md` | tên thật trong repo |
+| Mã B1 / B2 / B3 cho mẫu thử / số đo / bản thiết kế | "mẫu thử", "số đo OCR" | trùng tên bước B1–B3 của engine tình huống |
+| `case_analysis` nhận tệp (DK3) | hoãn | E.4 |
+| Hồ sơ phần cứng, `/meta.hardware`, `hw_profile` | hoãn | D40 |
+| Stage `reading_attachments` | bỏ | mâu thuẫn quy tắc 23 (tệp phải `ready` trước khi gửi) |
+| Giới hạn ở `/meta.limits.attachments` (mục 7.3, 10.2) | `/meta.attachments` | bản Word tự mâu thuẫn với mục 8.4 |
+| `doc_check`: hàng đợi, `generator` chưa nói | D36 | thiếu |
+| Cảnh báo chạy sau khi che PII (mục 4.1) | trước khi che PII | mục 4.5 cần SĐT / số định danh gốc |
+| `attachment_citations` lưu trong `messages` | không có (hoãn cùng DK3) | sống quá 24 giờ, trái D38 |
+
+### E.13 Câu hỏi mở (không chặn DK0)
+| ID | Câu hỏi | Mặc định |
+|---|---|---|
+| Q-DK1 | Ngưỡng ⚠ `OCR_WARN_CONF` | 0,90 (số đo: 0,90 ⇒ bắt 25% trang xấu, không báo nhầm; 0,95 ⇒ bắt 69% nhưng 48% cảnh báo là nhầm). Chốt lại sau khi nhóm đo trên laptop demo |
+| Q-DK4 | PDF scan ở đợt này? | Có nếu DK1 còn thời gian, tối đa 5 trang scan |
+| Q-DK5 | `attachment_text.json` dựng từ mẫu thử có được làm ví dụ contract? | Có, ghi rõ "minh hoạ" ở mục 10 contract |
+| Q-DK6 | PDF > 20 trang: từ chối (`ATTACHMENT_LIMIT`, kind trang) hay đọc 20 trang đầu + `TRUNCATED_PAGES`? Bản Word ghi cả hai (mục 4.1 / 8.3 và 4.5) | Đọc 20 trang đầu + `TRUNCATED_PAGES`; chốt ở DK0 |
+| Q-DK2, Q-DK3 | Hệ số token/ký tự; tách tiến trình Ollama trên cloud | Hoãn cùng DK3 / D40 |
+
 ## Phụ lục C — Lịch sử thay đổi PRD
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 2.5.0 | 2026-12-14 | Tệp đính kèm + chế độ Kiểm tra văn bản (phụ lục E, D34–D42, sửa D5; mục 1, 2, 3, 13) từ bản Word của nhóm (v0.1 + tổng hợp v0.4), đã chỉnh theo rà soát (E.12); contract đích v2.3.0; DK3 (tệp trong tình huống) và hồ sơ phần cứng hoãn; session DK0–DK2, DK4 |
 | 2.4.0 | 2026-11-19 | Nhánh tình huống theo repo nghiên cứu `a09a0c2` (S6) và thay S5 bằng lần chạy thật trên máy demo (D33): mục 3, 8.7, phụ lục B (`refused_by_rule`, `rule_and_llm`, `CitationSource.attached`, `effective_note`, sha IRAC `df4fa4223d7a`); ví dụ tình huống dời sang C2.7 / C3.7; C2.2 không sửa `llm_backends`; bỏ C2.6 |
 | 2.3.0 | 2026-11-19 | Xuất kết quả trả lời ra JSON (D32, session R1): `export_answers.py`, `batch_ask.py`, thư mục `runs/`; quy định riêng tư cho file xuất (11.1). Không đổi contract |
 | 2.2.0 | 2026-11-18 | Câu xã giao (D31, phụ lục D, session X1) → contract v2.1.0; nhánh tình huống dời sang contract **v2.2.0** (phụ lục B, C1–C3) |

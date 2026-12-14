@@ -607,3 +607,40 @@ Người dùng: "Duyệt C2, làm C3 luôn".
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-20 | Ghi chú: duyệt C3; nhánh tình huống xong phía backend.
+
+## Bước 0 (tính năng đính kèm) — Đưa thiết kế vào PRD 2.5.0 (2026-12-14) — chỉ tài liệu, chờ sign-off
+Người dùng: đọc `docs/PRD_TINH_NANG_DINH_KEM.docx`, rà soát với app hiện tại, rồi "OK theo khuyến nghị, làm bước 0 trước". Bỏ đóng băng tính năng (từ 2026-11-23) cho riêng tính năng này.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| `docs/PRD.md` 2.5.0: sửa D5, thêm D34–D42, mục 1, 2.1, 2.2, 3 (đầu vào mới), 13 (Bước 0, DK0, DK1, DK2, DK4; DK3 hoãn), phụ lục E (thiết kế đã chỉnh, E.12 liệt kê chỗ khác bản Word), lịch sử | (commit này) |
+| `CLAUDE.md` (file local, bị `.gitignore`): bỏ "OCR" khỏi danh sách cấm, trỏ về phụ lục E | — |
+
+Quyết định của người dùng (2026-12-14): bỏ đóng băng; contract v2.3.0 không gồm phần DK3; hoãn DK3 (tệp trong tình huống) và hồ sơ phần cứng; bỏ stage `reading_attachments`; giới hạn tệp ở `/meta.attachments`; `doc_check` không qua hàng đợi GPU, luôn `extractive`; không commit bản Word (chỉ giữ nội dung trong PRD).
+
+### Rà soát bản Word (tóm tắt, chi tiết ở PRD E.4, E.12)
+- Bản Word viết trên bản cũ: contract v2.2.0, D31–D39, quy tắc 16–20, sha IRAC `232b4aa72927` (trước S6), tên PRD cũ.
+- DK3 vướng engine đóng băng (đã chạy thử `analyze()`): ngày trong tệp đổi `as_of` (2025-03-15 ⇒ loại L91, NĐ 330); `explicit_refs()` gán nhầm văn bản (NĐ 330 ⇒ `ND13_2023.D53.K9`); vòng sinh lại nằm trong `answer_case`; `num_ctx` là biến môi trường chung.
+- Kết quả mong đợi của mẫu kiểm tra văn bản (6 dòng) khớp corpus: `ND330_2026.D53.K3.Pa` khung 70–100 triệu, Điều 53 NĐ 330 chỉ có K1–K5, `ND356_2025.D42.K2`, cạnh `THAY_THE` NĐ 356 → NĐ 13.
+- `mask_pii` giữ số hiệu văn bản và số tiền; dãy 10 chữ số (mã số thuế) bị che thành `[SĐT]`.
+
+### DoD
+- [x] PRD có đủ quyết định, đầu vào, session, đặc tả cho DK0–DK2, DK4; các bảng markdown đủ cột.
+- [x] Không đổi code, contract, engine, dữ liệu.
+
+### Kết quả kiểm tra
+Chỉ sửa tài liệu: không chạy ruff / pytest.
+
+### Vấn đề tồn đọng
+- **Đầu vào còn thiếu** (PRD mục 3): bộ ảnh mẫu thử `test_images_mau_thu_v2.zip` (cần cho DK1, DK2); số commit bộ đọc cụm tham chiếu Ch.10 (DK2); Tesseract + `vie` chưa cài. Đã nhận: `docs/B2_ocr_tesseract.zip` (`ocr_benchmark.py`, số đo), bản Word thiết kế + tổng hợp v0.4.
+- Câu hỏi mới **Q-DK6** (PDF > 20 trang: từ chối hay đọc 20 trang đầu); mặc định đọc 20 trang đầu + `TRUNCATED_PAGES`, chốt ở DK0.
+- Hai chỗ chỉnh thêm ngoài danh sách đã duyệt (sửa mâu thuẫn trong bản Word): cảnh báo chạy **trước** khi che PII (bản Word mục 4.5); `/meta.doc_check.enabled` cần cả `ATTACHMENTS_ENABLED`.
+- Bản Word + zip + file khoá `.~lock.*` trong `docs/` chưa được git theo dõi; chưa thêm vào `.gitignore`.
+- Phía frontend (FDK1, FDK2, E23–E30): việc của chat frontend, đặc tả ở PRD E.9.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- DK3 sau bảo vệ: thêm đầu vào riêng cho chữ tệp trong engine tình huống (mặc định rỗng ⇒ hành vi cũ), cần nhóm đồng ý sửa engine + chạy lại parity và 16 tình huống mẫu.
+
+### Sign-off
+- Người duyệt: | Ngày: | Ghi chú:
