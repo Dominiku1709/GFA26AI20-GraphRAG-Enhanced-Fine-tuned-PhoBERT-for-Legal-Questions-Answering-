@@ -1,6 +1,6 @@
 {
   "app_version": "0.1.0",
-  "api_version": "2.2.0",
+  "api_version": "2.3.0",
   "qa_mode": "real",
   "llm": {
     "model": "qwen3.5:4b",
@@ -24,7 +24,9 @@
   },
   "texts": {
     "disclaimer": "Thông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
-    "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để trả lời câu hỏi này."
+    "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để trả lời câu hỏi này.",
+    "attachment_privacy_notice": "Tệp chỉ được đọc thành chữ để kiểm tra các căn cứ được viện dẫn. Ảnh và tệp gốc không được lưu; phần chữ đã che thông tin cá nhân và tự xoá sau 24 giờ hoặc khi bạn xoá hội thoại. Vui lòng không gửi giấy tờ tùy thân.",
+    "doc_check_disclaimer": "Hệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá tính hợp pháp của văn bản."
   },
   "case_analysis": {
     "enabled": true,
@@ -34,5 +36,7 @@
     "config_version": "c8aac2245fe4",
     "default_eta_seconds": 24,
     "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để phân tích tình huống này."
-  }
+  },
+  "attachments": null,
+  "doc_check": null
 }

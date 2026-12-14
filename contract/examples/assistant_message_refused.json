@@ -30,5 +30,7 @@
   "created_at": "2026-10-01T09:10:00.120Z",
   "completed_at": "2026-10-01T09:10:08.834Z",
   "mode": "lookup",
-  "case_analysis": null
+  "case_analysis": null,
+  "attachment_ids": [],
+  "doc_check": null
 }

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ATTACHMENT_EXPIRED",
+    "message": "Tệp đính kèm đã quá 24 giờ nên đã bị xoá. Vui lòng tải tệp lên lại.",
+    "request_id": "req-7f3a9c"
+  }
+}

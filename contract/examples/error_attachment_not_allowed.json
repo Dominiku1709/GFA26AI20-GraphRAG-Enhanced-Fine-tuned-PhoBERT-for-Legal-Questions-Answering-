@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ATTACHMENT_NOT_ALLOWED",
+    "message": "Chế độ này không nhận tệp đính kèm. Hãy gỡ tệp hoặc chọn chế độ Kiểm tra văn bản.",
+    "request_id": "req-7f3a9c"
+  }
+}

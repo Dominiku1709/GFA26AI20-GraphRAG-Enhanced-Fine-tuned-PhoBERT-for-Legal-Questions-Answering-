@@ -19,6 +19,7 @@ MAP = {
  "conversation.json": "Conversation", "conversation_page.json": "ConversationPage",
  "conversation_update_request.json": "ConversationUpdate", "send_message_request.json": "SendMessageRequest",
  "send_message_request_case.json": "SendMessageRequest",
+ "send_message_request_doc_check.json": "SendMessageRequest",
  "user_message.json": "UserMessage", "message_page.json": "MessagePage",
  "feedback_request.json": "FeedbackRequest", "feedback.json": "Feedback",
  "admin_login_request.json": "AdminLoginRequest", "admin_token.json": "AdminToken", "admin_me.json": "AdminMe",

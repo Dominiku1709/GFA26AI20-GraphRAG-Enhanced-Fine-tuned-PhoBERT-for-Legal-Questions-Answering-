@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ATTACHMENT_REQUIRED",
+    "message": "Chế độ Kiểm tra văn bản cần ít nhất một tệp đính kèm.",
+    "request_id": "req-7f3a9c"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "ATTACHMENT_LIMIT",
+    "message": "Mỗi tin nhắn chỉ được đính kèm tối đa 5 tệp.",
+    "request_id": "req-7f3a9c",
+    "details": {
+      "limit": 5,
+      "kind": "per_message"
+    }
+  }
+}

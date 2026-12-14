@@ -214,5 +214,7 @@
       ],
       "last_llm_attempt": null
     }
-  }
+  },
+  "attachment_ids": [],
+  "doc_check": null
 }

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ATTACHMENT_NOT_READY",
+    "message": "Tệp đính kèm chưa đọc xong. Vui lòng chờ trong giây lát.",
+    "request_id": "req-7f3a9c"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ATTACHMENT_FAILED",
+    "message": "Không đọc được chữ trong tệp đính kèm. Hãy gỡ tệp này hoặc thử ảnh rõ hơn.",
+    "request_id": "req-7f3a9c"
+  }
+}
