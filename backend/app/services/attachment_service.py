@@ -7,16 +7,18 @@ Reading runs in a worker thread behind its own semaphore (`OCR_MAX_PARALLEL`), n
 import asyncio
 import hashlib
 import logging
+import random
 import statistics
 import time
 import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import timedelta
-from functools import partial
 from pathlib import PureWindowsPath
 from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
+from app.attachments.chunking import Chunk
+from app.attachments.detectors import FileWarning
 from app.attachments.extract import ExtractError, sniff
 from app.attachments.reader import Reading, ReadLimits, read_file
 from app.core.config import Settings
@@ -25,14 +27,22 @@ from app.core.privacy import mask_pii
 from app.core.security import rate_limited
 from app.repositories import Repository
 from app.repositories.records import AttachmentRecord, ChunkRecord
-from app.schemas.attachment import MAX_FILENAME_CHARS, Attachment, AttachmentList, AttachmentText
+from app.schemas.attachment import (
+    MAX_FILENAME_CHARS,
+    Attachment,
+    AttachmentList,
+    AttachmentText,
+    AttachmentWarningCode,
+)
 from app.schemas.message import MAX_ATTACHMENTS_PER_MESSAGE
 from app.services.conversation_service import utcnow
+from app.services.examples import ContractExamples
 from app.services.rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
-Reader = Callable[[bytes, str, int], Reading]  # (file bytes, media type, file index) -> masked chunks + warnings
+# (file bytes, media type, file index, mock scenario) -> masked chunks + warnings
+Reader = Callable[[bytes, str, int, str], Reading]
 
 MEDIA_TYPES = ["image/jpeg", "image/png", "application/pdf"]
 EXPIRY_SWEEP_SECONDS = 600  # PRD E.8: delete expired files every 10 minutes
@@ -68,7 +78,33 @@ def attachments_meta(s: Settings) -> dict[str, Any]:
 
 def build_reader(s: Settings, law_numbers: Iterable[str]) -> Reader:
     limits = ReadLimits(s.attach_max_pages, s.attach_max_scan_pages, s.ocr_warn_conf, s.tesseract_cmd)
-    return partial(read_file, limits=limits, law_numbers=tuple(law_numbers))  # type: ignore[return-value]
+    numbers = tuple(law_numbers)
+
+    def read(data: bytes, media_type: str, index: int, scenario: str) -> Reading:
+        return read_file(data, media_type, index, limits, numbers)  # type: ignore[arg-type]
+
+    return read
+
+
+def build_mock_reader(examples: ContractExamples, delay_min: float, delay_max: float) -> Reader:
+    """`QA_MODE=mock` (PRD 10.1, DK1.6): no Tesseract; results of the real run in `contract/examples/attachment_*`.
+    `attachment_warning` -> ID_DOCUMENT, `attachment_failed` -> unreadable file, anything else -> ready."""
+    text = examples.get("attachment_text")
+
+    def read(data: bytes, media_type: str, index: int, scenario: str) -> Reading:
+        time.sleep(random.uniform(delay_min, max(delay_min, delay_max)))  # worker thread: mimic OCR time
+        if scenario == "attachment_failed":
+            raise ExtractError("mock scenario attachment_failed")
+        result = examples.get("attachment_warning" if scenario == "attachment_warning" else "attachment_ready")
+        warnings = [FileWarning(AttachmentWarningCode(w["code"]), w["page"], w["message"]) for w in result["warnings"]]
+        chunks = [
+            Chunk(f"F{index}.{c['chunk_id'].split('.', 1)[1]}", page["page"], n, c["text"], page["confidence"], None)
+            for page in text["pages"]
+            for n, c in enumerate(page["chunks"], start=1)
+        ]
+        return Reading(pages=result["pages"], confidence=result["confidence"], warnings=warnings, chunks=chunks)
+
+    return read
 
 
 def clean_filename(name: str | None) -> str:
@@ -194,8 +230,10 @@ class AttachmentService:
         limit = self._settings.attach_max_mb
         raise _limit_error(MSG_TOO_LARGE.format(limit=limit), limit, "size_mb")
 
-    async def upload(self, user_id: UUID, conversation_id: UUID, filename: str | None, data: bytes) -> Attachment:
-        """`data` holds at most `max_bytes + 1` bytes (the caller stops reading there)."""
+    async def upload(
+        self, user_id: UUID, conversation_id: UUID, filename: str | None, data: bytes, scenario: str = ""
+    ) -> Attachment:
+        """`data` holds at most `max_bytes + 1` bytes (the caller stops reading there). `scenario`: mock only."""
         if len(data) > self.max_bytes:
             self._too_large()
         media_type = sniff(data)
@@ -217,18 +255,18 @@ class AttachmentService:
         limit = self._settings.attach_max_per_conversation
         if await self._repo.add_attachment(record, limit) is None:
             raise _limit_error(MSG_TOO_MANY.format(limit=limit), limit, "per_conversation")
-        task = asyncio.create_task(self._read(record, data))
+        task = asyncio.create_task(self._read(record, data, scenario))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return to_attachment(record)
 
-    async def _read(self, record: AttachmentRecord, data: bytes) -> None:
+    async def _read(self, record: AttachmentRecord, data: bytes, scenario: str) -> None:
         """Logs ids, counts and times only, never text (E.8)."""
         started = time.perf_counter()
         chunks: list[ChunkRecord] = []
         try:
             async with self._semaphore:
-                reading = await asyncio.to_thread(self._reader, data, record.media_type, record.idx)
+                reading = await asyncio.to_thread(self._reader, data, record.media_type, record.idx, scenario)
             record.pages, record.confidence = reading.pages, reading.confidence
             record.warnings = [{"code": w.code.value, "page": w.page, "message": w.message} for w in reading.warnings]
             if reading.no_text:

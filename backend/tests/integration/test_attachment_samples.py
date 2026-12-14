@@ -8,11 +8,9 @@ import csv
 import io
 import json
 import statistics
-import tempfile
 import time
 import unicodedata
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -23,8 +21,8 @@ from app.attachments.extract import sniff
 from app.attachments.reader import Reading, ReadLimits, read_file
 from app.core.config import REPO_DIR
 from tests.conftest import API
-from tests.helpers import auth_headers
-from tests.integration.test_attachment_ocr import _tesseract_cmd
+from tests.helpers import auth_headers, real_reader
+from tests.integration.test_attachment_ocr import _tesseract_cmd, private_temp_dir
 
 pytestmark = pytest.mark.integration
 
@@ -67,7 +65,15 @@ def readings(cmd: str, law_numbers: list[str]) -> list[tuple[dict[str, str], Rea
     """(manifest row, reading, CER of the stored text) for the 39 images."""
     limits = ReadLimits(max_pages=20, max_scan_pages=5, warn_conf=0.90, tesseract_cmd=cmd)
     rows = list(csv.DictReader((SAMPLES / "manifest.csv").open(encoding="utf-8")))
-    before = set(Path(tempfile.gettempdir()).iterdir())
+    with private_temp_dir() as folder:
+        result = _read_all(rows, limits, law_numbers)
+        assert list(folder.iterdir()) == []  # no copy of any file left on disk
+    return result
+
+
+def _read_all(
+    rows: list[dict[str, str]], limits: ReadLimits, law_numbers: list[str]
+) -> list[tuple[dict[str, str], Reading, float]]:
     result = []
     for row in rows:
         data = (SAMPLES / row["file"]).read_bytes()
@@ -76,7 +82,6 @@ def readings(cmd: str, law_numbers: list[str]) -> list[tuple[dict[str, str], Rea
         reading = read_file(data, media_type, 1, limits, law_numbers)
         truth = _norm((SAMPLES / row["gt_text"]).read_text(encoding="utf-8"))
         result.append((row, reading, _cer(_norm(" ".join(c.text for c in reading.chunks)), truth)))
-    assert set(Path(tempfile.gettempdir()).iterdir()) - before == set()  # no copy of any file left on disk
     return result
 
 
@@ -110,7 +115,7 @@ def test_two_page_contract_pdf_through_the_api(cmd: str, make_client: Callable[.
     pages = [Image.open(SAMPLES / "images" / f"L5_hop_dong_ld_01__p{n}__sach.png").convert("RGB") for n in (1, 2)]
     buffer = io.BytesIO()
     pages[0].save(buffer, "PDF", save_all=True, append_images=pages[1:], resolution=150)
-    client = make_client(attachments_enabled=True, tesseract_cmd=cmd)
+    client = real_reader(make_client(attachments_enabled=True, tesseract_cmd=cmd))
     headers = auth_headers(client)
     cid = client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
     files = {"file": ("hop_dong.pdf", buffer.getvalue(), "application/pdf")}

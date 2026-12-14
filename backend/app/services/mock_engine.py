@@ -27,6 +27,7 @@ _EXAMPLE = {
     "case_out_of_scope": "assistant_message_case_out_of_scope",
 }
 CASE_SCENARIOS = ("case_answered", "case_fallback", "case_out_of_scope")
+ATTACHMENT_SCENARIOS = ("attachment_ready", "attachment_warning", "attachment_failed")  # uploads, not answers
 
 _RETRIEVAL = ["analyzing", "retrieving", "expanding_graph"]
 _STAGES = {
@@ -66,7 +67,7 @@ class MockEngine:
             if scenario in CASE_SCENARIOS or scenario == "failed":
                 return scenario
             return "case_fallback" if generator == "extractive" else "case_answered"
-        if scenario in CASE_SCENARIOS:
+        if scenario in CASE_SCENARIOS or scenario in ATTACHMENT_SCENARIOS:
             scenario = "random"
         if scenario == "queued":
             return "answered"

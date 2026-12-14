@@ -126,3 +126,12 @@ def example_json(name: str) -> Any:
 def event_shape(frames: list[tuple[str, Any]]) -> list[str]:
     """Event names with the stage for `status` events, heartbeats dropped (e.g. `status:queued`)."""
     return [f"{event}:{data['stage']}" if event == "status" else event for event, data in frames if event != ":"]
+
+
+def real_reader(client: Any) -> Any:
+    """Mock mode reads files with the mock reader; switch this client to the real pipeline."""
+    from app.services.attachment_service import build_reader
+
+    state = client.app.state
+    state.services.attachments._reader = build_reader(state.settings, ["13/2023/NĐ-CP"])
+    return client

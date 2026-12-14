@@ -25,7 +25,7 @@ from app.repositories.postgres import PostgresRepository
 from app.repositories.stats import StatsRepository
 from app.services.admin_auth import AdminAuth, parse_admin_accounts
 from app.services.attachment_service import MSG_FAILED as MSG_ATTACHMENT_FAILED
-from app.services.attachment_service import AttachmentService, build_reader
+from app.services.attachment_service import AttachmentService, Reader, build_mock_reader, build_reader
 from app.services.cache_service import AnswerCache
 from app.services.conversation_service import ConversationService
 from app.services.document_service import CorpusDocumentService, MockDocumentService
@@ -148,11 +148,12 @@ def _small_talk(documents: MockDocumentService | CorpusDocumentService, disclaim
     return SmallTalk(sum(d.has_full_text for d in documents.list_documents().items), disclaimer)
 
 
-def _attachments(
-    settings: Settings, repo: Repository, documents: MockDocumentService | CorpusDocumentService, limiters: _Limiters
-) -> AttachmentService:
-    law_numbers = [d.number for d in documents.list_documents().items]  # for the LAW_TEXT warning
-    return AttachmentService(settings, repo, build_reader(settings, law_numbers), limiters.upload)
+def _law_numbers(documents: MockDocumentService | CorpusDocumentService) -> list[str]:
+    return [d.number for d in documents.list_documents().items]  # for the LAW_TEXT warning
+
+
+def _mock_reader(settings: Settings, examples: ContractExamples) -> Reader:
+    return build_mock_reader(examples, settings.mock_delay_min, settings.mock_delay_max)
 
 
 def build_mock_services(settings: Settings) -> Services:
@@ -170,7 +171,7 @@ def build_mock_services(settings: Settings) -> Services:
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
-        attachments=_attachments(settings, repo, documents, limiters),
+        attachments=AttachmentService(settings, repo, _mock_reader(settings, examples), limiters.upload),
     )
 
 
@@ -228,7 +229,7 @@ def build_real_services(settings: Settings) -> Services:
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=StatsService(StatsRepository(sessions)),
-        attachments=_attachments(settings, repo, documents, limiters),
+        attachments=AttachmentService(settings, repo, build_reader(settings, _law_numbers(documents)), limiters.upload),
         repo=repo,
         lookup=lookup,
         db=db,

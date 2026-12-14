@@ -1,5 +1,5 @@
-"""Attachment endpoints #23-#28 (contract v2.3.0, PRD appendix E.7.1, E.10 api). Reading is faked here (no
-Tesseract): `extract` returns a fixed page, the rest of the pipeline (warnings, chunks, masking) is real."""
+"""Attachment endpoints #23-#28 (contract v2.3.0, PRD appendix E.7.1, E.10 api). No Tesseract: either the mock
+reader (DK1.6), or the real pipeline with `extract` returning a fixed page (warnings, chunks, masking are real)."""
 
 import time
 from collections.abc import Callable
@@ -15,7 +15,7 @@ from app.attachments.extract import ExtractError, Extraction, PageText, Paragrap
 from app.services.attachment_service import attachments_meta
 from app.services.conversation_service import utcnow
 from tests.conftest import API
-from tests.helpers import auth_headers, example_json
+from tests.helpers import auth_headers, example_json, real_reader
 
 AID = str(uuid4())
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
@@ -37,7 +37,7 @@ def page_text(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
 
 @pytest.fixture
 def on(make_client: Callable[..., TestClient], page_text: Callable[[str], None]) -> TestClient:
-    return make_client(attachments_enabled=True)
+    return real_reader(make_client(attachments_enabled=True))
 
 
 def _conversation(client: TestClient, headers: dict[str, str]) -> str:
@@ -257,3 +257,53 @@ def test_meta_limits_example_shape() -> None:
     from app.core.config import Settings
 
     assert attachments_meta(Settings(_env_file=None))["enabled"] is False  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "example"),
+    [
+        (None, "attachment_ready"),
+        ("attachment_warning", "attachment_warning"),
+        ("attachment_failed", "attachment_failed"),
+    ],
+)
+def test_mock_scenarios(make_client: Callable[..., TestClient], scenario: str | None, example: str) -> None:
+    """DK1.6: mock mode answers from the real-run examples, chosen by X-Mock-Scenario; no Tesseract."""
+    client = make_client(attachments_enabled=True)
+    headers = auth_headers(client)
+    cid = _conversation(client, headers)
+    _upload(client, headers, cid)  # a first file, so the mock result is file 2
+    _wait(
+        client, headers, client.get(f"{API}/conversations/{cid}/attachments", headers=headers).json()["items"][0]["id"]
+    )
+    upload_headers = headers | ({"X-Mock-Scenario": scenario} if scenario else {})
+    aid = _upload(client, upload_headers, cid).json()["id"]
+    body = _wait(client, headers, aid)
+    expected = example_json(f"{example}.json")
+    fields = ("status", "pages", "confidence", "warnings", "error")
+    assert {k: body[k] for k in fields} == {k: expected[k] for k in fields}
+    assert body["index"] == 2
+    chunks = [
+        c for p in client.get(f"{API}/attachments/{aid}/text", headers=headers).json()["pages"] for c in p["chunks"]
+    ]
+    if example == "attachment_failed":
+        assert chunks == []
+    else:
+        texts = [c["text"] for p in example_json("attachment_text.json")["pages"] for c in p["chunks"]]
+        assert [c["text"] for c in chunks] == texts
+        assert {c["chunk_id"].split(".")[0] for c in chunks} == {"F2"}
+
+
+def test_answer_scenarios_ignore_attachment_ones(make_client: Callable[..., TestClient]) -> None:
+    from app.services.mock_engine import ATTACHMENT_SCENARIOS, MockEngine
+
+    engine = MockEngine(None, 0, 0)  # type: ignore[arg-type]
+    for scenario in ATTACHMENT_SCENARIOS:
+        assert engine.resolve(scenario, "llm") in (
+            "answered",
+            "fallback",
+            "refused",
+            "partial_refusal",
+            "llm_unavailable",
+        )
+        assert engine.resolve(scenario, "llm", "case_analysis") == "case_answered"

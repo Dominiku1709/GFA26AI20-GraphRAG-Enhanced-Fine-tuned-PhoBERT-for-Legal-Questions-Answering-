@@ -6,6 +6,8 @@ A smoke test of the plumbing only. Accuracy is measured on the team's sample set
 import io
 import shutil
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -71,10 +73,22 @@ def test_scanned_pdf_pages_are_ocr_ed_up_to_the_limit() -> None:
     assert "13/2023" in extraction.pages[0].text
 
 
+@contextmanager
+def private_temp_dir() -> Iterator[Path]:
+    """Point Python's temp folder (used by pytesseract) at an empty folder of our own, so files written by other
+    programs into the shared Windows temp folder cannot make the check fail."""
+    with tempfile.TemporaryDirectory() as folder:
+        saved, tempfile.tempdir = tempfile.tempdir, folder
+        try:
+            yield Path(folder)
+        finally:
+            tempfile.tempdir = saved
+
+
 def test_no_file_is_left_in_the_temp_folder() -> None:
     cmd = _tesseract_cmd()
-    before = set(Path(tempfile.gettempdir()).iterdir())
     buffer = io.BytesIO()
     _page().save(buffer, "PNG")
-    read_file(buffer.getvalue(), "image/png", 1, _limits(cmd), [])
-    assert set(Path(tempfile.gettempdir()).iterdir()) - before == set()
+    with private_temp_dir() as folder:
+        read_file(buffer.getvalue(), "image/png", 1, _limits(cmd), [])
+        assert list(folder.iterdir()) == []

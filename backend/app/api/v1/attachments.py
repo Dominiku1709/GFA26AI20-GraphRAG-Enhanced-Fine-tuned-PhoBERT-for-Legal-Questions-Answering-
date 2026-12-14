@@ -3,13 +3,14 @@
 Every endpoint answers `409 MODE_UNAVAILABLE` while `ATTACHMENTS_ENABLED=false` (D42).
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from starlette.datastructures import UploadFile  # what request.form() returns (fastapi.UploadFile is a subclass)
 from starlette.formparsers import MultiPartParser
 
-from app.api.deps import CurrentUserDep, ServicesDep
+from app.api.deps import CurrentUserDep, ServicesDep, get_mock_scenario
 from app.api.v1.responses import errors
 from app.schemas.attachment import Attachment, AttachmentList, AttachmentText, AttachmentTextUpdate
 from app.services.attachment_service import MSG_NO_FILE, validation_error
@@ -47,7 +48,11 @@ UPLOAD_BODY = {
     openapi_extra=UPLOAD_BODY,
 )
 async def upload_attachment(
-    services: ServicesDep, user: CurrentUserDep, conversation_id: UUID, request: Request
+    services: ServicesDep,
+    user: CurrentUserDep,
+    conversation_id: UUID,
+    request: Request,
+    scenario: Annotated[str, Depends(get_mock_scenario)],
 ) -> Attachment:
     attachments = services.attachments
     await attachments.before_upload(user.id, conversation_id, request.headers.get("content-length"))
@@ -60,7 +65,7 @@ async def upload_attachment(
         filename = upload.filename
     finally:
         await form.close()
-    return await attachments.upload(user.id, conversation_id, filename, data)
+    return await attachments.upload(user.id, conversation_id, filename, data, scenario)
 
 
 @router.get(

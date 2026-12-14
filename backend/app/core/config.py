@@ -27,6 +27,9 @@ MockScenarioName = Literal[
     "case_answered",
     "case_fallback",
     "case_out_of_scope",
+    "attachment_ready",  # uploads only (DK1.6); answers treat them as `random`
+    "attachment_warning",
+    "attachment_failed",
     "random",
 ]
 
