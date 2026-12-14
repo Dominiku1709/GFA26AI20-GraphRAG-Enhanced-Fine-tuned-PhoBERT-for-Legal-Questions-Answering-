@@ -136,8 +136,16 @@ def test_id_document_needs_number_and_word() -> None:
 def test_personal_data_list() -> None:
     rows = "\n".join(f"Khách {i}: 09123456{i:02d}" for i in range(3))
     assert Code.PERSONAL_DATA_LIST in _codes(rows)
-    assert Code.PERSONAL_DATA_LIST in _codes("STT | Họ tên | Điện thoại | Địa chỉ\n1 | A\n2 | B\n3 | C")
+    # a table read cell by cell, numbers partly hidden, OCR slips ("Địa chí", "J09...")
+    cells = "STT\nHọ tên\nSố điện thoại\nĐịa chí\nKhách Một\n09xx xxx 001\nJ09xxxxx002\nSố 03 đường A 09xx xxx 003"
+    assert Code.PERSONAL_DATA_LIST in _codes(cells)
     assert Code.PERSONAL_DATA_LIST not in _codes("Liên hệ: 0912345678\nHotline 1900 1234")
+    # sample L5 page 2: a contract clause naming the same columns is not a table header
+    clause = "7.1. Người lao động đồng ý để Công ty thu thập họ tên, số điện thoại, địa chỉ, số tài\nkhoản ngân hàng"
+    assert Code.PERSONAL_DATA_LIST not in _codes(f"{clause}\n7.2. a\n7.3. b\nĐiều 8. c")
+    assert Code.PERSONAL_DATA_LIST not in _codes("Điện thoại\nĐịa chỉ\nSố 1 đường A")  # header, no numbers
+    wrapped = "thu thập họ tên, số điện thoại, địa chỉ\n" + "\n".join(f"Mã {i}: 09xx xxx 00{i}" for i in range(3))
+    assert Code.PERSONAL_DATA_LIST not in _codes(wrapped)  # short, but a list with commas
 
 
 def test_law_text_needs_articles_and_a_corpus_number() -> None:
