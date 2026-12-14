@@ -746,3 +746,57 @@ Làm trên nhánh `feat/attachments`, không push.
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-15 | Ghi chú: Duyệt DK1 phần 1 (DK1.1–DK1.5); giữ cả 6 chỗ tự quyết. DK1 chưa đóng: DK1.6, DK1.7 và hai mục DoD chờ `test_images_mau_thu_v2.zip`.
+
+## DK1 phần 2 — Bộ ảnh mẫu thử, ví dụ, mock (2026-12-15) — DoD DK1 đạt, chờ sign-off
+Người dùng đã đặt `docs/test_images_mau_thu_v2.zip`; thư mục `docs/test_images/` trùng từng byte với tệp zip. Hai quyết định (chọn "1a, 2a"):
+- **1a**: bộ mẫu để ngoài git, đã thêm vào `.gitignore`. Test dùng bộ mẫu tự bỏ qua khi máy không có.
+- **2a**: theo PRD Q-DK5, ví dụ contract lấy từ ảnh mẫu thử và ghi rõ "minh hoạ". README của bộ mẫu ghi "KHÔNG dùng làm ví dụ kết quả thật": đã hiểu là không được coi chúng là kết quả từ tệp của người dùng thật.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| `.gitignore` bộ mẫu | `b95bf26` |
+| Đo bộ đọc trên 39 ảnh và tìm ra lỗi `PERSONAL_DATA_LIST`. Tesseract đọc mỗi ô của bảng thành một dòng, và số điện thoại trong mẫu bị che (`09xx xxx 001`), nên danh sách khách hàng bị bỏ sót ở 2/3 kiểu ảnh. Câu 7.1 của hợp đồng ("họ tên, số điện thoại, địa chỉ") lại bị báo nhầm. Cách sửa: tiêu đề bảng phải là dòng ≤ 10 từ, không có dấu phẩy, tên cột so sau khi bỏ dấu; thêm điều kiện ≥ 3 dòng có số điện thoại, kể cả số đã che | `666858f` |
+| DK1.7 Ví dụ từ lần chạy thật: `attachment_ready.json` + `attachment_text.json` (B1 quyết định xử phạt giả), `attachment_warning.json` (thẻ căn cước giả ⇒ `ID_DOCUMENT`), `attachment_failed.json` (tệp PNG bị cắt); `meta.json.attachments` lấy từ `/meta` thật. `validate_examples.py` thêm 4 tệp; `API_CONTRACT.md` mục 10, 11 và dòng lịch sử 2.3.0 (không đổi schema, không tăng version, như cách làm của ví dụ tình huống ở 2.2.0) | `cdbd6cf` |
+| DK1.7 Test bộ mẫu (`integration`): đọc đủ 39 ảnh; CER trung bình theo biến thể; cảnh báo chặn đúng `expected.jsonl`; PDF hợp đồng 2 trang qua API ⇒ `ready`, "Điều 7" nằm ở trang 2; không còn tệp trên đĩa (kiểm trong thư mục tạm riêng) | `76460ed`, `a3d7236` |
+| DK1.6 Mock: `QA_MODE=mock` đọc tệp bằng kết quả của các ví dụ trên, không cần Tesseract. `X-Mock-Scenario` = `attachment_ready` (mặc định) / `attachment_warning` / `attachment_failed`; mã đoạn đổi theo số thứ tự tệp. Với câu hỏi, các kịch bản này như `random`. PRD 10.1 đã liệt kê | `a3d7236`, `b76a583` |
+
+### Số đo trên 39 ảnh (Tesseract 5.5.3 `vie`, máy demo, CPU)
+| Biến thể | CER trung bình (nhóm đo, E.3.3) | Giây/trang (trung vị) |
+|---|---|---|
+| Sạch | 0,038 (0,038) | 0,9 |
+| Chất lượng thấp | 0,037 (0,038) | 1,0 |
+| Chụp điện thoại | 0,151 (0,161) | 1,1 |
+
+- Cảnh báo: `ID_DOCUMENT` chỉ ở thẻ căn cước giả (3/3), **không** ở S2 và S2_02; `PERSONAL_DATA_LIST` chỉ ở danh sách khách hàng giả (3/3); không có `LAW_TEXT` nào.
+- `LOW_CONFIDENCE`: báo ở 3 ảnh xấu của hai mẫu CHAN, và **1 lần báo nhầm** ở ảnh sạch `L6_bai_dang_01` (độ tin cậy 0,8997, sát ngưỡng 0,90). Ngưỡng giữ 0,90, chờ nhóm đo lại trên laptop demo (Q-DK1).
+- Ngưỡng CER trong test: sạch ≤ 0,05, chất lượng thấp ≤ 0,05, chụp điện thoại ≤ 0,20.
+
+### DoD DK1
+- [x] Tải ảnh / PDF mẫu thử ⇒ `ready` với đoạn đúng trang: 39 ảnh đều `ready`. PDF hợp đồng 2 trang (dựng từ 2 ảnh sạch) ⇒ `pages = 2`, Điều 7 ở `F1.P2.*`.
+- [x] Mẫu S2 không báo `ID_DOCUMENT`: cả `S2_cccd_01` và `S2_cccd_02_ngan_hang`, ở 3/3 biến thể.
+- [x] Không còn tệp gốc trên đĩa: thư mục tạm riêng trống sau khi đọc 39 ảnh và các PDF.
+- [x] Request không tệp giữ nguyên body gửi Ollama: `qa_service`, `lookup_engine`, engine, `retrieval.json` không đổi từ `3fc0172`.
+- [x] `ATTACHMENTS_ENABLED=false` ⇒ cả 6 endpoint trả 409, mọi test cũ vẫn qua.
+
+### Kết quả kiểm tra
+- `ruff check` + `ruff format --check`: sạch.
+- `uv run pytest -m "not integration and not parity"`: **463 passed, 1 skipped**.
+- `uv run pytest -m integration` (docker compose, `TESSERACT_CMD`, bộ mẫu): **36 passed**, chạy 2 lần liền.
+  - Một lần chạy trước có 3 lỗi: chương trình khác ghi tệp `*.tmp` vào thư mục tạm chung của Windows.
+  - Đã sửa test để kiểm trong thư mục tạm riêng.
+- `python contract/validate_examples.py .`: **95 payload, 0 lỗi**. `openapi-spec-validator`: OK.
+- Parity: không chạy, vì engine không đổi.
+
+### Vấn đề tồn đọng
+- `.env` chưa có `TESSERACT_CMD` (người dùng tự thêm).
+- `LOW_CONFIDENCE` báo nhầm 1/39 ở ngưỡng 0,90 (Q-DK1 còn mở).
+- Chat frontend cần biết:
+  - 4 ví dụ mới;
+  - `meta.json.attachments` giờ là object có `enabled = true`;
+  - 3 kịch bản mock `attachment_*`.
+- Chưa build lại image Docker để đo dung lượng (E.11).
+- Tiếp theo là DK2 (kiểm tra văn bản). DK2 cần số commit của bộ đọc cụm tham chiếu Ch.10 (mục 3 PRD).
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
