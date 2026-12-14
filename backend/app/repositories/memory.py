@@ -1,10 +1,18 @@
 """In-memory storage used by `QA_MODE=mock` (PRD 10.1). Records mirror the PostgreSQL tables of PRD 9.1."""
 
 import itertools
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.repositories.records import ConversationRecord, FeedbackRecord, MessageRecord, UserRecord
+from app.repositories.records import (
+    AttachmentRecord,
+    ChunkRecord,
+    ConversationRecord,
+    FeedbackRecord,
+    MessageRecord,
+    UserRecord,
+)
 
 
 class InMemoryRepository:
@@ -16,6 +24,8 @@ class InMemoryRepository:
         self._messages: dict[UUID, MessageRecord] = {}
         self._conversation_messages: dict[UUID, list[UUID]] = {}
         self._feedback: dict[UUID, FeedbackRecord] = {}
+        self._attachments: dict[UUID, AttachmentRecord] = {}
+        self._chunks: dict[UUID, list[ChunkRecord]] = {}
         self._seq = itertools.count(1)
 
     # ------------------------------------------------------------------ users
@@ -116,3 +126,60 @@ class InMemoryRepository:
 
     async def delete_feedback(self, message_id: UUID) -> None:
         self._feedback.pop(message_id, None)
+
+    # ------------------------------------------------------------------ attachments (PRD appendix E.8)
+    async def add_attachment(self, record: AttachmentRecord, max_per_conversation: int) -> AttachmentRecord | None:
+        """Sets `idx` (next "Tệp n" of the conversation). None when the conversation already has
+        `max_per_conversation` unexpired files."""
+        same = [a for a in self._attachments.values() if a.conversation_id == record.conversation_id]
+        if sum(a.expires_at > record.created_at for a in same) >= max_per_conversation:
+            return None
+        record.idx = max((a.idx for a in same), default=0) + 1
+        self._attachments[record.id] = replace(record)
+        self._chunks[record.id] = []
+        return record
+
+    async def get_attachment(self, user_id: UUID, attachment_id: UUID) -> AttachmentRecord | None:
+        """Only the owner's file, and only while its conversation is not deleted."""
+        record = self._attachments.get(attachment_id)
+        if record is None or record.user_id != user_id:
+            return None
+        if await self.get_conversation(user_id, record.conversation_id) is None:
+            return None
+        return replace(record)
+
+    async def list_attachments(self, conversation_id: UUID, now: datetime) -> list[AttachmentRecord]:
+        records = [a for a in self._attachments.values() if a.conversation_id == conversation_id and a.expires_at > now]
+        return [replace(a) for a in sorted(records, key=lambda a: a.idx)]
+
+    async def finish_attachment(self, record: AttachmentRecord, chunks: list[ChunkRecord]) -> bool:
+        """Store the result of reading; False when the file was deleted meanwhile."""
+        if record.id not in self._attachments:
+            return False
+        self._attachments[record.id] = replace(record)
+        self._chunks[record.id] = [replace(c) for c in chunks]
+        return True
+
+    async def list_chunks(self, attachment_id: UUID) -> list[ChunkRecord]:
+        return sorted((replace(c) for c in self._chunks.get(attachment_id, [])), key=lambda c: (c.page, c.ord))
+
+    async def update_chunk(self, attachment_id: UUID, chunk_id: str, text: str) -> bool:
+        chunk = next((c for c in self._chunks.get(attachment_id, []) if c.chunk_id == chunk_id), None)
+        if chunk is None:
+            return False
+        chunk.text, chunk.edited = text, True
+        return True
+
+    async def delete_attachment(self, attachment_id: UUID) -> None:
+        self._attachments.pop(attachment_id, None)
+        self._chunks.pop(attachment_id, None)
+
+    async def delete_conversation_attachments(self, conversation_id: UUID) -> None:
+        for record in [a for a in self._attachments.values() if a.conversation_id == conversation_id]:
+            await self.delete_attachment(record.id)
+
+    async def delete_expired_attachments(self, now: datetime) -> int:
+        expired = [a.id for a in self._attachments.values() if a.expires_at <= now]
+        for attachment_id in expired:
+            await self.delete_attachment(attachment_id)
+        return len(expired)

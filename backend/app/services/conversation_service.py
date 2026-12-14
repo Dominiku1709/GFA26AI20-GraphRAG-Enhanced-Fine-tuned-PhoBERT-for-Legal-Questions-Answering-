@@ -70,6 +70,7 @@ class ConversationService:
         record = await self._conversation(user_id, conversation_id)
         record.deleted_at = utcnow()
         await self._repo.save_conversation(record)
+        await self._repo.delete_conversation_attachments(conversation_id)  # soft delete: no CASCADE (D38)
 
     # ------------------------------------------------------------------ messages
     async def list_messages(

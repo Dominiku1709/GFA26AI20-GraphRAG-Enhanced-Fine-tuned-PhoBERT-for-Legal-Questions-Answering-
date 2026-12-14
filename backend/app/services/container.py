@@ -24,6 +24,8 @@ from app.repositories.memory import InMemoryRepository
 from app.repositories.postgres import PostgresRepository
 from app.repositories.stats import StatsRepository
 from app.services.admin_auth import AdminAuth, parse_admin_accounts
+from app.services.attachment_service import MSG_FAILED as MSG_ATTACHMENT_FAILED
+from app.services.attachment_service import AttachmentService, build_reader
 from app.services.cache_service import AnswerCache
 from app.services.conversation_service import ConversationService
 from app.services.document_service import CorpusDocumentService, MockDocumentService
@@ -49,6 +51,7 @@ class Services:
     admin: AdminAuth
     users: UserAuth
     stats: MockStatsService | StatsService
+    attachments: AttachmentService
     # real mode only
     repo: Repository | None = None
     lookup: LookupEngine | None = None
@@ -61,12 +64,17 @@ class Services:
             error = {"code": ErrorCode.INTERNAL.value, "message": MSG_PROCESSING_FAILED}
             if count := await self.repo.fail_pending(error):
                 logger.warning("Marked %d answers left pending by the previous run as failed", count)
+            error = {"code": ErrorCode.ATTACHMENT_FAILED.value, "message": MSG_ATTACHMENT_FAILED}
+            if count := await self.repo.fail_processing_attachments(error):
+                logger.warning("Marked %d attachments left processing by the previous run as failed", count)
         await self.qa.start()
+        await self.attachments.start()
         if self.lookup is not None:
             self._loading = asyncio.create_task(self.lookup.load())
 
     async def aclose(self) -> None:
         await self.qa.aclose()
+        await self.attachments.aclose()
         if isinstance(self.system, SystemService):
             await self.system.aclose()
         if self._loading is not None:
@@ -86,6 +94,7 @@ class _Limiters:
     user_login: RateLimiter
     register: RateLimiter
     admin_login: RateLimiter
+    upload: RateLimiter
 
 
 def _in_memory_limiters(s: Settings) -> _Limiters:
@@ -95,6 +104,7 @@ def _in_memory_limiters(s: Settings) -> _Limiters:
         InMemoryRateLimiter(s.user_login_rate_limit),
         InMemoryRateLimiter(s.register_rate_limit),
         InMemoryRateLimiter(s.admin_login_rate_limit),
+        InMemoryRateLimiter(s.rate_limit_upload),
     )
 
 
@@ -106,6 +116,7 @@ def _redis_limiters(s: Settings, redis: Redis) -> _Limiters:
         RedisRateLimiter(redis, s.user_login_rate_limit, "login"),
         RedisRateLimiter(redis, s.register_rate_limit, "register", hash_keys=True),
         RedisRateLimiter(redis, s.admin_login_rate_limit, "admin_login"),
+        RedisRateLimiter(redis, s.rate_limit_upload, "upload"),
     )
 
 
@@ -137,6 +148,13 @@ def _small_talk(documents: MockDocumentService | CorpusDocumentService, disclaim
     return SmallTalk(sum(d.has_full_text for d in documents.list_documents().items), disclaimer)
 
 
+def _attachments(
+    settings: Settings, repo: Repository, documents: MockDocumentService | CorpusDocumentService, limiters: _Limiters
+) -> AttachmentService:
+    law_numbers = [d.number for d in documents.list_documents().items]  # for the LAW_TEXT warning
+    return AttachmentService(settings, repo, build_reader(settings, law_numbers), limiters.upload)
+
+
 def build_mock_services(settings: Settings) -> Services:
     examples = ContractExamples(settings.contract_dir)
     repo = InMemoryRepository()
@@ -152,6 +170,7 @@ def build_mock_services(settings: Settings) -> Services:
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
+        attachments=_attachments(settings, repo, documents, limiters),
     )
 
 
@@ -209,6 +228,7 @@ def build_real_services(settings: Settings) -> Services:
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=StatsService(StatsRepository(sessions)),
+        attachments=_attachments(settings, repo, documents, limiters),
         repo=repo,
         lookup=lookup,
         db=db,

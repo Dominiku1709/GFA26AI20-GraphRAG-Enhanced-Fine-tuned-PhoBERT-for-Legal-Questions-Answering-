@@ -36,7 +36,8 @@ def test_meta(make_client: Callable[..., TestClient]) -> None:
     assert body["config_version"] == "b4c24a0975c8"
     assert body["limits"] == {"max_question_chars": 1000, "questions_per_minute": 10, "max_queue": 8}
     assert body["texts"] == example_json("meta.json")["texts"]
-    assert (body["attachments"], body["doc_check"]) == (None, None)  # v2.3.0, until DK1 / DK2
+    assert body["attachments"]["enabled"] is False  # built in DK1, off by default (D42)
+    assert body["doc_check"] is None  # DK2
 
 
 def test_real_mode_texts_match_example() -> None:
