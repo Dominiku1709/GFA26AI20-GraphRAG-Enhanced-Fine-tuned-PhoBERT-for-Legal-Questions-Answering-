@@ -71,6 +71,10 @@ docs/fix/
 docs/qa_sets/
 /*.docx
 ~$*
+# Team design inputs for the attachment feature (content copied into PRD appendix E) + LibreOffice lock files
+docs/*.docx
+docs/B2_ocr_tesseract.zip
+.~lock.*#
 
 # IDE / OS
 .vscode/
