@@ -21,6 +21,7 @@ class Stage(StrEnum):
     verifying = "verifying"
     regenerating = "regenerating"
     fallback = "fallback"
+    checking_references = "checking_references"  # v2.3.0, doc_check only
 
 
 class SseMessageCreated(ApiModel):

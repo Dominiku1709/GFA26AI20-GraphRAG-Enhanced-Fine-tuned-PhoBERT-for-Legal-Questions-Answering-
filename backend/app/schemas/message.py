@@ -9,9 +9,11 @@ from pydantic_core import PydanticCustomError
 from app.core.errors import ErrorCode
 from app.schemas.case import AnswerMode, CaseAnalysis
 from app.schemas.common import ApiModel, CheckIssueCode, InForceStatus, UnitIdString, UtcDateTime
+from app.schemas.doc_check import DocCheckResult
 from app.schemas.feedback import Feedback
 
 MAX_QUESTION_CHARS = 1000  # contract SendMessageRequest.content.maxLength
+MAX_ATTACHMENTS_PER_MESSAGE = 5  # contract SendMessageRequest.attachment_ids.maxItems (v2.3.0)
 
 
 class Generator(StrEnum):
@@ -37,6 +39,7 @@ class SendMessageRequest(ApiModel):
     generator: Generator = Generator.llm
     mode: AnswerMode = AnswerMode.lookup
     debug: bool = False
+    attachment_ids: Annotated[list[UUID], Field(max_length=MAX_ATTACHMENTS_PER_MESSAGE)] = []  # v2.3.0
 
     @field_validator("content")
     @classmethod
@@ -211,6 +214,8 @@ class AssistantMessage(ApiModel):
     completed_at: UtcDateTime | None
     mode: AnswerMode
     case_analysis: CaseAnalysis | None
+    attachment_ids: list[UUID]  # v2.3.0; [] when none
+    doc_check: DocCheckResult | None  # v2.3.0; null outside doc_check
 
 
 class Message(RootModel[Annotated[UserMessage | AssistantMessage, Field(discriminator="role")]]):

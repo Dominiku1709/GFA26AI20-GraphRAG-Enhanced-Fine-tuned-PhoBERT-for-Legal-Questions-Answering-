@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, RootModel
 
 UNIT_ID_PATTERN = r"^[A-Za-z0-9_]+(\.[A-Za-z0-9]+)*$"
+CHUNK_ID_PATTERN = r"^F[0-9]+\.P[0-9]+\.C[0-9]+$"  # attachment chunk: F{file index}.P{page}.C{chunk} (v2.3.0)
 
 
 def _iso_utc(value: datetime) -> str:
@@ -21,6 +22,9 @@ class ApiModel(BaseModel):
     """Every contract object has `additionalProperties: false`; responses always carry every field."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+ChunkId = Annotated[str, Field(pattern=CHUNK_ID_PATTERN)]
 
 
 class UnitIdString(RootModel[str]):

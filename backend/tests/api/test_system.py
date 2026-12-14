@@ -36,6 +36,16 @@ def test_meta(make_client: Callable[..., TestClient]) -> None:
     assert body["config_version"] == "b4c24a0975c8"
     assert body["limits"] == {"max_question_chars": 1000, "questions_per_minute": 10, "max_queue": 8}
     assert body["texts"] == example_json("meta.json")["texts"]
+    assert (body["attachments"], body["doc_check"]) == (None, None)  # v2.3.0, until DK1 / DK2
+
+
+def test_real_mode_texts_match_example() -> None:
+    """The two v2.3.0 texts of real mode are the ones approved in contract/examples/meta.json."""
+    from app.services.system_service import ATTACHMENT_PRIVACY_NOTICE, DOC_CHECK_DISCLAIMER
+
+    texts = example_json("meta.json")["texts"]
+    assert texts["attachment_privacy_notice"] == ATTACHMENT_PRIVACY_NOTICE
+    assert texts["doc_check_disclaimer"] == DOC_CHECK_DISCLAIMER
 
 
 def test_documents(client: TestClient, headers: dict[str, str]) -> None:

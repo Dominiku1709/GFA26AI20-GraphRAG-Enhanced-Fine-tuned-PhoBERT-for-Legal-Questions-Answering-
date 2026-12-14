@@ -95,6 +95,8 @@ def to_assistant_message(
             "debug": debug,
             "created_at": record.created_at,
             "completed_at": record.completed_at,
+            "attachment_ids": [],  # shortcut: no attachment can be sent before DK2; store them on the message then
+            "doc_check": None,
         }
     )
 

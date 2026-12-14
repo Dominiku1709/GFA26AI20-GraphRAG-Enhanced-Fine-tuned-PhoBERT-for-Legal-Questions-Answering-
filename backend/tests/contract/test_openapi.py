@@ -17,8 +17,10 @@ HELPER_SCHEMAS = {
     "AnalysisEntity",
     "ErrorBody",
     "HealthComponents",
+    "MetaAttachments",
     "MetaCaseAnalysis",
     "MetaCorpus",
+    "MetaDocCheck",
     "MetaLimits",
     "MetaLlm",
     "MetaTexts",
@@ -106,7 +108,7 @@ def resolve(spec: dict[str, Any], obj: dict[str, Any]) -> dict[str, Any]:
 
 def test_paths_and_methods(generated: dict[str, Any]) -> None:
     assert sorted(operations(generated, API_PREFIX)) == sorted(operations(contract_spec()))
-    assert len(operations(generated, API_PREFIX)) == 22
+    assert len(operations(generated, API_PREFIX)) == 28
 
 
 def test_operations(generated: dict[str, Any]) -> None:
@@ -126,11 +128,16 @@ def test_operations(generated: dict[str, Any]) -> None:
         assert params(generated, actual) == params(contract, expected), key
 
         if "requestBody" in expected:
-            body = actual["requestBody"]
-            assert body.get("required", False) == expected["requestBody"].get("required", False), key
-            gen_schema = normalize(body["content"]["application/json"]["schema"], {}, set())
-            exp_schema = normalize(expected["requestBody"]["content"]["application/json"]["schema"], {}, set())
-            assert gen_schema["ref"] == exp_schema["ref"], key
+            body, expected_body = actual["requestBody"], expected["requestBody"]
+            assert body.get("required", False) == expected_body.get("required", False), key
+            assert sorted(body["content"]) == sorted(expected_body["content"]), key
+            for media, content in expected_body["content"].items():
+                gen_schema = normalize(body["content"][media]["schema"], {}, set())
+                exp_schema = normalize(content["schema"], {}, set())
+                if media == "application/json":  # an optional body is nullable in FastAPI, not in the contract
+                    assert gen_schema["ref"] == exp_schema["ref"], key
+                else:  # multipart upload (v2.3.0): inline schema
+                    assert gen_schema == exp_schema, (key, media)
         else:
             assert "requestBody" not in actual, key
 

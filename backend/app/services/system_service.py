@@ -21,6 +21,12 @@ from app.services.lookup_engine import LookupEngine
 
 CHECK_TIMEOUT_SECONDS = 3.0
 CORPUS_CUTOFF_DATE = date(2026, 9, 13)  # corpus snapshot date, fixed by the contract (Meta.corpus.cutoff_date)
+# v2.3.0 texts approved by the user on 2026-12-14 (same as contract/examples/meta.json)
+ATTACHMENT_PRIVACY_NOTICE = (
+    "Tệp chỉ được đọc thành chữ để kiểm tra các căn cứ được viện dẫn. Ảnh và tệp gốc không được lưu; phần chữ đã "
+    "che thông tin cá nhân và tự xoá sau 24 giờ hoặc khi bạn xoá hội thoại. Vui lòng không gửi giấy tờ tùy thân."
+)
+DOC_CHECK_DISCLAIMER = "Hệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá tính hợp pháp của văn bản."
 
 
 def _limits(s: Settings) -> dict[str, int]:
@@ -94,7 +100,12 @@ class SystemService:
                 },
                 "config_version": config_version,
                 "limits": _limits(settings),
-                "texts": {"disclaimer": DISCLAIMER, "refusal": REFUSAL},
+                "texts": {
+                    "disclaimer": DISCLAIMER,
+                    "refusal": REFUSAL,
+                    "attachment_privacy_notice": ATTACHMENT_PRIVACY_NOTICE,
+                    "doc_check_disclaimer": DOC_CHECK_DISCLAIMER,
+                },
                 "case_analysis": {  # D30: the branch is there; `enabled` follows CASE_ANALYSIS_ENABLED
                     "enabled": settings.case_analysis_enabled,
                     "experimental": True,
@@ -104,6 +115,8 @@ class SystemService:
                     "default_eta_seconds": settings.case_default_eta_seconds,
                     "refusal": REFUSAL_CASE,
                 },
+                "attachments": None,  # DK1
+                "doc_check": None,  # DK2
             }
         )
         self._redis = Redis.from_url(settings.redis_url, socket_timeout=CHECK_TIMEOUT_SECONDS)

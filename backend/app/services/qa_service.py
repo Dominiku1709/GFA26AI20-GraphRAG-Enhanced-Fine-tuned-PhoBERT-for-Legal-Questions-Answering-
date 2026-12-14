@@ -43,9 +43,12 @@ ENGINE_RETRY_AFTER_SECONDS = 10
 MSG_BUSY = "Hệ thống đang bận, vui lòng thử lại sau ít phút."
 MSG_ENGINE_NOT_READY = "Hệ thống đang khởi động, vui lòng thử lại sau."
 MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa được bật."
+MSG_DOC_CHECK_UNAVAILABLE = "Chế độ kiểm tra văn bản hiện chưa được bật."
+MSG_ATTACHMENT_NOT_ALLOWED = "Chế độ này không nhận tệp đính kèm. Hãy gỡ tệp hoặc chọn chế độ Kiểm tra văn bản."
 MSG_PROCESSING_FAILED = "Đã xảy ra lỗi khi xử lý câu hỏi. Vui lòng thử lại."
 MSG_CACHE_UNAVAILABLE = "Bộ nhớ đệm tạm thời không hoạt động; câu trả lời vẫn được tạo mới như bình thường."
 CASE = AnswerMode.case_analysis.value
+DOC_CHECK = AnswerMode.doc_check.value
 
 SseEvent = tuple[str, BaseModel]
 
@@ -119,6 +122,10 @@ class QaService:
         mode = request.mode.value
         if mode == CASE and not self.case_enabled:  # contract 8.18
             raise ApiError(ErrorCode.MODE_UNAVAILABLE, MSG_MODE_UNAVAILABLE, 409)
+        if mode == DOC_CHECK:  # contract v2.3.0: switched off until the document check exists (DK2)
+            raise ApiError(ErrorCode.MODE_UNAVAILABLE, MSG_DOC_CHECK_UNAVAILABLE, 409)
+        if request.attachment_ids:  # D37, contract 8.23: only doc_check takes attachments
+            raise ApiError(ErrorCode.ATTACHMENT_NOT_ALLOWED, MSG_ATTACHMENT_NOT_ALLOWED, 422)
         if not self._engine.ready:
             raise ApiError(
                 ErrorCode.ENGINE_NOT_READY,

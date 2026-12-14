@@ -11,6 +11,7 @@ from app.schemas.common import ApiModel, CheckIssueCode, UnitIdString
 class AnswerMode(StrEnum):
     lookup = "lookup"
     case_analysis = "case_analysis"
+    doc_check = "doc_check"  # v2.3.0, attachments only (PRD appendix E.5)
 
 
 class CaseLabel(StrEnum):

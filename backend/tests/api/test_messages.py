@@ -214,6 +214,41 @@ def case_client(make_client: Callable[..., TestClient]) -> TestClient:
     return make_client(case_analysis_enabled=True)
 
 
+def test_doc_check_not_available_yet(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    """Contract v2.3.0 until DK2: `doc_check` -> 409 MODE_UNAVAILABLE before anything is stored."""
+    body = example_json("send_message_request_doc_check.json")
+    response = client.post(f"{API}/conversations/{conversation_id}/messages", json=body, headers=headers)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "MODE_UNAVAILABLE"
+    assert client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()["items"] == []
+    assert client.get(f"{API}/meta").json()["doc_check"] is None
+
+
+@pytest.mark.parametrize("mode", ["lookup", "case_analysis"])
+def test_attachments_not_allowed(case_client: TestClient, mode: str) -> None:
+    """D37: only `doc_check` takes attachments -> 422 ATTACHMENT_NOT_ALLOWED before the stream and before storing."""
+    headers = auth_headers(case_client)
+    cid = case_client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
+    response = ask(case_client, cid, headers, sse=True, mode=mode, attachment_ids=[str(uuid4())])
+    assert response.status_code == 422
+    error, expected = response.json()["error"], example_json("error_attachment_not_allowed.json")["error"]
+    assert (error["code"], error["message"]) == (expected["code"], expected["message"])
+    assert case_client.get(f"{API}/conversations/{cid}/messages", headers=headers).json()["items"] == []
+
+
+def test_empty_attachment_ids_is_the_old_request(
+    client: TestClient, headers: dict[str, str], conversation_id: str
+) -> None:
+    """Contract 8.22: `attachment_ids: []` behaves as v2.2.0; answers carry `attachment_ids: []`, `doc_check: null`."""
+    answer = ask(client, conversation_id, headers, attachment_ids=[]).json()
+    assert stable(answer) == stable(example_json("assistant_message_answered.json"))
+    assert (answer["attachment_ids"], answer["doc_check"]) == ([], None)
+
+
+def test_too_many_attachment_ids(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
+    response = ask(client, conversation_id, headers, mode="doc_check", attachment_ids=[str(uuid4()) for _ in range(6)])
+    assert response.status_code == 422 and response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 @pytest.mark.parametrize(
     ("scenario", "generator", "example", "stages"),
     [

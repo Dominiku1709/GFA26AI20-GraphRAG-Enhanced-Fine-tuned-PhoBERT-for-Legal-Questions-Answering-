@@ -58,6 +58,8 @@ class MetaLimits(ApiModel):
 class MetaTexts(ApiModel):
     disclaimer: str
     refusal: str
+    attachment_privacy_notice: str  # v2.3.0
+    doc_check_disclaimer: str  # v2.3.0
 
 
 class MetaCaseAnalysis(ApiModel):
@@ -68,6 +70,23 @@ class MetaCaseAnalysis(ApiModel):
     config_version: Annotated[str, Field(pattern=SHA12_PATTERN)]
     default_eta_seconds: Annotated[int, Field(ge=1)]
     refusal: str
+
+
+class MetaAttachments(ApiModel):
+    enabled: bool
+    experimental: Literal[True]
+    max_per_message: Annotated[int, Field(ge=1)]
+    max_per_conversation: Annotated[int, Field(ge=1)]
+    max_mb: Annotated[int, Field(ge=1)]
+    max_pages: Annotated[int, Field(ge=1)]
+    media_types: list[Literal["image/jpeg", "image/png", "application/pdf"]]
+    ttl_hours: Annotated[int, Field(ge=1)]
+    warn_confidence: Annotated[float, Field(ge=0, le=1)]
+
+
+class MetaDocCheck(ApiModel):
+    enabled: bool
+    experimental: Literal[True]
 
 
 class Meta(ApiModel):
@@ -84,3 +103,5 @@ class Meta(ApiModel):
     limits: MetaLimits
     texts: MetaTexts
     case_analysis: MetaCaseAnalysis | None  # v2.2.0; null until the case branch exists (C3)
+    attachments: MetaAttachments | None  # v2.3.0; null until attachments exist (DK1)
+    doc_check: MetaDocCheck | None  # v2.3.0; null until the document check exists (DK2)

@@ -28,6 +28,9 @@ Errors detected before processing starts (validation, rate limit, full queue, un
 are returned as normal HTTP errors with `ErrorResponse`, never as a stream.
 If the client disconnects, processing continues and the result is stored; recover it with
 `GET /conversations/{conversation_id}/messages/{message_id}` using `assistant_message_id`.
+
+v2.3.0: attachment errors (`ATTACHMENT_*`) are also detected before processing starts, so they are normal
+HTTP errors too: every attachment must be `ready`, unexpired and belong to this conversation and user.
 """
 
 SSE_STREAM_SCHEMA = {
@@ -72,7 +75,7 @@ async def list_messages(
     response_description="Answer stream (SSE) or final answer (JSON)",
     responses={
         200: {"content": {"text/event-stream": {"schema": SSE_STREAM_SCHEMA}}},
-        **errors(401, 404, 409, 422, 429, 503),
+        **errors(401, 404, 409, 410, 422, 429, 503),
     },
 )
 async def send_message(
