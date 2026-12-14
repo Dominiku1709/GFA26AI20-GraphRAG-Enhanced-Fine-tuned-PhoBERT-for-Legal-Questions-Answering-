@@ -3,7 +3,7 @@ back; the repository's own commits become savepoints."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.core.config import get_settings
 from app.db.session import create_engine
 from app.repositories.postgres import PostgresRepository
-from app.repositories.records import MessageRecord
+from app.repositories.records import AttachmentRecord, ChunkRecord, MessageRecord
 
 pytestmark = pytest.mark.integration
 
@@ -130,3 +130,71 @@ async def test_fail_pending(repo: PostgresRepository) -> None:
     assert await repo.fail_pending(error) >= 1
     stored = await repo.get_message(pending.id)
     assert stored and (stored.state, stored.error) == ("failed", error)
+
+
+def _file(conversation_id: UUID, user_id: UUID) -> AttachmentRecord:
+    return AttachmentRecord(
+        uuid4(), conversation_id, user_id, 0, "a.png", "image/png", 10, "sha", T0, T0 + timedelta(1)
+    )
+
+
+async def test_attachments(repo: PostgresRepository) -> None:
+    """PRD appendix E.8: per-conversation index and limit, owner only, chunks, edit, expiry, cascade."""
+    alice = await repo.create_user("alice.files", "h", T0)
+    bob = await repo.create_user("bob.files", "h", T0)
+    assert alice and bob
+    conversation = await repo.create_conversation(alice.id, None, T0)
+    first = await repo.add_attachment(_file(conversation.id, alice.id), 2)
+    second = await repo.add_attachment(_file(conversation.id, alice.id), 2)
+    assert first and second and (first.idx, second.idx) == (1, 2)
+    assert await repo.add_attachment(_file(conversation.id, alice.id), 2) is None  # per-conversation limit
+    assert await repo.get_attachment(bob.id, first.id) is None
+
+    first.status, first.pages, first.confidence = "ready", 1, 0.9
+    first.warnings = [{"code": "LOW_CONFIDENCE", "page": 1, "message": "m"}]
+    chunks = [ChunkRecord("F1.P1.C2", 1, 2, "hai"), ChunkRecord("F1.P1.C1", 1, 1, "một", 0.8, [0, 0, 5, 5])]
+    assert await repo.finish_attachment(first, chunks)
+    stored = await repo.get_attachment(alice.id, first.id)
+    assert stored is not None and (stored.status, stored.warnings) == ("ready", first.warnings)
+    assert [c.chunk_id for c in await repo.list_chunks(first.id)] == ["F1.P1.C1", "F1.P1.C2"]
+    assert await repo.update_chunk(first.id, "F1.P1.C2", "sửa")
+    assert not await repo.update_chunk(first.id, "F1.P9.C1", "x")
+    edited = (await repo.list_chunks(first.id))[1]
+    assert (edited.text, edited.edited) == ("sửa", True)
+
+    assert await repo.fail_processing_attachments({"code": "ATTACHMENT_FAILED", "message": "m"}) >= 1
+    assert (await repo.get_attachment(alice.id, second.id)).status == "failed"  # type: ignore[union-attr]
+    await repo.delete_attachment(second.id)
+    assert not await repo.finish_attachment(second, [])  # deleted while it was being read
+
+    assert [a.id for a in await repo.list_attachments(conversation.id, T0)] == [first.id]
+    assert await repo.list_attachments(conversation.id, T0 + timedelta(days=2)) == []
+    assert await repo.delete_expired_attachments(T0 + timedelta(days=2)) >= 1
+    assert await repo.get_attachment(alice.id, first.id) is None
+    assert await repo.list_chunks(first.id) == []
+
+    third = await repo.add_attachment(_file(conversation.id, alice.id), 2)
+    assert third is not None
+    await repo.delete_conversation_attachments(conversation.id)
+    assert await repo.get_attachment(alice.id, third.id) is None
+
+
+async def test_message_attachment_fields(repo: PostgresRepository) -> None:
+    user = await repo.create_user("files.msg", "h", T0)
+    assert user
+    conversation = await repo.create_conversation(user.id, None, T0)
+    ids = [uuid4()]
+    answer = MessageRecord(
+        id=uuid4(),
+        conversation_id=conversation.id,
+        role="assistant",
+        content=None,
+        created_at=T0,
+        state="pending",
+        mode="doc_check",
+        attachment_ids=ids,
+        doc_check={"references": [], "numbers": [], "summary": {}},
+    )
+    await repo.add_message(answer)
+    stored = await repo.get_message(answer.id)
+    assert stored and (stored.mode, stored.attachment_ids, stored.doc_check) == ("doc_check", ids, answer.doc_check)
