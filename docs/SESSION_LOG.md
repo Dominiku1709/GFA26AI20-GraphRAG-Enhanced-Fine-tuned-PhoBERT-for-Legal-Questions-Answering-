@@ -799,4 +799,4 @@ Người dùng đã đặt `docs/test_images_mau_thu_v2.zip`; thư mục `docs/t
 - Tiếp theo là DK2 (kiểm tra văn bản). DK2 cần số commit của bộ đọc cụm tham chiếu Ch.10 (mục 3 PRD).
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-15 | Ghi chú: Duyệt DK1 phần 2; DK1 đóng (DoD đạt). Tiếp theo DK2, cần số commit bộ đọc cụm tham chiếu Ch.10.
