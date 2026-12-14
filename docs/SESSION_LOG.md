@@ -688,3 +688,61 @@ Hai câu hiển thị người dùng duyệt (2026-12-14), nằm ở `meta.json`
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-14 | Ghi chú: Duyệt DK0; giữ cả 4 chỗ chi tiết hơn bản phác E.7.2; commit thay đổi `.gitignore`. Lỗi hiển thị dạng câu trả lời chatbot làm ở frontend (phương án A, backend không đổi). Tiếp theo: DK1 (đọc chữ từ tệp), chờ đủ 3 đầu vào.
+
+## DK1 (tính năng đính kèm) — Đọc tệp + kho chữ (2026-12-14) — phần 1 xong, **chưa đóng**: chờ bộ ảnh mẫu thử
+Người dùng: "OK DK1, theo khuyến nghị":
+1. Làm trước phần không cần ảnh mẫu.
+2. Đọc cả PDF scan, tối đa 5 trang (Q-DK4).
+3. Tệp gốc chỉ nằm trong bộ nhớ.
+4. `sha256` chỉ lưu, chưa xử lý tải trùng.
+
+Làm trên nhánh `feat/attachments`, không push.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| DK1.1 `uv add`: `python-multipart` (phụ thuộc chính), nhóm `attachments` gồm `pytesseract`, `opencv-python-headless`, `pdfplumber`, `pillow` (`default-groups` để `uv sync`, CI `--group dev` và image `--no-dev` đều cài). Cấu hình `ATTACHMENTS_ENABLED`, `TESSERACT_CMD`, `ATTACH_MAX_MB/PAGES/SCAN_PAGES/PER_CONVERSATION/TTL_HOURS`, `OCR_MAX_PARALLEL`, `OCR_WARN_CONF`, `RATE_LIMIT_UPLOAD` (`.env.example`). Dockerfile: `tesseract-ocr` + `tesseract-ocr-vie` (gói Debian) | `99696ad` |
+| DK1.2 `app/attachments/`: `extract.py` (magic bytes; ảnh: xoay EXIF, chặn > 50 triệu điểm ảnh, thu nhỏ > 4.000 px, `preprocess_page()` port từ `ocr_benchmark.py`, Tesseract `vie --oem 1 --psm 3`; PDF: lớp chữ ≥ 50 ký tự lấy thẳng, trang scan render 200 dpi rồi OCR, tối đa 20 trang / 5 trang scan), `chunking.py` (đoạn theo `par_num` / dòng trống, > 120 từ tách theo câu, < 8 từ gộp, mã `F{n}.P{p}.C{c}`), `detectors.py` (6 cảnh báo, chạy trên chữ chưa che), `reader.py` (cảnh báo → cắt đoạn → che PII). 20 test đơn vị + 3 test Tesseract thật (`integration`) | `b60635a` |
+| DK1.3 Migration 0006: bảng `attachments`, `attachment_chunks`; `messages.attachment_ids` (`uuid[]`, mặc định `{}`), `messages.doc_check`; ràng buộc `mode` thêm `doc_check`. Mapper đọc hai trường từ bản ghi | `2fc8d34` |
+| DK1.4 Repository (in-memory + Postgres; khoá dòng hội thoại khi thêm tệp nên `index` và giới hạn 20 tệp/hội thoại không vỡ khi tải song song); `services/attachment_service.py`; 6 endpoint chạy thật. Thứ tự kiểm khi tải: tắt ⇒ 409 → hội thoại ⇒ 404 → rate limit ⇒ 429 → `Content-Length` ⇒ 422 `size_mb` → thiếu `file` ⇒ 422 → dung lượng thật ⇒ 422 → loại theo nội dung ⇒ 415 → số tệp ⇒ 422 `per_conversation` → 202. Đọc ở nền (semaphore riêng, luồng phụ), không qua hàng đợi GPU. Tệp người khác ⇒ 404; quá `expires_at` ⇒ 410 kể cả khi chưa bị xoá; xoá hội thoại (xoá mềm) ⇒ xoá luôn tệp; khởi động lại ⇒ tệp còn `processing` thành `failed`. 19 test API + 2 test Postgres | `af1b239`, `5dcec0f` |
+| DK1.5 Cứ 10 phút xoá tệp hết hạn (chạy trong lifespan); `purge_logs.py` xoá luôn chữ của tệp hết hạn; `RATE_LIMIT_UPLOAD` theo `user_id`; `/meta.attachments` là object, `enabled` theo `ATTACHMENTS_ENABLED` | `af1b239`, `fa8341b` |
+
+### Chưa làm: chờ `test_images_mau_thu_v2.zip`
+- **DK1.6** mock theo kịch bản (ready / failed / cảnh báo). Mock cần ví dụ thật `attachment_*.json`, mà ví dụ chỉ có sau DK1.7. Tạm thời ở `QA_MODE=mock` mà bật `ATTACHMENTS_ENABLED`, hệ thống dùng bộ đọc thật nên cần Tesseract.
+- **DK1.7** ví dụ `attachment_ready.json`, `attachment_failed.json`, `attachment_text.json` từ ảnh mẫu thật (ghi "minh hoạ", Q-DK5); test chạy Tesseract trên bộ mẫu (CER theo biến thể, cảnh báo đúng `expected.jsonl`).
+
+### DoD
+- [ ] Tải ảnh / PDF mẫu thử ⇒ `ready` với đoạn đúng trang: **chờ bộ mẫu**. Đã chạy thử trên PDF luật scan có sẵn (`data/raw/Data_docx/720888.pdf`, 2,4 MB): `ready` sau 9,3 giây, 5 trang, độ tin cậy 0,94, 65 đoạn (8–99 từ), cảnh báo `LAW_TEXT` + `TRUNCATED_PAGES` ở trang 6. Tệp 10,6 MB bị từ chối đúng `size_mb`.
+- [ ] Mẫu S2 không báo `ID_DOCUMENT`: **chờ bộ mẫu**. Đã có test với câu kiểu S2 ("…chụp ảnh mặt trước căn cước…", không có số định danh) và không bị báo.
+- [x] Không còn tệp gốc trên đĩa sau khi xử lý, kể cả khi lỗi:
+  - Tệp gốc không bao giờ được ghi ra đĩa: form ≤ 16 MB nằm trong bộ nhớ, và bản sao duy nhất bị bỏ trong `finally`.
+  - `pytesseract` tự xoá tệp tạm của nó. Đã có test kiểm thư mục tạm không thêm tệp nào, và lần chạy thử ở trên cũng vậy.
+- [x] Request không có tệp giữ nguyên body gửi Ollama: DK1 không đụng `qa_service`, engine, prompt hay `retrieval.json` (diff với `3fc0172` rỗng ở `app/engine`, `data/config`, `contract`).
+- [x] `ATTACHMENTS_ENABLED=false` ⇒ cả 6 endpoint trả 409 như DK0; mọi test cũ vẫn qua. `/meta.attachments` đổi từ `null` sang object có `enabled = false`, đúng E.7.4 ("null khi server chưa có tính năng").
+
+### Kết quả kiểm tra
+- `ruff check` + `ruff format --check`: sạch.
+- `uv run pytest -m "not integration and not parity"`: **459 passed, 1 skipped** (sau DK0: 426).
+- `uv run pytest -m integration` (docker compose + `TESSERACT_CMD`): **32 passed**. Thiếu `TESSERACT_CMD` thì 3 test Tesseract tự bỏ qua.
+- `alembic upgrade head` → `downgrade 0005` → `upgrade head`: chạy được; `alembic check`: model khớp DB.
+- `python contract/validate_examples.py .`: 91 payload, 0 lỗi. Contract không đổi trong DK1.
+- Parity: không chạy, vì engine không đổi.
+
+### Chỗ tự quyết (PRD chưa ghi rõ)
+- Ảnh hoặc PDF không đọc được (hỏng, mã hoá, > 50 triệu điểm ảnh) và tệp không ra chữ (`NO_TEXT`) đều thành `status = failed`, `error = ATTACHMENT_FAILED` với câu của ví dụ `error_attachment_failed.json`. `NO_TEXT` vẫn nằm trong `warnings`.
+- PDF có trang scan vượt quá 5 trang: dùng lại cảnh báo `TRUNCATED_PAGES`, `page` = trang scan đầu tiên bị bỏ (contract không có mã riêng).
+- `Attachment.pages` = số trang **đã đọc**. Tổng số trang của tệp nằm trong câu cảnh báo `TRUNCATED_PAGES`.
+- Độ tin cậy của một trang trong `AttachmentText` = trung bình độ tin cậy các đoạn (bảng E.8 không có cột theo trang). Ghi `shortcut:` trong code.
+- Tên tệp: chỉ giữ phần tên cuối, chuẩn NFC, bỏ ký tự điều khiển, **che PII** (vd `CCCD 001203004567.png` ⇒ `CCCD [SỐ GIẤY TỜ].png`), tối đa 120 ký tự.
+- `LAW_TEXT` so số hiệu văn bản corpus (`91/2025/QH15`…), coi `Đ` = `D` vì OCR hay đọc lẫn. Bảng có cột "điện thoại / địa chỉ / email" nhận theo dòng tiêu đề, không dựng ô (ghi `shortcut:`).
+
+### Vấn đề tồn đọng
+- **Thiếu đầu vào**: `test_images_mau_thu_v2.zip` (cho DK1.6, DK1.7, DoD). Số commit bộ đọc Ch.10 chỉ cần cho DK2.
+- Tesseract đã cài ở máy demo (5.5.3, có `vie`) nhưng chưa nằm trong PATH ⇒ cần thêm `TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe` vào `.env` (chưa sửa `.env` của người dùng). Bản đo của nhóm dùng 5.3.4.
+- Giới hạn bộ nhớ khi phân tích form cố định 16 MB (`MultiPartParser.spool_max_size`). Nâng `ATTACH_MAX_MB` quá 15 thì phải nâng số này theo (ghi `shortcut:`).
+- Sau khi tác vụ nền đã xoá tệp hết hạn, gọi lại sẽ trả 404 chứ không phải 410 (PRD E.8 chỉ bảo đảm 410 khi tác vụ chưa chạy). Frontend nên coi 404 của tệp cũ như "đã hết hạn".
+- Chưa build lại image Docker để đo kích thước sau khi thêm Tesseract (E.11, "đo ở DK1").
+- Frontend: `/meta.attachments` giờ là object, không còn `null` ⇒ frontend phải xét `enabled`, không chỉ xét `null` (contract 5.6 đã ghi cả hai).
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
