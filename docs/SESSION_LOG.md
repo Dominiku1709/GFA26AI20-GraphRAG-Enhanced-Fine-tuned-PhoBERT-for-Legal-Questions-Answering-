@@ -644,3 +644,47 @@ Chỉ sửa tài liệu: không chạy ruff / pytest.
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-14 | Ghi chú: duyệt bước 0; Q-DK6 = đọc 20 trang đầu; thêm `.gitignore` cho bản Word, zip, file khoá.
+
+## DK0 (tính năng đính kèm) — Contract v2.3.0 (2026-12-14) — DoD đạt, chờ sign-off
+Người dùng: "OK DK0, duyệt cả 2 câu, làm đủ 7 file". Làm trên nhánh `feat/attachments` (không đụng `main`, không push).
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| DK0.1 `contract/openapi.yaml` 2.3.0: 6 endpoint tệp (#23–#28, tag `attachments`), 12 schema `Attachment*` / `DocCheck*`, `SendMessageRequest.attachment_ids`, `AssistantMessage.attachment_ids` + `doc_check`, `AnswerMode.doc_check`, `Stage.checking_references`, 7 mã `ATTACHMENT_*`, response 410 / 415, `Meta.attachments` / `doc_check` / 2 câu `texts` | `38bec7b` |
+| DK0.2 Ví dụ: thêm `attachment_ids: []`, `doc_check: null` vào 12 file câu trả lời + 4 file SSE (script, phần còn lại giữ nguyên từng byte); `meta.json` 2.3.0 + 2 câu đã duyệt; `send_message_request_doc_check.json`; 7 ví dụ lỗi `error_attachment_*.json` | `38bec7b` |
+| DK0.3 `API_CONTRACT.md` 2.3.0: mục 2, 3 (28 endpoint), 4.2, 4.4, 4.7, 5.6 (tệp), 5.7 (`doc_check`), 6, 8 (quy tắc 22–26), 10, 11, 12 | `8564bdd` |
+| DK0.5 Backend khớp contract: schema mới (`schemas/attachment.py`, `schemas/doc_check.py`), router `api/v1/attachments.py` (6 endpoint ⇒ 409), `doc_check` ⇒ 409, có tệp ở tra cứu / tình huống ⇒ 422 `ATTACHMENT_NOT_ALLOWED`, `/meta.attachments = null`, `/meta.doc_check = null`; test hợp đồng 28 endpoint + body multipart; 12 test mới | `555c561` |
+| Ghi log | (commit này) |
+
+Hai câu hiển thị người dùng duyệt (2026-12-14), nằm ở `meta.json` và `system_service.py` (có test so hai nơi):
+- `attachment_privacy_notice`: "Tệp chỉ được đọc thành chữ để kiểm tra các căn cứ được viện dẫn. Ảnh và tệp gốc không được lưu; phần chữ đã che thông tin cá nhân và tự xoá sau 24 giờ hoặc khi bạn xoá hội thoại. Vui lòng không gửi giấy tờ tùy thân."
+- `doc_check_disclaimer`: "Hệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá tính hợp pháp của văn bản."
+
+### Chỗ chi tiết hơn / khác bản phác E.7.2 (cần người dùng xem)
+- `Attachment.error` dùng `MessageError` (`{code, message}`, như lỗi của tin nhắn) thay cho `ErrorBody`: tệp đọc ở nền, không có `request_id`.
+- Các object lồng nhau được đặt tên (`AttachmentChunk`, `AttachmentTextPage`, `AttachmentTextUpdate`, `DocCheckReference`, `DocCheckNumber`, `DocCheckSummary`) để frontend sinh type gọn; nội dung trường đúng E.7.2.
+- Thêm cho đủ chặt (PRD chưa ghi): `ATTACHMENT_LIMIT.details.kind` = `per_message` / `per_conversation` / `size_mb`; chữ sửa một đoạn tối đa 2.000 ký tự; `chunk_id` không có trong tệp ⇒ 422; tệp của hội thoại khác ⇒ 404; endpoint #11 khai thêm 410 (tệp hết hạn lúc gửi).
+- `unit_id` của `DocCheckReference` giữ mã mà cụm trỏ tới kể cả khi `not_found` (vd `ND330_2026.D53.K9`), `null` khi `unresolved` / `out_of_corpus`.
+
+### DoD
+- [x] Spec hợp lệ (`openapi-spec-validator` 0.9.0: OK).
+- [x] Mọi ví dụ khớp schema: 91 payload, 0 lỗi (trước: 83).
+- [x] Không xoá, không đổi tên trường nào của v2.2.0 (diff `openapi.yaml` chỉ thêm, trừ mô tả và `api_version` ví dụ).
+- [x] Không gửi `attachment_ids` ⇒ như v2.2.0: toàn bộ test cũ giữ nguyên kỳ vọng và vẫn qua; `attachment_ids` không đi vào engine, cache hay prompt.
+
+### Kết quả kiểm tra
+- `uv run ruff check .` + `ruff format --check .`: sạch.
+- `uv run pytest -m "not integration and not parity"`: **426 passed, 1 skipped** (trước DK0: 414 passed).
+- `python contract/validate_examples.py .`: 91 payload, 0 lỗi.
+- Chưa chạy `-m integration` (cần `docker compose up`) và parity: DK0 không đổi DB, engine, prompt.
+
+### Vấn đề tồn đọng
+- **Đầu vào còn thiếu** (như bước 0): `test_images_mau_thu_v2.zip`, số commit bộ đọc Ch.10, Tesseract + `vie`. DK1 cần cả ba.
+- Endpoint tải tệp khai body multipart bằng tay (`openapi_extra`) vì chưa có `python-multipart`; DK1 thêm bằng `uv add` rồi đọc tệp thật (ghi `shortcut:` trong code).
+- `mappers.py` luôn trả `attachment_ids = []`, `doc_check = null`: DK1.3 (migration 0006) thêm cột vào `messages` và ràng buộc `mode` thêm `doc_check` (hiện DB chỉ nhận `lookup`, `case_analysis`).
+- Frontend: các trường mới là bắt buộc ⇒ chat frontend cần sinh lại type và cập nhật mock (MSW) theo ví dụ mới.
+- Thư mục `docs/B2_ocr_tesseract/` (bản giải nén của zip) chưa được commit, cũng chưa nằm trong `.gitignore` (chỉ có file zip).
+
+### Sign-off
+- Người duyệt: … | Ngày: … | Ghi chú: …
