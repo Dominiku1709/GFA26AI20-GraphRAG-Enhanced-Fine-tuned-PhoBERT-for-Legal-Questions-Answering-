@@ -6,6 +6,10 @@ FROM ghcr.io/astral-sh/uv:0.13.7 AS uv
 FROM python:3.13.18-slim-trixie
 
 COPY --from=uv /uv /uvx /usr/local/bin/
+# OCR for attachments (PRD appendix E.2.2): Tesseract 5 + Vietnamese, from the Debian archive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie \
+    && rm -rf /var/lib/apt/lists/*
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/opt/venv \

@@ -106,6 +106,18 @@ class Settings(BaseSettings):
     case_analysis_enabled: bool = False
     case_default_eta_seconds: int = Field(default=24, ge=1)  # median of 15 real case answers (C3.7)
 
+    # --- Attachments (PRD appendix E, D38, D42): experimental, off unless switched on ---
+    attachments_enabled: bool = False
+    tesseract_cmd: str = ""  # path to tesseract(.exe); empty = find it on PATH
+    attach_max_mb: int = Field(default=10, ge=1)
+    attach_max_pages: int = Field(default=20, ge=1)  # longer PDFs: first pages only + TRUNCATED_PAGES (Q-DK6)
+    attach_max_scan_pages: int = Field(default=5, ge=0)  # PDF pages without a text layer that are OCR-ed (Q-DK4)
+    attach_max_per_conversation: int = Field(default=20, ge=1)
+    attach_ttl_hours: int = Field(default=24, ge=1)
+    ocr_max_parallel: int = Field(default=1, ge=1)
+    ocr_warn_conf: float = Field(default=0.90, ge=0, le=1)  # LOW_CONFIDENCE below this page confidence (Q-DK1)
+    rate_limit_upload: str = "10/minute"  # uploads per user_id
+
     # --- SSE ---
     sse_ping_seconds: float = Field(default=15, gt=0)
 

@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.2",
     "pyjwt>=2.15.1",
+    "python-multipart>=0.0.34",
     "pyvi==0.1.1",
     "rank-bm25==0.2.2",
     "redis>=8.1.0",
@@ -29,6 +30,11 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
 ]
 
+# OCR libraries for attachments (PRD appendix E.2.2) are their own group, installed by default: `uv sync`,
+# CI (`--group dev`) and the image (`--no-dev`) all get them.
+[tool.uv]
+default-groups = ["dev", "attachments"]
+
 # PhoBERT chạy CPU (PRD 6, 8.5). Trên Linux (CI / container) lấy bản torch CPU để tránh kéo gói CUDA;
 # trên Windows (máy demo) dùng PyPI, vốn đã là bản CPU.
 [[tool.uv.index]]
@@ -40,6 +46,12 @@ explicit = true
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [dependency-groups]
+attachments = [
+    "opencv-python-headless>=5.1.0.95",
+    "pdfplumber>=0.11.11",
+    "pillow>=13.0.0",
+    "pytesseract>=0.3.13",
+]
 dev = [
     "jsonschema>=4.26.0",
     "openpyxl>=3.1.5",
