@@ -74,6 +74,7 @@ docs/qa_sets/
 # Team design inputs for the attachment feature (content copied into PRD appendix E) + LibreOffice lock files
 docs/*.docx
 docs/B2_ocr_tesseract.zip
+docs/B2_ocr_tesseract/
 .~lock.*#
 
 # IDE / OS
