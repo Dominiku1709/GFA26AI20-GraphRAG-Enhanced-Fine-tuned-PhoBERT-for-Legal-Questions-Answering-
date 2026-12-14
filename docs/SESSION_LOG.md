@@ -684,7 +684,7 @@ Hai câu hiển thị người dùng duyệt (2026-12-14), nằm ở `meta.json`
 - Endpoint tải tệp khai body multipart bằng tay (`openapi_extra`) vì chưa có `python-multipart`; DK1 thêm bằng `uv add` rồi đọc tệp thật (ghi `shortcut:` trong code).
 - `mappers.py` luôn trả `attachment_ids = []`, `doc_check = null`: DK1.3 (migration 0006) thêm cột vào `messages` và ràng buộc `mode` thêm `doc_check` (hiện DB chỉ nhận `lookup`, `case_analysis`).
 - Frontend: các trường mới là bắt buộc ⇒ chat frontend cần sinh lại type và cập nhật mock (MSW) theo ví dụ mới.
-- Thư mục `docs/B2_ocr_tesseract/` (bản giải nén của zip) chưa được commit, cũng chưa nằm trong `.gitignore` (chỉ có file zip).
+- ~~Thư mục `docs/B2_ocr_tesseract/` chưa nằm trong `.gitignore`~~ → đã thêm vào `.gitignore` (lúc sign-off).
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-14 | Ghi chú: Duyệt DK0; giữ cả 4 chỗ chi tiết hơn bản phác E.7.2; commit thay đổi `.gitignore`. Lỗi hiển thị dạng câu trả lời chatbot làm ở frontend (phương án A, backend không đổi). Tiếp theo: DK1 (đọc chữ từ tệp), chờ đủ 3 đầu vào.
