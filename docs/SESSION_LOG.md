@@ -608,7 +608,7 @@ Người dùng: "Duyệt C2, làm C3 luôn".
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-11-20 | Ghi chú: duyệt C3; nhánh tình huống xong phía backend.
 
-## Bước 0 (tính năng đính kèm) — Đưa thiết kế vào PRD 2.5.0 (2026-12-14) — chỉ tài liệu, chờ sign-off
+## Bước 0 (tính năng đính kèm) — Đưa thiết kế vào PRD 2.5.0 (2026-12-14) — chỉ tài liệu, đã sign-off
 Người dùng: đọc `docs/PRD_TINH_NANG_DINH_KEM.docx`, rà soát với app hiện tại, rồi "OK theo khuyến nghị, làm bước 0 trước". Bỏ đóng băng tính năng (từ 2026-11-23) cho riêng tính năng này.
 
 ### Đã làm
@@ -634,13 +634,13 @@ Chỉ sửa tài liệu: không chạy ruff / pytest.
 
 ### Vấn đề tồn đọng
 - **Đầu vào còn thiếu** (PRD mục 3): bộ ảnh mẫu thử `test_images_mau_thu_v2.zip` (cần cho DK1, DK2); số commit bộ đọc cụm tham chiếu Ch.10 (DK2); Tesseract + `vie` chưa cài. Đã nhận: `docs/B2_ocr_tesseract.zip` (`ocr_benchmark.py`, số đo), bản Word thiết kế + tổng hợp v0.4.
-- Câu hỏi mới **Q-DK6** (PDF > 20 trang: từ chối hay đọc 20 trang đầu); mặc định đọc 20 trang đầu + `TRUNCATED_PAGES`, chốt ở DK0.
+- Câu hỏi mới **Q-DK6** (PDF > 20 trang: từ chối hay đọc 20 trang đầu) — **đã chốt lúc sign-off**: đọc 20 trang đầu + `TRUNCATED_PAGES` (PRD E.3.1, E.7.3, E.13).
 - Hai chỗ chỉnh thêm ngoài danh sách đã duyệt (sửa mâu thuẫn trong bản Word): cảnh báo chạy **trước** khi che PII (bản Word mục 4.5); `/meta.doc_check.enabled` cần cả `ATTACHMENTS_ENABLED`.
-- Bản Word + zip + file khoá `.~lock.*` trong `docs/` chưa được git theo dõi; chưa thêm vào `.gitignore`.
+- Bản Word + zip + file khoá `.~lock.*` trong `docs/`: **đã thêm vào `.gitignore` lúc sign-off** (chỉ giữ trên máy).
 - Phía frontend (FDK1, FDK2, E23–E30): việc của chat frontend, đặc tả ở PRD E.9.
 
 ### Đề xuất (ngoài PRD, chưa làm)
 - DK3 sau bảo vệ: thêm đầu vào riêng cho chữ tệp trong engine tình huống (mặc định rỗng ⇒ hành vi cũ), cần nhóm đồng ý sửa engine + chạy lại parity và 16 tình huống mẫu.
 
 ### Sign-off
-- Người duyệt: | Ngày: | Ghi chú:
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-14 | Ghi chú: duyệt bước 0; Q-DK6 = đọc 20 trang đầu; thêm `.gitignore` cho bản Word, zip, file khoá.

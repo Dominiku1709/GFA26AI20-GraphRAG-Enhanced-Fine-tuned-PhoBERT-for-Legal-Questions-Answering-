@@ -939,7 +939,7 @@ Frontend ──(multipart)──► POST /conversations/{id}/attachments ──�
 
 ### E.3 Đọc chữ (OCR)
 #### E.3.1 Luồng
-1. Kiểm tệp: magic bytes (không tin đuôi), ≤ `ATTACH_MAX_MB` (10), PDF ≤ `ATTACH_MAX_PAGES` (20, xem Q-DK6); ảnh có cạnh dài > 4.000 px ⇒ thu nhỏ.
+1. Kiểm tệp: magic bytes (không tin đuôi), ≤ `ATTACH_MAX_MB` (10); PDF > `ATTACH_MAX_PAGES` (20) ⇒ chỉ đọc 20 trang đầu + `TRUNCATED_PAGES` (Q-DK6); ảnh có cạnh dài > 4.000 px ⇒ thu nhỏ.
 2. PDF: trang có lớp chữ (≥ 50 ký tự) ⇒ lấy thẳng; trang không có ⇒ render 200 dpi rồi OCR như ảnh.
 3. Ảnh: tiền xử lý (E.3.2) → Tesseract `lang=vie`, `--oem 1 --psm 3`, `image_to_data` (chữ + độ tin cậy từng từ + toạ độ dòng).
 4. Ghép dòng theo block / par / line; chuẩn hoá NFC; chạy cảnh báo (E.3.5) **trên chữ chưa che**; che PII bằng `mask_pii` của `core/privacy.py` (cùng hàm che câu hỏi: email, SĐT, số CCCD/CMND). Đã thử 2026-12-14: giữ nguyên số hiệu văn bản và số tiền; dãy 10 chữ số (vd mã số thuế) bị che thành `[SĐT]`.
@@ -970,7 +970,7 @@ Hai trang còn CER cao là mẫu thẻ căn cước giả và danh sách khách 
 | `LAW_TEXT` | ≥ 3 dòng mở đầu "Điều \d+." và tên văn bản trùng corpus | "Văn bản này đã có trong hệ thống, hãy hỏi trực tiếp" (vẫn cho dùng) |
 | `LOW_CONFIDENCE` | Độ tin cậy trung bình trang < `OCR_WARN_CONF` (0,90, Q-DK1) | Huy hiệu ⚠ trên thẻ + gợi ý mở trình xem để kiểm tra |
 | `NO_TEXT` | < 20 ký tự sau OCR | Thẻ lỗi: "Không đọc được chữ trong tệp" |
-| `TRUNCATED_PAGES` | PDF > 20 trang (Q-DK6) | Chỉ đọc 20 trang đầu, báo rõ |
+| `TRUNCATED_PAGES` | PDF > 20 trang | Chỉ đọc 20 trang đầu, báo rõ |
 
 `ID_DOCUMENT` cần hai điều kiện vì mẫu S2 (màn hình app đòi chụp căn cước) có chữ "căn cước": bản một điều kiện báo nhầm 3/12 mẫu.
 
@@ -1087,7 +1087,7 @@ DocCheckResult:
 |---|---|
 | `AttachmentWarningCode` | `ID_DOCUMENT`, `PERSONAL_DATA_LIST`, `LAW_TEXT`, `LOW_CONFIDENCE`, `NO_TEXT`, `TRUNCATED_PAGES` |
 | `Stage` | thêm `checking_references` (chỉ `doc_check`). Không có `reading_attachments` của bản Word: tệp phải `ready` trước khi gửi (quy tắc 23) |
-| `ErrorCode` | `ATTACHMENT_NOT_ALLOWED` 422 (tệp ở `lookup` / `case_analysis`), `ATTACHMENT_REQUIRED` 422 (`doc_check` không có tệp), `ATTACHMENT_LIMIT` 422 (`details {limit, kind}`: số tệp/tin, số tệp/hội thoại, MB; trang: Q-DK6), `ATTACHMENT_TYPE` 415, `ATTACHMENT_NOT_READY` 409, `ATTACHMENT_EXPIRED` 410, `ATTACHMENT_FAILED` 422 |
+| `ErrorCode` | `ATTACHMENT_NOT_ALLOWED` 422 (tệp ở `lookup` / `case_analysis`), `ATTACHMENT_REQUIRED` 422 (`doc_check` không có tệp), `ATTACHMENT_LIMIT` 422 (`details {limit, kind}`: số tệp/tin, số tệp/hội thoại, MB; không có loại "trang", Q-DK6), `ATTACHMENT_TYPE` 415, `ATTACHMENT_NOT_READY` 409, `ATTACHMENT_EXPIRED` 410, `ATTACHMENT_FAILED` 422 |
 
 #### E.7.4 `/meta` (bắt buộc, có thể `null` khi server chưa có tính năng — như `case_analysis`)
 ```
@@ -1180,7 +1180,7 @@ FDK1: `ModeToggle`, `AttachButton`, Tray / Chip, poll, `AttachmentWarningDialog`
 | Q-DK1 | Ngưỡng ⚠ `OCR_WARN_CONF` | 0,90 (số đo: 0,90 ⇒ bắt 25% trang xấu, không báo nhầm; 0,95 ⇒ bắt 69% nhưng 48% cảnh báo là nhầm). Chốt lại sau khi nhóm đo trên laptop demo |
 | Q-DK4 | PDF scan ở đợt này? | Có nếu DK1 còn thời gian, tối đa 5 trang scan |
 | Q-DK5 | `attachment_text.json` dựng từ mẫu thử có được làm ví dụ contract? | Có, ghi rõ "minh hoạ" ở mục 10 contract |
-| Q-DK6 | PDF > 20 trang: từ chối (`ATTACHMENT_LIMIT`, kind trang) hay đọc 20 trang đầu + `TRUNCATED_PAGES`? Bản Word ghi cả hai (mục 4.1 / 8.3 và 4.5) | Đọc 20 trang đầu + `TRUNCATED_PAGES`; chốt ở DK0 |
+| ~~Q-DK6~~ | PDF > 20 trang: từ chối hay đọc 20 trang đầu? | **Đã chốt 2026-12-14**: đọc 20 trang đầu + cảnh báo `TRUNCATED_PAGES`; `ATTACHMENT_LIMIT` không có loại "trang" |
 | Q-DK2, Q-DK3 | Hệ số token/ký tự; tách tiến trình Ollama trên cloud | Hoãn cùng DK3 / D40 |
 
 ## Phụ lục C — Lịch sử thay đổi PRD
