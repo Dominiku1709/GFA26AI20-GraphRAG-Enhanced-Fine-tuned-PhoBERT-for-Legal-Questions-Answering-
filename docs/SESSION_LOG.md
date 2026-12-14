@@ -745,4 +745,4 @@ Làm trên nhánh `feat/attachments`, không push.
 - Frontend: `/meta.attachments` giờ là object, không còn `null` ⇒ frontend phải xét `enabled`, không chỉ xét `null` (contract 5.6 đã ghi cả hai).
 
 ### Sign-off
-- Người duyệt: … | Ngày: … | Ghi chú: …
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-15 | Ghi chú: Duyệt DK1 phần 1 (DK1.1–DK1.5); giữ cả 6 chỗ tự quyết. DK1 chưa đóng: DK1.6, DK1.7 và hai mục DoD chờ `test_images_mau_thu_v2.zip`.
