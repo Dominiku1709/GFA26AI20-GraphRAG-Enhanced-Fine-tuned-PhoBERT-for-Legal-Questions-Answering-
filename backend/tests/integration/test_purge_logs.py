@@ -52,6 +52,13 @@ def test_purge(connection: Connection) -> None:
         {"n": f"purge.{uuid4().hex[:8]}"},
     ).scalar_one()
     kept, deleted = conversation(connection, user_id, deleted=False), conversation(connection, user_id, deleted=True)
+    insert_file = text(
+        "INSERT INTO attachments (conversation_id, user_id, idx, filename, media_type, size_bytes, status, sha256, "
+        "expires_at) VALUES (:c, :u, :i, 'a.png', 'image/png', 1, 'ready', 'x', now() + make_interval(hours => :h)) "
+        "RETURNING id"
+    )
+    expired_file = connection.execute(insert_file, {"c": kept, "u": user_id, "i": 1, "h": -1}).scalar_one()
+    live_file = connection.execute(insert_file, {"c": kept, "u": user_id, "i": 2, "h": 1}).scalar_one()
 
     dry = purge(connection, today=date(2026, 11, 16), retention_until=RETENTION, execute=False)
     assert dry[0] is False and dry[1:] >= (1, 1, 1)
@@ -59,6 +66,8 @@ def test_purge(connection: Connection) -> None:
 
     purge(connection, today=date(2026, 11, 16), retention_until=RETENTION, execute=True)
     assert not exists(connection, deleted) and exists(connection, kept)
+    files = connection.execute(text("SELECT id FROM attachments WHERE conversation_id = :c"), {"c": kept}).scalars()
+    assert set(files) == {live_file} and expired_file != live_file  # expired text goes even in a kept conversation
     orphans = "SELECT count(*) FROM feedback f LEFT JOIN messages m ON m.id = f.message_id WHERE m.id IS NULL"
     assert connection.execute(text(orphans)).scalar_one() == 0
 

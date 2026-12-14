@@ -2,6 +2,8 @@
 
 * Always: conversations the user deleted (soft delete, `deleted_at` set).
 * After `LOG_RETENTION_UNTIL` (default 2026-12-31): every conversation.
+* Always: attachment text past `expires_at` that the API sweep has not deleted yet (PRD appendix E.8, D38);
+  the files of deleted conversations go with them.
 User accounts are never deleted here. Without `--yes` it only prints what would be deleted.
 
 Usage (in backend/):
@@ -29,15 +31,24 @@ LEFT JOIN feedback f ON f.message_id = m.id
 WHERE :everything OR c.deleted_at IS NOT NULL
 """)
 _DELETE = text("DELETE FROM conversations c WHERE :everything OR c.deleted_at IS NOT NULL")
+_COUNT_FILES = text("""
+SELECT count(*) FROM attachments a JOIN conversations c ON c.id = a.conversation_id
+WHERE :everything OR c.deleted_at IS NOT NULL OR a.expires_at <= now()
+""")
+_DELETE_EXPIRED_FILES = text("DELETE FROM attachments WHERE expires_at <= now()")
 
 
-def purge(connection: Connection, *, today: date, retention_until: date, execute: bool) -> tuple[bool, int, int, int]:
-    """(retention passed, conversations, messages, feedback) that are / would be deleted."""
+def purge(
+    connection: Connection, *, today: date, retention_until: date, execute: bool
+) -> tuple[bool, int, int, int, int]:
+    """(retention passed, conversations, messages, feedback, attachments) that are / would be deleted."""
     everything = today > retention_until
     conversations, messages, feedback = connection.execute(_COUNT, {"everything": everything}).one()
+    attachments = connection.execute(_COUNT_FILES, {"everything": everything}).scalar_one()
     if execute:
-        connection.execute(_DELETE, {"everything": everything})
-    return everything, conversations, messages, feedback
+        connection.execute(_DELETE_EXPIRED_FILES)
+        connection.execute(_DELETE, {"everything": everything})  # CASCADE takes their attachments too
+    return everything, conversations, messages, feedback, attachments
 
 
 def main() -> int:
@@ -49,7 +60,7 @@ def main() -> int:
     engine = create_sync_engine(settings)
     try:
         with engine.begin() as connection:
-            everything, conversations, messages, feedback = purge(
+            everything, conversations, messages, feedback, attachments = purge(
                 connection,
                 today=datetime.now(UTC).date(),
                 retention_until=settings.log_retention_until,
@@ -63,7 +74,10 @@ def main() -> int:
         else f"chưa tới hạn lưu {settings.log_retention_until}: chỉ hội thoại người dùng đã xoá"
     )
     verb = "Đã xoá" if args.yes else "Sẽ xoá (chạy thử, thêm --yes để xoá thật)"
-    print(f"{verb} — {scope}: {conversations} hội thoại, {messages} tin nhắn, {feedback} phản hồi.")
+    print(
+        f"{verb} — {scope}: {conversations} hội thoại, {messages} tin nhắn, {feedback} phản hồi, "
+        f"{attachments} tệp đính kèm (gồm tệp đã hết hạn)."
+    )
     return 0
 
 
