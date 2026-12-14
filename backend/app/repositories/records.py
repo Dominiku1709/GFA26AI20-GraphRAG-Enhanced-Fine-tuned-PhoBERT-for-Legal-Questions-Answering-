@@ -36,10 +36,12 @@ class MessageRecord:
     state: str | None = None
     status: str | None = None
     generator: str | None = None
-    mode: str | None = None  # assistant only: lookup | case_analysis
+    mode: str | None = None  # assistant only: lookup | case_analysis | doc_check
     citations: list[dict[str, Any]] = field(default_factory=list)
     check_result: dict[str, Any] | None = None
     case_analysis: dict[str, Any] | None = None
+    attachment_ids: list[UUID] = field(default_factory=list)
+    doc_check: dict[str, Any] | None = None
     context: list[dict[str, Any]] | None = None
     analysis: dict[str, Any] | None = None
     first_draft: dict[str, Any] | None = None
@@ -62,6 +64,36 @@ class MessageRecord:
     config_version: str | None = None
     completed_at: datetime | None = None
     seq: int = 0  # insertion order (messages.seq), breaks created_at ties
+
+
+@dataclass
+class AttachmentRecord:
+    id: UUID
+    conversation_id: UUID
+    user_id: UUID
+    idx: int
+    filename: str
+    media_type: str
+    size_bytes: int
+    sha256: str
+    created_at: datetime
+    expires_at: datetime
+    status: str = "processing"
+    pages: int | None = None
+    confidence: float | None = None
+    warnings: list[dict[str, Any]] = field(default_factory=list)
+    error: dict[str, Any] | None = None
+
+
+@dataclass
+class ChunkRecord:
+    chunk_id: str
+    page: int
+    ord: int
+    text: str  # PII masked
+    confidence: float | None = None
+    bbox: list[int] | None = None
+    edited: bool = False
 
 
 @dataclass

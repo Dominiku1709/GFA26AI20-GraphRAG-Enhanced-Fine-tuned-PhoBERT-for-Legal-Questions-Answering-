@@ -20,7 +20,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,7 +64,7 @@ class Message(Base):
         CheckConstraint("state IN ('pending', 'completed', 'failed')", name="state"),
         CheckConstraint("status IN ('answered', 'fallback', 'refused', 'chitchat')", name="status"),
         CheckConstraint("generator IN ('llm', 'extractive')", name="generator"),
-        CheckConstraint("mode IN ('lookup', 'case_analysis')", name="mode"),
+        CheckConstraint("mode IN ('lookup', 'case_analysis', 'doc_check')", name="mode"),
     )
 
     id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=_UUID_DEFAULT)
@@ -84,6 +84,11 @@ class Message(Base):
     mode: Mapped[str | None] = mapped_column(Text)  # assistant only (migration 0005)
     check_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     case_analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # closed values only (PRD D25)
+    # v2.3.0 (migration 0006): files sent with a doc_check question; no FK, the files expire after 24 h
+    attachment_ids: Mapped[list[UUID]] = mapped_column(
+        ARRAY(PgUUID(as_uuid=True)), nullable=False, server_default=text("'{}'::uuid[]")
+    )
+    doc_check: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # phrases, unit ids, numbers; never file text
     context: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     first_draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
@@ -122,6 +127,49 @@ class Feedback(Base):
     note: Mapped[str | None] = mapped_column(Text)  # PII masked
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Attachment(Base):
+    """Text read from a user's file (PRD appendix E.8, D38). The file itself is never stored."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (CheckConstraint("status IN ('processing', 'ready', 'failed')", name="status"),)
+
+    id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, server_default=_UUID_DEFAULT)
+    conversation_id: Mapped[UUID] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    idx: Mapped[int] = mapped_column(SmallInteger, nullable=False)  # "Tệp n" in the conversation
+    filename: Mapped[str] = mapped_column(Text, nullable=False)
+    media_type: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages: Mapped[int | None] = mapped_column(SmallInteger)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[float | None] = mapped_column(REAL)
+    warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default=_EMPTY_JSON_ARRAY)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)  # of the original file, which is not kept
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class AttachmentChunk(Base):
+    __tablename__ = "attachment_chunks"
+
+    attachment_id: Mapped[UUID] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("attachments.id", ondelete="CASCADE"), primary_key=True
+    )
+    chunk_id: Mapped[str] = mapped_column(Text, primary_key=True)  # F{idx}.P{page}.C{ord}
+    page: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    ord: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    # `edited` before `text`: inside the class body the column `text` hides sqlalchemy's text()
+    edited: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    text: Mapped[str] = mapped_column(Text, nullable=False)  # PII masked
+    confidence: Mapped[float | None] = mapped_column(REAL)
+    bbox: Mapped[list[int] | None] = mapped_column(JSONB)  # pixels of the deskewed page (phase 2)
 
 
 class Passage(Base):

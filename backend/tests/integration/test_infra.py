@@ -50,10 +50,10 @@ async def conn() -> AsyncIterator[AsyncConnection]:
 
 async def test_schema_is_migrated(conn: AsyncConnection) -> None:
     version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0005"
+    assert version == "0006"
     assert (await conn.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'"))).scalar_one()
     tables = set((await conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))).scalars())
-    assert {"users", "conversations", "messages", "feedback", "passages"} <= tables
+    assert {"users", "conversations", "messages", "feedback", "passages", "attachments", "attachment_chunks"} <= tables
 
 
 async def test_no_ann_index_on_passages(conn: AsyncConnection) -> None:
@@ -116,21 +116,43 @@ async def test_constraints_and_cascade(conn: AsyncConnection) -> None:
     ).scalar_one()
     defaults = (
         await conn.execute(
-            text("SELECT citations, system_warnings, effective_note, cache_hit FROM messages WHERE id = :id"),
+            text(
+                "SELECT citations, system_warnings, effective_note, cache_hit, attachment_ids, doc_check "
+                "FROM messages WHERE id = :id"
+            ),
             {"id": answer},
         )
     ).one()
-    assert tuple(defaults) == ([], [], "", False)
+    assert tuple(defaults) == ([], [], "", False, [], None)
+    await conn.execute(text("UPDATE messages SET mode = 'doc_check' WHERE id = :m"), {"m": answer})  # v2.3.0
+    attachment = (
+        await conn.execute(
+            text(
+                "INSERT INTO attachments (conversation_id, user_id, idx, filename, media_type, size_bytes, status, "
+                "sha256, expires_at) VALUES (:c, :u, 1, 'a.png', 'image/png', 10, 'ready', 'x', now()) RETURNING id"
+            ),
+            {"c": conversation, "u": user},
+        )
+    ).scalar_one()
+    await conn.execute(
+        text(
+            "INSERT INTO attachment_chunks (attachment_id, chunk_id, page, ord, text) "
+            "VALUES (:a, 'F1.P1.C1', 1, 1, 'x')"
+        ),
+        {"a": attachment},
+    )
     await conn.execute(text("INSERT INTO feedback (message_id, score) VALUES (:m, 1)"), {"m": answer})
 
     for bad_sql in (
         "INSERT INTO feedback (message_id, score) VALUES (:m, 0)",
         "UPDATE messages SET state = 'done' WHERE id = :m",
         "UPDATE messages SET role = 'system' WHERE id = :m",
+        "UPDATE messages SET mode = 'other' WHERE id = :m",
+        "UPDATE attachments SET status = 'done' WHERE id = :a",
     ):
         savepoint = await conn.begin_nested()
         with pytest.raises(IntegrityError):
-            await conn.execute(text(bad_sql), {"m": answer})
+            await conn.execute(text(bad_sql), {"m": answer, "a": attachment})
         await savepoint.rollback()
 
     await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user})  # cascades to the conversation
@@ -141,6 +163,11 @@ async def test_constraints_and_cascade(conn: AsyncConnection) -> None:
     assert (
         await conn.execute(text("SELECT count(*) FROM feedback WHERE message_id = :m"), {"m": answer})
     ).scalar_one() == 0
+    for sql in (
+        "SELECT count(*) FROM attachments WHERE id = :a",
+        "SELECT count(*) FROM attachment_chunks WHERE attachment_id = :a",
+    ):
+        assert (await conn.execute(text(sql), {"a": attachment})).scalar_one() == 0
 
 
 def test_neo4j_reachable() -> None:
