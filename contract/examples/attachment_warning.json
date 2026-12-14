@@ -1,0 +1,21 @@
+{
+  "id": "244d6f3e-64f8-49c8-bfb5-fa9fef699168",
+  "conversation_id": "d745e0f5-5db0-49dc-b897-111da66eba42",
+  "index": 2,
+  "filename": "CHAN_giay_to_01__sach.png",
+  "media_type": "image/png",
+  "size_bytes": 112089,
+  "pages": 1,
+  "status": "ready",
+  "confidence": 0.9469444444444445,
+  "warnings": [
+    {
+      "code": "ID_DOCUMENT",
+      "page": 1,
+      "message": "Tệp có vẻ là giấy tờ tùy thân. Không cần gửi giấy tờ, hãy mô tả sự việc."
+    }
+  ],
+  "error": null,
+  "created_at": "2026-12-14T17:47:08.686Z",
+  "expires_at": "2026-12-15T17:47:08.686Z"
+}

@@ -37,6 +37,20 @@
     "default_eta_seconds": 24,
     "refusal": "Không tìm thấy căn cứ trong các văn bản mà hệ thống đang có để phân tích tình huống này."
   },
-  "attachments": null,
+  "attachments": {
+    "enabled": true,
+    "experimental": true,
+    "max_per_message": 5,
+    "max_per_conversation": 20,
+    "max_mb": 10,
+    "max_pages": 20,
+    "media_types": [
+      "image/jpeg",
+      "image/png",
+      "application/pdf"
+    ],
+    "ttl_hours": 24,
+    "warn_confidence": 0.9
+  },
   "doc_check": null
 }

@@ -1,0 +1,36 @@
+{
+  "attachment_id": "ec51f1f5-2fa1-4b3c-a265-e34dbbd04dd4",
+  "pages": [
+    {
+      "page": 1,
+      "confidence": 0.9403326311249137,
+      "chunks": [
+        {
+          "chunk_id": "F1.P1.C1",
+          "text": "CƠ QUAN GIẢ LẬP X. CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nSố: 00/QĐ-XPHC (MẪU THỦ) Độc lập - Tự do - Hạnh phúc",
+          "edited": false
+        },
+        {
+          "chunk_id": "F1.P1.C2",
+          "text": "QUYẾT ĐỊNH\nXử phạt vi phạm hành chính (văn bản tự tạo để kiểm thử, không có giá trị pháp lý)\nCăn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15;\nCăn cứ Nghị định số 13/2023/NĐ-CP ngày 17 tháng 4 năm 2023 của Chính phủ về bảo\nvệ dữ liệu cá nhân;\nCăn cứ Nghị định số 330/2026/NĐ-CP của Chính phủ;",
+          "edited": false
+        },
+        {
+          "chunk_id": "F1.P1.C3",
+          "text": "Điều 1. Xử phạt Công ty TNHH Giả Lập Y (MẪU THỦ) về hành vi mua, bán dữ liệu cá\nnhân cơ bản của 800 chủ thể dữ liệu, không có khoản thu, quy định tại điểm a khoản 3\nĐiều 53 Nghị định số 330/2026/NĐ-CP.",
+          "edited": false
+        },
+        {
+          "chunk_id": "F1.P1.C4",
+          "text": "Hình thức xử phạt chính: Phạt tiền 150.000.000 đồng.\nBiện pháp khắc phục hậu quả: theo khoản 9 Điều 53 Nghị định số 330/2026/NĐ-CP.",
+          "edited": false
+        },
+        {
+          "chunk_id": "F1.P1.C5",
+          "text": "Hành vi trên vi phạm khoản 6 Điều 7 Luật Bảo vệ dữ liệu cá nhân.\nMẪU THỬ - KHÔNG CÓ GIÁ TRỊ",
+          "edited": false
+        }
+      ]
+    }
+  ]
+}

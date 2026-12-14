@@ -1,0 +1,18 @@
+{
+  "id": "5b2d5905-6bdd-473b-af3d-5ef244a5dd6e",
+  "conversation_id": "d745e0f5-5db0-49dc-b897-111da66eba42",
+  "index": 3,
+  "filename": "S4_email_01__sach.png",
+  "media_type": "image/png",
+  "size_bytes": 4096,
+  "pages": null,
+  "status": "failed",
+  "confidence": null,
+  "warnings": [],
+  "error": {
+    "code": "ATTACHMENT_FAILED",
+    "message": "Không đọc được chữ trong tệp đính kèm. Hãy gỡ tệp này hoặc thử ảnh rõ hơn."
+  },
+  "created_at": "2026-12-14T17:47:09.248Z",
+  "expires_at": "2026-12-15T17:47:09.248Z"
+}
