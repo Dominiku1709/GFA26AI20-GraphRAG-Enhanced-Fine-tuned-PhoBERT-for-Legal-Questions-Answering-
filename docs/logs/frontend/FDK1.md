@@ -1,4 +1,4 @@
-# FDK1 — Tệp đính kèm, giao diện (2026-12-15) — XONG, chờ sign-off
+# FDK1 — Tệp đính kèm, giao diện (2026-12-15) — XONG, đã sign-off (2026-12-15)
 
 Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `docs/PRD.md` phụ lục E.9, E.3.5, E.7; contract v2.3.0 (mục 5.6, quy tắc 22–26); `docs/PRD_FRONTEND.md` v1.5 (FD28–FD32, 9.6, 10.6, 10.9.4, 12.2, mục 13 FDK1). Mọi code nằm trong `frontend/`, không chạm `backend/` và contract.
 
@@ -57,3 +57,6 @@ Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `
 - Push nhánh `feat/attachments`: người dùng tự làm.
 - FDK2 chờ backend DK2.
 - Sign-off FS6b (chưa trả lời chính thức, không chặn FDK1).
+
+## Sign-off
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-15 | Ghi chú: Duyệt sau khi chạy đủ kiểm tra cuối phiên; nhánh `feat/attachments` chưa push, chưa chạy CI
