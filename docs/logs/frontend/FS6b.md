@@ -1,4 +1,4 @@
-# FS6b — Chế độ phân tích tình huống, thử nghiệm (2026-11-21) — XONG, chờ sign-off
+# FS6b — Chế độ phân tích tình huống, thử nghiệm (2026-11-21) — XONG, đã sign-off (2026-12-15)
 
 Đặc tả: `docs/PRD_FRONTEND.md` (v1.4) mục 13 (FS6b), 9.4, 9.5.1, 9.5.5, 9.6, 9.8, 10.9.4–10.9.5, 12.2 (E18–E22), phụ lục B.2, FD21–FD26; contract v2.2.0 mục 5.5. Mọi code nằm trong `frontend/`, không chạm `backend/`.
 
@@ -52,3 +52,6 @@ UI hoàn tất với MSW. Không làm thêm tính năng UI ngoài PRD.
 - E2E `case.e2e.ts`: 15/15 (5 test × 3 khổ). axe (có thêm câu trả lời tình huống) ở 390 và 1440: qua.
 - E2E cả bộ, MSW (4 luồng): 107 qua, 1 hỏng (E14 ở 1024, xem trên; đã sửa, chạy lại qua). Backend mock (2 luồng như CI, `CASE_ANALYSIS_ENABLED=true`): 93 qua, 15 bỏ qua (kịch bản chỉ có ở MSW, gồm E21); E3 và E15 đã chạy với backend sau khi bỏ `test.fixme`.
 - **Chạy thật** (Docker + nginx, `QA_MODE=real`, Ollama `qwen3.5:4b`, `/meta.case_analysis.enabled = true`): bấm thẻ mẫu "Công ty tôi bán danh sách số điện thoại…" ⇒ công tắc chuyển sang tình huống rồi gửi. Bước hiện: trích tình tiết (1 s) → tìm điều luật (15 s) → phân tích IRAC (18 s) → kiểm tra trích dẫn (39 s). Kết quả: `answered`, "Đã kiểm tra trích dẫn" + nhãn "Cần thêm thông tin" + "Thử nghiệm", "Qwen3.5-4B · 38,6 giây"; thẻ IRAC đủ Vấn đề / Quy định / Áp dụng (4 dòng) / Kết luận / Cần làm rõ thêm, 10 chip, 5 thẻ căn cứ (1 "Đính kèm theo quy tắc"). Panel: "Lần gọi LLM" 2, "Tình tiết đã nhận diện", "Kiểm tra phân tích". Console sạch (không lỗi, không cảnh báo, không vi phạm CSP).
+
+## Sign-off
+- Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-15 | Ghi chú: Duyệt sau khi đã push và CI xanh (2026-11-21); ghi trên nhánh `feat/attachments` vì không commit vào `main`
