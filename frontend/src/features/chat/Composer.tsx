@@ -1,7 +1,10 @@
 import { SendHorizontal, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
-import type { Generator } from "@/api/types";
+import { toast } from "sonner";
+
+import { mapErrorToUi } from "@/api/errors";
+import type { AnswerMode, Generator } from "@/api/types";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,10 +18,14 @@ import {
 import { useMeta } from "@/features/system/useMeta";
 import { ATTACHMENT_TEXTS } from "@/lib/attachmentLabels";
 import { CASE_TEXTS } from "@/lib/caseLabels";
+import { enabledModes } from "@/lib/modes";
 import { useStreamsStore } from "@/stores/streams";
 import { cn } from "@/lib/utils";
+import { isBusy, isReady, useTray } from "@/stores/attachments";
 import { usePrefsStore } from "@/stores/prefs";
 
+import { attachFiles } from "./attachments";
+import { AttachButton, AttachmentTray } from "./AttachmentTray";
 import { ModeToggle, useEffectiveMode } from "./ModeToggle";
 
 const LINE_PX = 28.5; // 19 px × 1.5
@@ -78,6 +85,8 @@ export function Composer({
   initialValue = "",
   error,
   onSubmit,
+  conversationId,
+  ensureConversation,
 }: {
   placeholder: string;
   busy?: boolean;
@@ -85,6 +94,9 @@ export function Composer({
   /** Reason the last question was refused (INPUT_EMPTY / INPUT_TOO_LONG). */
   error?: string;
   onSubmit?: (content: string) => void;
+  /** Files go to this conversation; on the new-chat page it is created by the first file (`ensureConversation`). */
+  conversationId?: string;
+  ensureConversation?: (draft: string) => Promise<string>;
 }) {
   const lockLeft = useLockSeconds();
   const [value, setValue] = useState(initialValue);
@@ -92,13 +104,30 @@ export function Composer({
   const inputId = useId();
   const counterId = useId();
   const generator = usePrefsStore((s) => s.generator);
+  const setMode = usePrefsStore((s) => s.setMode);
   const mode = useEffectiveMode();
   const caseMode = mode === "case_analysis";
+  const docCheck = mode === "doc_check";
   const meta = useMeta();
+  const attachOn = enabledModes(meta).includes("doc_check"); // files are only for document check (D37)
+  const tray = useTray(conversationId);
+  const [hintFor, setHintFor] = useState<AnswerMode | null>(null); // E28: the 📎 was pressed in this mode
   const max = meta?.limits.max_question_chars ?? 1000; // contract SendMessageRequest maxLength
   const length = value.trim().length;
   const tooLong = length > max;
-  const disabled = busy || length === 0 || tooLong || lockLeft > 0;
+  const needsFile = docCheck && (tray.some(isBusy) || !tray.some(isReady)); // E.9: send waits for a ready file
+  const disabled = busy || length === 0 || tooLong || lockLeft > 0 || needsFile;
+  const showSwitch = attachOn && !docCheck && (hintFor === mode || tray.length > 0);
+
+  const onFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    try {
+      attachFiles(conversationId ?? (await ensureConversation!(value)), files);
+    } catch (e) {
+      const ui = mapErrorToUi(e);
+      if (ui.kind !== "none") toast(ui.message);
+    }
+  };
 
   // Auto-grow between 2 and 8 lines.
   useLayoutEffect(() => {
@@ -131,8 +160,19 @@ export function Composer({
           busy && "opacity-70",
         )}
       >
-        <OptionsMenu disabled={busy} />
+        <div className="flex shrink-0 flex-col gap-2">
+          <OptionsMenu disabled={busy} />
+          {attachOn && (
+            <AttachButton
+              disabled={busy}
+              pickable={docCheck}
+              onFiles={(f) => void onFiles(f)}
+              onHint={() => setHintFor(mode)}
+            />
+          )}
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-2">
+          <AttachmentTray conversationId={conversationId} />
           <label htmlFor={inputId} className="sr-only">
             Câu hỏi
           </label>
@@ -148,7 +188,7 @@ export function Composer({
                 ? "Đang xử lý câu hỏi trước, vui lòng chờ…"
                 : caseMode
                   ? CASE_TEXTS.placeholder
-                  : mode === "doc_check"
+                  : docCheck
                     ? ATTACHMENT_TEXTS.placeholder
                     : placeholder
             }
@@ -157,6 +197,23 @@ export function Composer({
             className="block w-full resize-none bg-transparent text-[19px] leading-[1.5] outline-none placeholder:text-placeholder"
           />
           {caseMode && <p className="text-sm text-fg-muted italic">{CASE_TEXTS.composerHint}</p>}
+          {docCheck && needsFile && (
+            <p className="text-sm text-fg-muted italic">
+              {tray.some(isBusy) ? ATTACHMENT_TEXTS.waitFile : ATTACHMENT_TEXTS.needFile}
+            </p>
+          )}
+          {showSwitch && (
+            <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted italic">
+              {ATTACHMENT_TEXTS.onlyDocCheck}
+              <button
+                type="button"
+                onClick={() => setMode("doc_check")}
+                className="min-h-9 border border-gold bg-surface px-2.5 text-[15px] text-fg not-italic hover:bg-surface-2"
+              >
+                {ATTACHMENT_TEXTS.switchToDocCheck}
+              </button>
+            </p>
+          )}
           <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 pr-1 text-sm text-fg-muted italic">
             <span className="mr-auto">
               <ModeToggle disabled={busy} />

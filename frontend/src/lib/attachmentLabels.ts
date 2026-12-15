@@ -14,6 +14,10 @@ export const WARNING_LABELS: Record<AttachmentWarningCode, string> = {
 export const ATTACHMENT_TEXTS = {
   placeholder:
     "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này.",
+  needFile: "Hãy đính kèm văn bản cần kiểm tra (nút ghim bên trái) rồi gửi.",
+  waitFile: "Đang đọc chữ trong tệp, gửi được khi tệp sẵn sàng.",
+  onlyDocCheck: "Tệp dùng ở chế độ Kiểm tra văn bản.",
+  switchToDocCheck: "Chuyển sang Kiểm tra văn bản",
 } as const;
 
 export const STATUS_LABELS: Record<Attachment["status"], string> = {

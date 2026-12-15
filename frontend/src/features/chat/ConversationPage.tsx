@@ -239,6 +239,7 @@ export default function ConversationPage() {
         placeholder="Hỏi tiếp về Luật BVDLCN hoặc Luật An ninh mạng…"
         busy={busy}
         onSubmit={send}
+        conversationId={conversationId}
       />
     </>
   );

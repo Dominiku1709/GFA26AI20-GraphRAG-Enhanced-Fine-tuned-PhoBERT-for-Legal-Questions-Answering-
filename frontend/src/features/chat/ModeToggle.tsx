@@ -39,7 +39,7 @@ export function ModeToggle({ disabled }: { disabled: boolean }) {
   if (modes.length < 2) return null;
   return (
     <div role="group" aria-label="Chế độ trả lời" className="flex flex-wrap items-center gap-2 not-italic">
-      <div className="flex">
+      <div className="flex flex-wrap gap-y-1 pl-px">
         {modes.map((m) => (
           <button
             key={m}
@@ -48,7 +48,8 @@ export function ModeToggle({ disabled }: { disabled: boolean }) {
             disabled={disabled}
             onClick={() => setMode(m)}
             className={cn(
-              "min-h-9 border px-2.5 text-sm whitespace-nowrap not-last:border-r-0 disabled:opacity-60 sm:px-3 sm:text-[15px]",
+              // -ml-px joins the borders; with three modes a narrow screen wraps them
+              "-ml-px min-h-9 border px-2.5 text-sm whitespace-nowrap disabled:opacity-60 sm:px-3 sm:text-[15px]",
               mode === m
                 ? "border-accent-solid bg-accent-solid text-accent-solid-fg"
                 : "border-input-border bg-surface text-fg hover:bg-surface-2",

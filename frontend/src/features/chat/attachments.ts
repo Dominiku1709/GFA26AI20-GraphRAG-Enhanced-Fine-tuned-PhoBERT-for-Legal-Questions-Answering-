@@ -1,0 +1,122 @@
+// Attachment upload, polling and removal (contract 5.6; PRD backend E.9). State lives in stores/attachments.ts.
+import { useQuery } from "@tanstack/react-query";
+
+import { api } from "@/api/client";
+import { ApiError } from "@/api/errors";
+import { queryClient } from "@/api/queryClient";
+import { queryKeys } from "@/api/queryKeys";
+import { isReady, type TrayItem, useAttachmentsStore } from "@/stores/attachments";
+
+const POLL_MS = 1000;
+const POLL_MAX_MS = 120_000; // E.9: then the chip says reading took too long
+
+const store = () => useAttachmentsStore.getState();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const tray = (conversationId: string) => store().trays[conversationId] ?? [];
+const present = (conversationId: string, key: string) => tray(conversationId).some((i) => i.key === key);
+const refreshCount = (conversationId: string) =>
+  void queryClient.invalidateQueries({ queryKey: queryKeys.attachments(conversationId) });
+
+/** Files of this conversation still on the server (for "n/20 tệp"); off while the feature is off. */
+export function useAttachmentCount(conversationId: string | undefined, enabled: boolean): number {
+  const { data } = useQuery({
+    queryKey: queryKeys.attachments(conversationId ?? ""),
+    queryFn: async () =>
+      (
+        await api.GET("/conversations/{conversation_id}/attachments", {
+          params: { path: { conversation_id: conversationId! } },
+        })
+      ).data!,
+    enabled: enabled && !!conversationId,
+  });
+  return data?.items.length ?? 0;
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof ApiError ? error.message : "Không tải được tệp lên. Vui lòng thử lại.";
+
+/** Polls GET /attachments/{id} every second until ready / failed, at most 2 minutes. */
+async function follow(conversationId: string, key: string, id: string): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < POLL_MAX_MS) {
+    await sleep(POLL_MS);
+    if (!present(conversationId, key)) return; // removed meanwhile
+    try {
+      const { data } = await api.GET("/attachments/{attachment_id}", { params: { path: { attachment_id: id } } });
+      store().update(conversationId, key, { attachment: data! });
+      if (data!.status !== "processing") return;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "ATTACHMENT_EXPIRED")
+        store().update(conversationId, key, { expired: true });
+      else store().update(conversationId, key, { problem: messageOf(error) });
+      return;
+    }
+  }
+  store().update(conversationId, key, { timedOut: true });
+}
+
+async function upload(conversationId: string, file: File): Promise<void> {
+  const key = crypto.randomUUID();
+  const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
+  const item: TrayItem = {
+    key,
+    name: file.name,
+    previewUrl,
+    attachment: null,
+    problem: null,
+    expired: false,
+    timedOut: false,
+    kept: false,
+  };
+  store().add(conversationId, item);
+  try {
+    const { data } = await api.POST("/conversations/{conversation_id}/attachments", {
+      params: { path: { conversation_id: conversationId } },
+      body: { file: file as unknown as string }, // the generated type of a binary field is string
+      bodySerializer: (body) => {
+        const form = new FormData();
+        form.append("file", body.file as unknown as File);
+        return form;
+      },
+    });
+    store().update(conversationId, key, { attachment: data! });
+    refreshCount(conversationId);
+    if (data!.status === "processing") await follow(conversationId, key, data!.id);
+  } catch (error) {
+    store().update(conversationId, key, { problem: messageOf(error) });
+  }
+}
+
+/** Uploads the picked files at once, side by side (the server reads them one at a time). */
+export function attachFiles(conversationId: string, files: File[]): void {
+  store().setNotice(conversationId, undefined);
+  files.forEach((f) => void upload(conversationId, f));
+}
+
+/** ✕ on a chip: DELETE on the server when it got there; an expired or vanished file just leaves the tray. */
+export async function removeFromTray(conversationId: string, item: TrayItem): Promise<void> {
+  store().remove(conversationId, [item.key]);
+  if (!item.attachment || item.expired) return;
+  try {
+    await api.DELETE("/attachments/{attachment_id}", { params: { path: { attachment_id: item.attachment.id } } });
+  } catch {
+    // 404 / 410: already gone; anything else: it expires on its own (ttl_hours)
+  }
+  refreshCount(conversationId);
+}
+
+/** Ids sent with a document-check question. */
+export const readyAttachmentIds = (conversationId: string): string[] =>
+  tray(conversationId)
+    .filter(isReady)
+    .map((i) => i.attachment!.id);
+
+/** After message.created: the sent files leave the tray (they stay listed on the server until they expire). */
+export function dropSent(conversationId: string, ids: string[]): void {
+  store().remove(
+    conversationId,
+    tray(conversationId)
+      .filter((i) => i.attachment && ids.includes(i.attachment.id))
+      .map((i) => i.key),
+  );
+}

@@ -13,6 +13,8 @@ import { effectiveMode } from "@/lib/modes";
 import { usePrefsStore } from "@/stores/prefs";
 import { controllers, useStreamsStore } from "@/stores/streams";
 
+import { dropSent, readyAttachmentIds } from "./attachments";
+
 type Pages = InfiniteData<MessagePage, string | undefined>;
 
 export function useConversation(conversationId: string) {
@@ -124,6 +126,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
   const { dispatch, lock, setReturned } = useStreamsStore.getState();
   const { generator, debugMode, mode: chosen, setMode } = usePrefsStore.getState();
   const mode = effectiveMode(chosen, queryClient.getQueryData<Meta>(queryKeys.meta)); // FD24
+  const attachmentIds = mode === "doc_check" ? readyAttachmentIds(conversationId) : [];
   const controller = new AbortController();
   controllers.set(conversationId, controller);
   setReturned(conversationId, undefined);
@@ -145,11 +148,13 @@ export async function sendQuestion(conversationId: string, content: string, notR
       content,
       generator,
       mode,
+      attachmentIds,
       debug: debugMode,
       signal: controller.signal,
       handlers: {
         created: (d) => {
           assistantId = d.assistant_message_id;
+          dropSent(conversationId, attachmentIds);
           updateMessage(conversationId, tempId, () => d.user_message); // the stored, PII-masked question
           appendNewest(conversationId, pendingAnswer(d.assistant_message_id, d.user_message, mode));
           dispatch(conversationId, { type: "created", assistantId: d.assistant_message_id, now: Date.now() });
@@ -221,13 +226,19 @@ export async function sendQuestion(conversationId: string, content: string, notR
   }
 }
 
-/** Creates the conversation on the first question (FD10), then streams; resolves with the new id. */
-export async function startConversation(content: string): Promise<string> {
+/** An empty conversation: on the first question (FD10) or the first attached file (FDK1). */
+export async function createConversation(): Promise<string> {
   const { data } = await api.POST("/conversations", { body: {} });
   seedEmptyHistory(data!.id);
   void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
-  void sendQuestion(data!.id, content);
   return data!.id;
+}
+
+/** Creates the conversation on the first question (FD10), then streams; resolves with the new id. */
+export async function startConversation(content: string): Promise<string> {
+  const id = await createConversation();
+  void sendQuestion(id, content);
+  return id;
 }
 
 /** One answer with its `debug` block, for the technical panel (PRD_FRONTEND 9.8: always asked for). */

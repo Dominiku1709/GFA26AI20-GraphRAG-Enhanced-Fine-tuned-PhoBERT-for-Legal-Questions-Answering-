@@ -14,7 +14,9 @@ import type { AnswerMode } from "@/api/types";
 import { formatDate, vnDay } from "@/lib/format";
 import { usePrefsStore } from "@/stores/prefs";
 
-import { startConversation } from "./api";
+import { useStreamsStore } from "@/stores/streams";
+
+import { createConversation, startConversation } from "./api";
 import { Composer } from "./Composer";
 import { ExperimentalTag, useCaseEnabled } from "./ModeToggle";
 
@@ -61,6 +63,13 @@ export default function NewChatPage() {
       if (ui.kind !== "none") toast(ui.message);
       setStarting(false);
     }
+  };
+  // FDK1: a file needs a conversation to go to; the draft question follows to the new page.
+  const attachHere = async (draft: string) => {
+    const id = await createConversation();
+    if (draft.trim()) useStreamsStore.getState().setReturned(id, { content: draft });
+    navigate(`/chat/${id}`);
+    return id;
   };
 
   return (
@@ -120,6 +129,7 @@ export default function NewChatPage() {
         placeholder="Nhập câu hỏi về Luật BVDLCN hoặc Luật An ninh mạng…"
         busy={starting}
         onSubmit={(content) => void send(content)}
+        ensureConversation={attachHere}
       />
     </>
   );

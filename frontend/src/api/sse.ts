@@ -24,11 +24,13 @@ export async function streamAnswer(opts: {
   content: string;
   generator: Generator;
   mode: AnswerMode;
+  /** Sent only with doc_check (contract 8.22: other modes stay byte-identical to v2.2.0). */
+  attachmentIds?: string[];
   debug: boolean;
   signal: AbortSignal;
   handlers: StreamHandlers;
 }): Promise<"ended" | "dropped"> {
-  const { conversationId, content, generator, mode, debug, signal, handlers } = opts;
+  const { conversationId, content, generator, mode, attachmentIds, debug, signal, handlers } = opts;
   const token = useAuthStore.getState().session?.token;
   const base = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
   let ended = false;
@@ -43,7 +45,13 @@ export async function streamAnswer(opts: {
         "X-Request-Id": crypto.randomUUID(),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: JSON.stringify({ content, generator, mode, debug }),
+      body: JSON.stringify({
+        content,
+        generator,
+        mode,
+        debug,
+        ...(mode === "doc_check" && { attachment_ids: attachmentIds ?? [] }),
+      }),
       signal,
       openWhenHidden: true, // otherwise the library closes and re-POSTs when the tab is hidden
       async onopen(res) {
