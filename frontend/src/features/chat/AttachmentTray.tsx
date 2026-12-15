@@ -1,11 +1,15 @@
 // 📎 button, file chips above the question and their states (PRD backend E.9; contract 5.6).
-import { FileText, LoaderCircle, Paperclip, X } from "lucide-react";
+import { FileText, LoaderCircle, Paperclip, TriangleAlert, X } from "lucide-react";
 import { useRef } from "react";
 
+import type { AttachmentWarningCode } from "@/api/types";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useMeta } from "@/features/system/useMeta";
-import { STATUS_LABELS } from "@/lib/attachmentLabels";
+import { STATUS_LABELS, WARNING_LABELS } from "@/lib/attachmentLabels";
+import { labelOf } from "@/lib/caseLabels";
 import { cn } from "@/lib/utils";
-import { isBusy, type TrayItem, useTray } from "@/stores/attachments";
+import { isBusy, isReady, type TrayItem, useAttachmentsStore, useTray } from "@/stores/attachments";
 
 import { removeFromTray, useAttachmentCount } from "./attachments";
 
@@ -92,6 +96,16 @@ function AttachmentChip({ conversationId, item }: { conversationId: string; item
           {isBusy(item) && <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />}
           {status.text}
         </p>
+        {isReady(item) &&
+          a!.warnings.map((w) => (
+            <p key={`${w.code}-${w.page}`} className="flex items-start gap-1 text-sm text-warn-fg">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {/* LAW_TEXT and TRUNCATED_PAGES say what to do; the others are named, the dialog had the sentence */}
+              {w.code === "LAW_TEXT" || w.code === "TRUNCATED_PAGES"
+                ? w.message
+                : `${labelOf(WARNING_LABELS, w.code)}${w.code === "LOW_CONFIDENCE" && w.page ? ` (trang ${w.page})` : ""}`}
+            </p>
+          ))}
       </div>
       <button
         type="button"
@@ -105,14 +119,42 @@ function AttachmentChip({ conversationId, item }: { conversationId: string; item
   );
 }
 
+const ASK: AttachmentWarningCode[] = ["ID_DOCUMENT", "PERSONAL_DATA_LIST"];
+/** E.3.5: the file looks like an ID card or a list of people's data, and the user has not answered yet. */
+const asking = (i: TrayItem) => !i.kept && isReady(i) && i.attachment!.warnings.some((w) => ASK.includes(w.code));
+
+/** E.3.5 [Gỡ tệp] [Vẫn dùng]; closing it (Esc) keeps the file, the warning stays on the chip. */
+function WarningDialog({ conversationId, item }: { conversationId: string; item: TrayItem }) {
+  const a = item.attachment!;
+  const keep = () => useAttachmentsStore.getState().update(conversationId, item.key, { kept: true });
+  return (
+    <Dialog open onOpenChange={(open) => !open && keep()}>
+      <DialogContent>
+        <DialogTitle>
+          Tệp {a.index} · {a.filename}
+        </DialogTitle>
+        <DialogDescription>{a.warnings.find((w) => ASK.includes(w.code))!.message}</DialogDescription>
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" onClick={keep}>
+            Vẫn dùng
+          </Button>
+          <Button onClick={() => void removeFromTray(conversationId, item)}>Gỡ tệp</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** The chips of this conversation and "n/20 tệp". Nothing when the tray is empty. */
 export function AttachmentTray({ conversationId }: { conversationId: string | undefined }) {
   const items = useTray(conversationId);
   const limits = useMeta()?.attachments;
   const count = useAttachmentCount(conversationId, !!limits?.enabled);
   if (!conversationId || items.length === 0) return null;
+  const ask = items.find(asking); // one dialog at a time, oldest file first
   return (
     <div className="flex flex-col gap-1.5 pb-1">
+      {ask && <WarningDialog key={ask.key} conversationId={conversationId} item={ask} />}
       <ul aria-label="Tệp đính kèm" aria-live="polite" className="flex flex-wrap gap-2">
         {items.map((item) => (
           <AttachmentChip key={item.key} conversationId={conversationId} item={item} />

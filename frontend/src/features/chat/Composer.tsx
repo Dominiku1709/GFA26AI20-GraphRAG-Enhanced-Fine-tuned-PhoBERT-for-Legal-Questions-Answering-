@@ -207,6 +207,8 @@ export function Composer({
             className="block w-full resize-none bg-transparent text-[19px] leading-[1.5] outline-none placeholder:text-placeholder"
           />
           {caseMode && <p className="text-sm text-fg-muted italic">{CASE_TEXTS.composerHint}</p>}
+          {/* E.9 PrivacyNotice: in this mode, the only one that takes files */}
+          {docCheck && meta && <p className="text-sm text-fg-muted italic">{meta.texts.attachment_privacy_notice}</p>}
           {docCheck && needsFile && (
             <p className="text-sm text-fg-muted italic">
               {tray.some(isBusy) ? ATTACHMENT_TEXTS.waitFile : ATTACHMENT_TEXTS.needFile}
