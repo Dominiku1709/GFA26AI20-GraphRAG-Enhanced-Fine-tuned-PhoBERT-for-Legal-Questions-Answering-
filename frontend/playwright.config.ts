@@ -29,6 +29,7 @@ const api = {
     MOCK_DELAY_MIN: "2.4",
     MOCK_DELAY_MAX: "3.0",
     CASE_ANALYSIS_ENABLED: "true", // FS6b: E18-E22 (off by default in the backend)
+    ATTACHMENTS_ENABLED: "true", // FDK1: E23-E28 (off by default; /meta.doc_check is patched in e2e/fixtures.ts)
     REGISTER_RATE_LIMIT: "10000/minute",
     USER_LOGIN_RATE_LIMIT: "10000/minute",
     RATE_LIMIT_LOOKUP: "10000/minute",

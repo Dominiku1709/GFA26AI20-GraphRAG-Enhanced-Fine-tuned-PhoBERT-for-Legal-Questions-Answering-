@@ -1,0 +1,157 @@
+// Files for "Kiểm tra văn bản" (PRD backend E.9, contract 5.6; PRD_FRONTEND 12.2 E23-E25, E27-E30).
+// Document-check answers come with FDK2 (E26): until then both mocks check the question, then answer 409.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+
+import { attach, BACKEND, expect, PNG, registerUser, test, useScenario, withDocCheck } from "./fixtures";
+
+const QUESTION = "Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này.";
+const modeButton = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Chế độ trả lời" }).getByRole("button", { name, exact: true });
+const tray = (page: Page) => page.getByRole("list", { name: "Tệp đính kèm" });
+const chip = (page: Page) => tray(page).getByRole("listitem");
+const send = (page: Page) => page.getByRole("button", { name: "Gửi câu hỏi" });
+const question = (page: Page) => page.getByRole("textbox", { name: "Câu hỏi" });
+const image = (name = "van-ban.png") => ({ name, mimeType: "image/png", buffer: PNG });
+const isPost = (path: RegExp) => (r: { method(): string; url(): string }) =>
+  r.method() === "POST" && path.test(new URL(r.url()).pathname);
+
+async function openDocCheck(page: Page, scenario = "attachment_ready"): Promise<void> {
+  await useScenario(page, scenario);
+  await withDocCheck(page);
+  await registerUser(page);
+  await modeButton(page, "Kiểm tra văn bản").click();
+}
+
+test("E23: the first file creates the conversation, ⏳ until ready, then the question goes with mode and id", async ({
+  page,
+}) => {
+  await openDocCheck(page);
+  await expect(page.getByText(/^Tệp chỉ được đọc thành chữ/)).toBeVisible(); // privacy notice from /meta
+  await question(page).fill(QUESTION);
+
+  const uploaded = page.waitForResponse((r) => isPost(/\/attachments$/)(r.request()));
+  await attach(page, image());
+  const { id } = (await (await uploaded).json()) as { id: string };
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await expect(question(page)).toHaveValue(QUESTION); // the draft follows to the new conversation
+  await expect(chip(page)).toContainText(/Đang (tải lên|đọc)…/);
+  await expect(page.getByText("Đang đọc chữ trong tệp, gửi được khi tệp sẵn sàng.")).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+
+  await expect(chip(page)).toContainText("Sẵn sàng");
+  await expect(chip(page)).toContainText("Tệp 1 · van-ban.png");
+  await expect(page.getByText("1/20 tệp trong hội thoại")).toBeVisible();
+  const asked = page.waitForRequest(isPost(/\/messages$/));
+  await send(page).click();
+  expect((await asked).postDataJSON()).toMatchObject({ content: QUESTION, mode: "doc_check", attachment_ids: [id] });
+  // FDK2 shows the check; today: the mode is off, back to "Tra cứu", the question returns to the composer.
+  await expect(page.getByText("Chế độ kiểm tra văn bản đang tạm tắt.")).toBeVisible();
+  await expect(modeButton(page, "Tra cứu")).toHaveAttribute("aria-pressed", "true");
+  await expect(question(page)).toHaveValue(QUESTION);
+});
+
+test("E24: a wrong type or a file over max_mb is stopped before upload, with the reason", async ({ page }) => {
+  await openDocCheck(page);
+  let uploads = 0;
+  page.on("request", (r) => void (isPost(/\/attachments$/)(r) && uploads++));
+  await attach(page, { name: "ghi-chu.txt", mimeType: "text/plain", buffer: Buffer.from("xin chào") });
+  await expect(page.getByText("“ghi-chu.txt” không phải JPEG, PNG, PDF.")).toBeVisible();
+  await attach(page, { name: "lon.png", mimeType: "image/png", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+  await expect(page.getByText("“lon.png” lớn hơn 10 MB.")).toBeVisible();
+  await expect(tray(page)).toHaveCount(0);
+  await expect(page).toHaveURL("/chat"); // no file taken, no conversation made
+  expect(uploads).toBe(0);
+});
+
+test("E25: an ID document ⇒ dialog; “Gỡ tệp” removes it, “Vẫn dùng” keeps it with the warning", async ({ page }) => {
+  await openDocCheck(page, "attachment_warning");
+  await attach(page, image("giay-to.png"));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Tệp có vẻ là giấy tờ tùy thân");
+  const deleted = page.waitForRequest((r) => r.method() === "DELETE" && /\/attachments\//.test(r.url()));
+  await dialog.getByRole("button", { name: "Gỡ tệp" }).click();
+  await deleted;
+  await expect(dialog).toHaveCount(0);
+  await expect(tray(page)).toHaveCount(0);
+
+  await attach(page, image("giay-to.png"));
+  await dialog.getByRole("button", { name: "Vẫn dùng" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(chip(page)).toContainText("Có vẻ là giấy tờ tùy thân");
+  await question(page).fill(QUESTION);
+  await expect(send(page)).toBeEnabled();
+});
+
+test("E27: document check without a usable file ⇒ Gửi stays locked", async ({ page }) => {
+  await openDocCheck(page, "attachment_failed");
+  await question(page).fill(QUESTION);
+  await expect(page.getByText("Hãy đính kèm văn bản cần kiểm tra (nút ghim bên trái) rồi gửi.")).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  await question(page).press("Enter");
+  await expect(question(page)).toHaveValue(QUESTION); // not sent
+
+  await attach(page, image());
+  await expect(chip(page)).toContainText("Không đọc được chữ trong tệp đính kèm");
+  await expect(send(page)).toBeDisabled();
+});
+
+for (const mode of ["Tra cứu", "Phân tích tình huống"]) {
+  test(`E28: 📎 in “${mode}” ⇒ no file picker, a hint and a switch to document check`, async ({ page }) => {
+    await withDocCheck(page);
+    await registerUser(page);
+    await modeButton(page, mode).click();
+    let picker = false;
+    page.on("filechooser", () => (picker = true));
+    await page.getByRole("button", { name: "Đính kèm tệp" }).click();
+    const hint = page.getByRole("status").filter({ hasText: "Tệp dùng ở chế độ Kiểm tra văn bản." });
+    await hint.getByRole("button", { name: "Chuyển sang Kiểm tra văn bản" }).click();
+    await expect(modeButton(page, "Kiểm tra văn bản")).toHaveAttribute("aria-pressed", "true");
+    await expect(question(page)).toHaveAttribute("placeholder", /^Đính kèm văn bản rồi nhập yêu cầu/);
+    await expect(hint).toHaveCount(0);
+    expect(picker).toBe(false);
+  });
+}
+
+test("E29: a file past its time ⇒ 410 on send ⇒ grey chip and the reason", async ({ page }) => {
+  await openDocCheck(page, "attachment_expired"); // MSW only
+  await attach(page, image());
+  await expect(chip(page)).toContainText("Sẵn sàng");
+  await page.waitForTimeout(2_000); // the MSW file expires 2.5 s after upload; the mock has no clock to move
+  await question(page).fill(QUESTION);
+  await send(page).click();
+  await expect(page.getByText("Tệp đính kèm đã quá 24 giờ nên đã bị xoá. Vui lòng tải tệp lên lại.")).toBeVisible();
+  await expect(chip(page)).toContainText("Đã hết hạn, hãy tải tệp lên lại");
+  await expect(question(page)).toHaveValue(QUESTION);
+  await expect(send(page)).toBeDisabled();
+});
+
+test("E30: files off ⇒ no 📎 and no “Kiểm tra văn bản”", async ({ page }) => {
+  // MSW: /meta.attachments.enabled = false. Backend: its /meta as it is (doc_check null until DK2).
+  if (!BACKEND) await useScenario(page, "attachments_off");
+  await registerUser(page);
+  await expect(modeButton(page, "Phân tích tình huống")).toBeVisible();
+  await expect(modeButton(page, "Kiểm tra văn bản")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Đính kèm tệp" })).toHaveCount(0);
+});
+
+// PRD_FRONTEND FG5: no serious or critical axe violation, with the warning dialog open and on the chips.
+for (const scheme of ["light", "dark"] as const) {
+  test(`axe, files, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const check = async (where: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      const bad = violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+      expect(bad).toEqual([]);
+    };
+    await openDocCheck(page, "attachment_warning");
+    await attach(page, image());
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await check("dialog");
+    await page.keyboard.press("Escape"); // closing keeps the file
+    await expect(chip(page)).toContainText("Có vẻ là giấy tờ tùy thân");
+    await check("chips");
+  });
+}

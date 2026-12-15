@@ -24,7 +24,7 @@ export const SCENARIOS = [
   "attachment_ready",
   "attachment_warning",
   "attachment_failed",
-  "attachment_expired", // MSW only: the file expires 1.5 s after upload ⇒ 410
+  "attachment_expired", // MSW only: the file expires 2.5 s after upload ⇒ 410
   "attachments_off", // MSW only: /meta.attachments.enabled = false, file endpoints ⇒ 409
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];

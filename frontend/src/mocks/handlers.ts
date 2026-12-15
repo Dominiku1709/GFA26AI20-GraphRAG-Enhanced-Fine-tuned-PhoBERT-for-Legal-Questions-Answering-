@@ -361,6 +361,22 @@ function liveAttachment(user: MockUser, id: string | undefined): MockAttachment 
   return expired(row.attachment) ? fail(410, "ATTACHMENT_EXPIRED") : row;
 }
 
+/** Contract rule 23: the files of a document-check question, in the backend's order; null when all can be used. */
+function filesRefusal(user: MockUser, conversationId: string, ids: string[]): Response | null {
+  if (ids.length === 0) return fail(422, "ATTACHMENT_REQUIRED");
+  const max = examples.meta.attachments!.max_per_message;
+  if (ids.length > max) return limitError(`Mỗi tin nhắn chỉ được đính kèm tối đa ${max} tệp.`, max, "per_message");
+  for (const id of ids) {
+    const row = liveAttachment(user, id);
+    if (row instanceof Response) return row;
+    if (row.attachment.conversation_id !== conversationId)
+      return fail(404, "NOT_FOUND", { message: MSG_ATTACHMENT_NOT_FOUND });
+    if (row.attachment.status === "processing") return fail(409, "ATTACHMENT_NOT_READY");
+    if (row.attachment.status === "failed") return fail(422, "ATTACHMENT_FAILED");
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- documents
 
 interface MockCorpus {
@@ -565,7 +581,7 @@ export const handlers = [
         warnings: [],
         error: null,
         created_at: new Date(t).toISOString(),
-        expires_at: new Date(t + (scenario === "attachment_expired" ? 1500 : limits.ttl_hours * HOUR)).toISOString(),
+        expires_at: new Date(t + (scenario === "attachment_expired" ? 2500 : limits.ttl_hours * HOUR)).toISOString(),
       };
       const { status, pages, confidence, warnings, error } = example;
       const readMs = noDelay() ? 300 : 1500 + Math.random() * 1500; // the time OCR takes
@@ -653,8 +669,13 @@ export const handlers = [
       // Contract 8.18: checked before anything else (after the conversation).
       if (mode === "case_analysis" && picked === "case_disabled")
         return fail(409, "MODE_UNAVAILABLE", { message: MSG_MODE_UNAVAILABLE });
-      // shortcut: document check answers come with FDK2 (backend DK2); until then, like the backend today.
-      if (mode === "doc_check") return fail(409, "MODE_UNAVAILABLE", { message: MSG_DOC_CHECK_UNAVAILABLE });
+      // shortcut: document check answers come with FDK2 (backend DK2); until then the files are checked (rule 23,
+      // so E29 sees a 410) and a valid question gets the backend's current 409.
+      if (mode === "doc_check")
+        return (
+          (!filesOff() && filesRefusal(user, row.id, ids as string[])) ||
+          fail(409, "MODE_UNAVAILABLE", { message: MSG_DOC_CHECK_UNAVAILABLE })
+        );
       if (ids.length > 0) return fail(422, "ATTACHMENT_NOT_ALLOWED"); // contract 8.23: files only in doc_check
       if (mode === "case_analysis" && picked === "case_rate_limited")
         return fail(429, "RATE_LIMITED", {

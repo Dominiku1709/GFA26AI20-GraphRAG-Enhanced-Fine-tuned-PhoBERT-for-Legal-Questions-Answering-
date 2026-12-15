@@ -28,18 +28,22 @@ const BACKEND_SCENARIOS = new Set([
   "case_answered",
   "case_fallback",
   "case_out_of_scope",
+  "attachment_ready",
+  "attachment_warning",
+  "attachment_failed",
 ]);
 const scenarioOf = new WeakMap<Page, string>();
 
 /**
- * Picks the scenario for the next questions: localStorage for MSW; the X-Mock-Scenario header on POST …/messages
- * for the backend. MSW-only scenarios skip the test on the backend. Can be called again mid-test to switch.
+ * Picks the scenario for the next questions and uploads: localStorage for MSW; the X-Mock-Scenario header on
+ * POST …/messages and …/attachments for the backend. MSW-only scenarios skip the test on the backend. Can be called
+ * again mid-test to switch.
  */
 export async function useScenario(page: Page, name: string): Promise<void> {
   test.skip(BACKEND && !BACKEND_SCENARIOS.has(name), `scenario "${name}" exists only in MSW`);
   if (BACKEND) {
     if (!scenarioOf.has(page)) {
-      await page.route("**/api/v1/conversations/*/messages", (route) => {
+      await page.route(/\/api\/v1\/conversations\/[^/]+\/(messages|attachments)$/, (route) => {
         const headers = { ...route.request().headers(), "x-mock-scenario": scenarioOf.get(page)! };
         return route.request().method() === "POST" ? route.continue({ headers }) : route.continue();
       });
@@ -49,6 +53,35 @@ export async function useScenario(page: Page, name: string): Promise<void> {
   }
   await page.addInitScript((scenario) => localStorage.setItem("lqa.mockScenario", scenario), name);
   if (page.url().startsWith("http")) await page.evaluate((s) => localStorage.setItem("lqa.mockScenario", s), name);
+}
+
+/**
+ * Document check on in /meta. MSW already says so; the backend says `doc_check: null` until its DK2, so its /meta is
+ * patched here (questions in that mode still get 409 MODE_UNAVAILABLE from both). Call before page.goto.
+ */
+export async function withDocCheck(page: Page): Promise<void> {
+  if (!BACKEND) return;
+  await page.route("**/api/v1/meta", async (route) => {
+    const response = await route.fetch();
+    const meta = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...meta, doc_check: { enabled: true, experimental: true } } });
+  });
+}
+
+/** A 1×1 PNG: the mocks check the first bytes, not the name. */
+export const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** Picks files through the 📎 button (the page must be in "Kiểm tra văn bản"). */
+export async function attach(
+  page: Page,
+  ...files: { name: string; mimeType: string; buffer: Buffer }[]
+): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Đính kèm tệp" }).click();
+  await (await chooser).setFiles(files);
 }
 
 /** A fresh contract-valid username: 3–32 of [a-z0-9._]. */

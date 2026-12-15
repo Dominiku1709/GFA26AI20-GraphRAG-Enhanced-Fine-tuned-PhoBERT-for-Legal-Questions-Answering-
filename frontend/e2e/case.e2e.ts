@@ -96,13 +96,13 @@ test("E21: switched off - no switch, no case cards; a case question with a stale
   await useScenario(page, "case_disabled"); // the server turns it off; the page still has the old /meta
   await page.getByRole("button", { name: /Công ty tôi bán danh sách số điện thoại/ }).click();
   await expect(page.getByText("Chế độ phân tích tình huống đang tạm tắt.")).toBeVisible();
-  await expect(modeGroup(page)).toHaveCount(0); // /meta refetched: the switch is gone
+  await expect(caseButton(page)).toHaveCount(0); // /meta refetched: the case switch is gone (doc check may stay)
   await expect(page.getByRole("textbox", { name: "Câu hỏi" })).toHaveValue(/Công ty tôi bán danh sách/); // to resend
 
   await page.goto("/chat");
   await expect(page.getByText("ĐỊNH NGHĨA")).toBeVisible();
   await expect(page.getByText("TÌNH HUỐNG", { exact: true })).toHaveCount(0);
-  await expect(modeGroup(page)).toHaveCount(0);
+  await expect(caseButton(page)).toHaveCount(0);
 });
 
 test("E22: the mode is not kept across a reload (FD21)", async ({ page }) => {

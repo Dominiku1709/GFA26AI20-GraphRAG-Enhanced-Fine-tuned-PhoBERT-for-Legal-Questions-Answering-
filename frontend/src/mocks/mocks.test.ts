@@ -244,17 +244,23 @@ describe("attachments", () => {
     expect((await get()).status).toBe(404);
   });
 
-  it("files only go with doc_check, which answers 409 until FDK2", async () => {
+  it("files only go with doc_check, which checks them (rule 23) and then answers 409 until FDK2", async () => {
     const token = await register();
     const conversation = await newConversation(token);
-    const send = (body: object) =>
-      call<ErrorResponse>(`/conversations/${conversation.id}/messages`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({ content: "Kiểm tra giúp tôi", ...body }),
-      });
-    expect((await send({ attachment_ids: [crypto.randomUUID()] })).body.error.code).toBe("ATTACHMENT_NOT_ALLOWED");
-    expect((await send({ mode: "doc_check", attachment_ids: [] })).status).toBe(409);
+    const send = async (body: object) =>
+      (
+        await call<ErrorResponse>(`/conversations/${conversation.id}/messages`, {
+          method: "POST",
+          token,
+          body: JSON.stringify({ content: "Kiểm tra giúp tôi", ...body }),
+        })
+      ).body.error.code;
+    expect(await send({ attachment_ids: [crypto.randomUUID()] })).toBe("ATTACHMENT_NOT_ALLOWED");
+    expect(await send({ mode: "doc_check", attachment_ids: [] })).toBe("ATTACHMENT_REQUIRED");
+    const { id } = (await upload(token, conversation.id, PNG, "a.png")).body;
+    expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("ATTACHMENT_NOT_READY");
+    await new Promise((r) => setTimeout(r, 350));
+    expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("MODE_UNAVAILABLE");
   });
 });
 
