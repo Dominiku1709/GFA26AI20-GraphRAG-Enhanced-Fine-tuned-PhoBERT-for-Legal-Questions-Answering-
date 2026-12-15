@@ -2,13 +2,13 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.4 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ — xem phụ lục D) |
-| Ngày | 2026-11-21 (1.3: 2026-11-11, 1.2: 2026-11-07) |
+| Phiên bản | 1.5 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ; 1.5: **tệp đính kèm** cho "Kiểm tra văn bản" — xem phụ lục D) |
+| Ngày | 2026-12-15 (1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-07) |
 | Trạng thái | Sẵn sàng FS0. FS1–FS6 và **FS6b** (chế độ tình huống) chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
 | Thứ tự ưu tiên khi mâu thuẫn | `contract/openapi.yaml` (API) → `docs/PRD.md` phụ lục B (chỉ phần chế độ tình huống) → tài liệu này → `CLAUDE.md` (quy trình làm việc) |
-| Tài liệu liên quan | `docs/PRD.md` (backend) v2.1: mục 8.7 (engine tình huống), phụ lục B (contract v2.1.0) |
+| Tài liệu liên quan | `docs/PRD.md` (backend) v2.1: mục 8.7 (engine tình huống), phụ lục B (contract v2.1.0); phụ lục E (tệp đính kèm, contract v2.3.0) — phần đính kèm làm trên nhánh `feat/attachments` |
 | Nguồn thiết kế | Canvas "LegalQA Mockup", trang **"Thư viện luật (bản chốt)"** và **"Thư viện luật — tối"** (8 màn × 2 theme); bản HTML tĩnh + ảnh chụp: `docs/design/LegalQA-ThuVienLuat/` (`sang/`, `toi/`). Các trang canvas khác (Sáng/Tối cũ, Phong cách, Bảng màu, Đỏ đô — phong cách) là phương án đã loại, **không dùng**. Mọi giá trị cần cho code đã chép vào mục 8 và 9, Claude Code **không cần mở canvas** |
 | Người đọc | Claude Code + nhóm phát triển |
 
@@ -137,6 +137,11 @@
 | FD25 | Giới hạn chờ khôi phục khi rớt mạng (thay "tối đa 3 phút"): `(mode = case_analysis ? 300 : 180) + eta_seconds cuối cùng nhận được` (giây) | Câu tình huống chậm gấp 2–3 lần; có thể phải xếp hàng |
 | FD26 | `GeneratorToggle` vẫn áp dụng ở chế độ tình huống. Chọn "Trích nguyên văn" (`extractive`) ⇒ backend không gọi LLM và luôn trả **khung đối chiếu** (nhãn `no_conclusion`) | PRD backend 8.7.4: `llm = None` ⇒ khung dự phòng |
 | FD27 | Câu trả lời **vừa nhận** (thấy ở trạng thái `pending`, hoặc vừa về qua SSE) hiện dần **từng chữ** như ChatGPT: 70 ms/chữ (khoảng 14 chữ/giây), tối đa 12 giây cả câu; bấm vào câu trả lời ⇒ hiện hết ngay. Đang gõ: `aria-busy`, chưa hiện câu miễn trừ, thẻ căn cứ và thanh 👍/👎. Lịch sử mở lại và `prefers-reduced-motion` ⇒ hiện ngay toàn bộ. Đây **không** phải stream token (2.2, D13): câu trả lời đã qua kiểm tra trích dẫn rồi mới gõ ra | Người dùng muốn cảm giác "đang viết" (2026-11-21) mà không lộ bản nháp chưa kiểm chứng |
+| FD28 | `ModeToggle` có tối đa 3 lựa chọn: "Tra cứu" · "Phân tích tình huống" · **"Kiểm tra văn bản"** (`doc_check`); mỗi lựa chọn ẩn theo `/meta` (FD24). Nút 📎 chỉ hiện khi **cả** `/meta.attachments.enabled` **và** `/meta.doc_check.enabled` là `true` (chặt hơn PRD backend E.9) | Tệp chỉ dùng được ở `doc_check` (contract quy tắc 23); 📎 mà không có chế độ nhận tệp là vô dụng |
+| FD29 | Ở trang mới `/chat`, tệp đầu tiên **tạo hội thoại** (`POST /conversations`) rồi mới tải lên; nội dung đang gõ theo sang `/chat/:id` | Endpoint tải tệp cần `conversation_id` |
+| FD30 | Khay tệp chỉ ở bộ nhớ (`stores/attachments.ts`, không persist): tải lại trang ⇒ khay trống. Tệp vẫn ở server tới khi hết hạn; số "{n}/{max_per_conversation} tệp" lấy từ `GET …/attachments` | Không lưu gì ngoài token và tuỳ chọn ở trình duyệt (11.3) |
+| FD31 | Lỗi `ATTACHMENT_*` khi gửi câu hỏi hiện dưới composer (như `INPUT_*`) và khay được kiểm lại (tệp hết hạn ⇒ thẻ xám). Bong bóng lỗi kiểu chatbot **làm sau** | Người dùng chốt 2026-12-15 |
+| FD32 | Kéo-thả và dán ảnh (AT9) **không làm** ở FDK1; chỉ chọn tệp bằng 📎 | Người dùng chốt 2026-12-15 |
 
 ---
 
@@ -538,8 +543,15 @@ Nhãn tiếng Việt: phụ lục B.2 (`lib/caseLabels.ts`). Enum lạ (backend 
 - Hàng công cụ: `ModeToggle` (dưới) · `GeneratorToggle` ("Mô hình ngôn ngữ" / "Trích nguyên văn", lưu `prefs.generator`) · checkbox "Chế độ kỹ thuật" (`prefs.debugMode`: gửi `debug: true` và tự mở panel cho câu trả lời mới) · bộ đếm "{n} / {max_question_chars} ký tự" (từ `/meta.limits`, đếm sau `trim()`, đổi màu danger khi vượt) · nút gửi (icon mũi tên, `aria-label="Gửi câu hỏi"`).
 - Khoá gửi khi: rỗng sau trim; vượt giới hạn; hội thoại này đang có phiên SSE; đang đếm ngược `Retry-After`. Khi khoá vì đang xử lý: placeholder "Đang xử lý câu hỏi trước, vui lòng chờ…", composer mờ 70 %.
 - Dòng dưới composer: `/meta.texts.disclaimer`.
-- **`ModeToggle`** (đứng đầu hàng công cụ, trước `GeneratorToggle`): `toggle-group` 2 lựa chọn góc vuông "Tra cứu" | "Phân tích tình huống", bên phải lựa chọn thứ hai là nhãn "Thử nghiệm" (kiểu 9.5.5). `aria-label="Chế độ trả lời"`, mỗi nút `aria-pressed`. Đang chọn: nền `--accent-solid`, chữ `--accent-solid-fg`; không chọn: nền `--surface`, viền `--input-border`. Ẩn theo FD24. Khoá (không đổi được) khi hội thoại đang có phiên SSE. Giá trị gửi kèm request là `mode`.
+- **`ModeToggle`** (đứng đầu hàng công cụ, trước `GeneratorToggle`): `toggle-group` góc vuông "Tra cứu" | "Phân tích tình huống" | "Kiểm tra văn bản" (FD28: lựa chọn nào tắt trong `/meta` thì ẩn, còn 1 thì ẩn cả nhóm; màn hẹp tự xuống dòng), bên phải là nhãn "Thử nghiệm" (kiểu 9.5.5). `aria-label="Chế độ trả lời"`, mỗi nút `aria-pressed`. Đang chọn: nền `--accent-solid`, chữ `--accent-solid-fg`; không chọn: nền `--surface`, viền `--input-border`. Ẩn theo FD24. Khoá (không đổi được) khi hội thoại đang có phiên SSE. Giá trị gửi kèm request là `mode`.
 - Khi chế độ là "Phân tích tình huống": placeholder "Kể lại tình huống: ai làm gì, với loại dữ liệu nào, có hỏi ý kiến người có dữ liệu không, có thu tiền không…"; dòng gợi ý dưới ô nhập 14 px nghiêng `--fg-muted`: "Mỗi lượt phân tích dùng nhiều tài nguyên; tối đa 3 câu/phút." Giới hạn ký tự không đổi (từ `/meta.limits`).
+- **Tệp đính kèm** (PRD backend E.9, FD28–FD32; `features/chat/AttachmentTray.tsx`, `attachments.ts`):
+  - Nút 📎 (`aria-label="Đính kèm tệp"`) vuông 44 px dưới nút "Tuỳ chọn". Ở "Kiểm tra văn bản": mở hộp chọn tệp (`multiple`, `accept` = `/meta.attachments.media_types`). Ở chế độ khác: không mở, hiện dòng `role="status"` "Tệp dùng ở chế độ Kiểm tra văn bản." + nút "Chuyển sang Kiểm tra văn bản".
+  - Kiểm ở client trước khi tải (`lib/pickCheck.ts`, số lấy từ `/meta.attachments`, không hard-code): loại tệp, `max_mb`, `max_per_message`, `max_per_conversation`. Tệp bị loại ⇒ lý do `role="alert"` dưới composer; tệp hợp lệ vẫn tải.
+  - Tải ngay khi chọn (`POST …/attachments`, `FormData`), poll `GET /attachments/{id}` mỗi 1 giây, tối đa 120 giây ("Đọc tệp quá lâu, hãy gỡ tệp rồi thử lại").
+  - `AttachmentTray` trên ô nhập: thẻ (ảnh thu nhỏ `blob:` hoặc icon), "Tệp {index} · {filename}", trạng thái ("Đang tải lên…" / "Đang đọc…" / "Sẵn sàng · n trang" / `error.message` / "Đã hết hạn, hãy tải tệp lên lại"), dòng cảnh báo, nút ✕ "Gỡ …" (`DELETE`). Dưới khay: "{n}/{max_per_conversation} tệp trong hội thoại".
+  - `ID_DOCUMENT`, `PERSONAL_DATA_LIST` ⇒ hộp thoại (E.3.5) tiêu đề "Tệp n · tên", nội dung = `warning.message`, nút "Vẫn dùng" / "Gỡ tệp"; đóng bằng Esc = giữ tệp. Mỗi lúc một hộp thoại.
+  - Ở "Kiểm tra văn bản": placeholder "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: …"; dòng nhỏ `/meta.texts.attachment_privacy_notice`; nút gửi khoá khi chưa có tệp sẵn sàng hoặc còn tệp đang đọc (gợi ý "Hãy đính kèm văn bản cần kiểm tra…" / "Đang đọc chữ trong tệp…"). Gửi kèm `attachment_ids` = các tệp sẵn sàng; sau `message.created` các tệp đó rời khay.
 
 ### 9.7 Lịch sử hội thoại (`HistorySidebar`)
 - Cột nền `--surface-2`, viền trái `--border`. Nút "＋ Cuộc trò chuyện mới" (→ `/chat`) rộng hết cột, nền `--accent-solid`, khung ngoài; tiêu đề "Gần đây" Cormorant 28.
@@ -670,7 +682,10 @@ Unit test tối thiểu: một mã; nhiều mã `[A; B]`; `[A, B]`; mã không t
 | `VALIDATION_ERROR` | 422 | mọi nơi | toast "Dữ liệu gửi lên không hợp lệ."; `console.error(details.fields)` |
 | `RATE_LIMITED` | 429 | gửi câu hỏi, đăng nhập, đăng ký | khoá nút, đếm ngược `Retry-After` giây |
 | `BUSY` | 503 | gửi câu hỏi | toast "Hệ thống đang bận, vui lòng thử lại sau {n} giây."; có `details.eta_seconds` ⇒ "Hệ thống đang bận (ước tính chờ {eta} giây), vui lòng thử lại sau {Retry-After} giây."; khoá gửi trong `Retry-After` |
-| `MODE_UNAVAILABLE` | 409 | gửi câu hỏi `mode = case_analysis` | FD24: công tắc về "Tra cứu", toast "Chế độ phân tích tình huống đang tạm tắt.", `refetch` `/meta`; trả nội dung về composer |
+| `MODE_UNAVAILABLE` | 409 | gửi câu hỏi `mode = case_analysis` / `doc_check` | FD24: công tắc về "Tra cứu", toast "Chế độ {tên chế độ} đang tạm tắt.", `refetch` `/meta`; trả nội dung về composer |
+| `ATTACHMENT_TYPE`, `ATTACHMENT_LIMIT` | 415 / 422 | tải tệp | lỗi trên thẻ tệp (`error.message`); lẽ ra đã chặn ở client |
+| `ATTACHMENT_NOT_ALLOWED`, `ATTACHMENT_REQUIRED`, `ATTACHMENT_LIMIT`, `ATTACHMENT_NOT_READY`, `ATTACHMENT_FAILED`, `ATTACHMENT_EXPIRED` | 422 / 409 / 410 | gửi câu hỏi | FD31: `error.message` dưới composer, trả nội dung về composer, kiểm lại khay |
+| `ATTACHMENT_EXPIRED` | 410 | poll tệp | thẻ xám "Đã hết hạn, hãy tải tệp lên lại" |
 | `ENGINE_NOT_READY` | 503 | gửi câu hỏi | "Hệ thống đang khởi động…", tự gửi lại **một lần** sau `Retry-After` (an toàn vì stream chưa mở) |
 | `NOT_FOUND` | 404 | hội thoại | 9.10 |
 | `INVALID_STATE` | 409 | feedback | toast "Câu trả lời chưa hoàn tất." |
@@ -738,6 +753,13 @@ Kịch bản hiện tại đọc theo thứ tự: `?scenario=` trên URL → `lo
 | `case_out_of_scope` | `assistant_message_case_out_of_scope.json` |
 | `case_disabled` | `/meta.case_analysis.enabled = false`; mọi request `mode = case_analysis` ⇒ 409 `MODE_UNAVAILABLE` |
 | `case_rate_limited` | request `mode = case_analysis` ⇒ 429 `RATE_LIMITED`, `Retry-After: 20` |
+| `attachment_ready` | tệp tải lên đọc xong sau 1,5–3 s (300 ms khi `mockNoDelay`) = `attachment_ready.json` |
+| `attachment_warning` | như trên, kết quả = `attachment_warning.json` (`ID_DOCUMENT`) |
+| `attachment_failed` | kết quả = `attachment_failed.json` |
+| `attachment_expired` | (chỉ MSW) tệp hết hạn 2,5 s sau khi tải ⇒ 410 `ATTACHMENT_EXPIRED` |
+| `attachments_off` | (chỉ MSW) `/meta.attachments.enabled = false`, `/meta.doc_check.enabled = false`; mọi endpoint tệp ⇒ 409 `MODE_UNAVAILABLE` |
+
+Tệp (FDK1): kịch bản `attachment_*` được đọc **lúc tải tệp**; câu hỏi gửi trong các kịch bản này trả như `answered` / `case_answered`. Handler tệp kiểm magic bytes (JPEG/PNG/PDF, không tin tên tệp), `max_mb`, `max_per_conversation`, chủ sở hữu (404), hết hạn (410). `/meta` mock bật `doc_check` (ví dụ contract còn `null` tới DK2 của backend) để test được composer; câu hỏi `doc_check` được kiểm tệp theo quy tắc 23 rồi trả 409 `MODE_UNAVAILABLE` tới FDK2. Chưa có endpoint đọc / sửa chữ của tệp (#27–#28, FDK2).
 
 Chế độ tình huống: handler đọc `mode` trong body. `mode = lookup` (hoặc không gửi) ⇒ như cũ. `mode = case_analysis` ⇒ dùng kịch bản `case_*` đang chọn; nếu kịch bản đang chọn là kịch bản tra cứu (`answered`, `fallback`…) ⇒ dùng `case_answered`. `/meta` mock có `case_analysis {enabled: true, experimental: true, …}` và `texts.case_refusal` (lấy từ ví dụ `meta.json` v2.1.0 nếu có).
 
@@ -831,6 +853,21 @@ Một bộ spec chạy được cả hai đích. Helper `useScenario(page, name)
 | E22 | Reload trang | công tắc về "Tra cứu" (không persist) |
 
 E3–E17 phải vẫn pass (chế độ tra cứu không đổi). `case_disabled`, `case_rate_limited` chỉ có ở MSW (mock backend chưa có) ⇒ `test.skip` E21 khi `E2E_TARGET=backend`.
+
+Tệp đính kèm (FDK1, `e2e/attachments.e2e.ts`; PRD backend E.9). Đích backend: `playwright.config.ts` đặt `ATTACHMENTS_ENABLED=true`; `useScenario` gắn header `X-Mock-Scenario` cho cả `POST …/attachments`; `withDocCheck(page)` sửa `/meta.doc_check` thành bật (backend còn `null` tới DK2).
+
+| # | Kịch bản | Kiểm |
+|---|---|---|
+| E23 | "Kiểm tra văn bản" → 📎 ảnh ở trang mới | tạo hội thoại, nội dung đang gõ theo sang; "Đang đọc…" + gửi khoá → "Sẵn sàng"; request có `mode: doc_check` và đúng `attachment_ids`; tới FDK2: 409 ⇒ toast, về "Tra cứu" |
+| E24 | Tệp `.txt`, ảnh > `max_mb` | lý do dưới composer; không có request tải lên; không tạo hội thoại |
+| E25 | `attachment_warning` | hộp thoại `ID_DOCUMENT`; "Gỡ tệp" ⇒ `DELETE`, khay trống; tải lại → "Vẫn dùng" ⇒ thẻ có dòng cảnh báo, gửi được |
+| E26 | (FDK2) `doc_check` → `DocCheckCard` | đủ 6 dòng E.5.2 |
+| E27 | `doc_check` không tệp; `attachment_failed` | gửi khoá, Enter không gửi; thẻ hiện lỗi đọc tệp, gửi vẫn khoá |
+| E28 | 📎 ở "Tra cứu" / "Phân tích tình huống" | không mở hộp chọn tệp; gợi ý + nút chuyển ⇒ đang ở "Kiểm tra văn bản" |
+| E29 | `attachment_expired` (chỉ MSW) | gửi ⇒ 410 ⇒ lý do dưới composer, thẻ xám "Đã hết hạn…", gửi khoá |
+| E30 | `attachments_off` (MSW) / `/meta` gốc (backend) | không có 📎, không có "Kiểm tra văn bản" |
+
+Thêm axe (sáng + tối) khi hộp thoại cảnh báo mở và trên thẻ tệp. E3–E22 vẫn pass.
 
 ### 12.3 Dữ liệu test
 Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Người dùng E2E tạo ngẫu nhiên mỗi lần chạy (`e2e_<timestamp>`). Không dùng dữ liệu `qa_test*`.
@@ -961,6 +998,27 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 | 7.6 | `frontend/README.md`: cài đặt, chạy `dev:mock` / `dev` / demo, chọn kịch bản mock, đổi tên thương hiệu, xử lý sự cố |
 
 **DoD**: E2E pass trên cả MSW và backend mock **không sửa code app**; `docker compose --profile app up` mở được app; SSE qua nginx không bị dồn cục (thấy stage đổi theo thời gian thực); axe pass; bản build không chứa MSW.
+
+### FDK1 — Tệp đính kèm (giao diện, nhánh `feat/attachments`)
+Điều kiện: backend có 6 endpoint tệp ở `QA_MODE=mock` (DK1), contract v2.3.0. Nguồn: `docs/PRD.md` phụ lục E.9, E.3.5, E.7. Log: `docs/logs/frontend/FDK1.md`.
+
+| # | Việc |
+|---|---|
+| FDK1.1 | `gen:api` theo v2.3.0; type `Attachment*`; nhãn `lib/attachmentLabels.ts` (phụ lục B.3) + test lặp qua enum |
+| FDK1.2 | `ModeToggle` 3 lựa chọn (FD28), `lib/modes.ts` |
+| FDK1.3 | MSW: 4 endpoint tệp (#23–#26), kịch bản `attachment_*`, `attachments_off`; `/meta.doc_check` bật |
+| FDK1.4 | `AttachButton`, khay + thẻ, tải ngay, poll 1 s / 120 s, đếm n/20; FD29 |
+| FDK1.5 | Kiểm ở client theo `/meta.attachments` |
+| FDK1.6 | Gợi ý chuyển chế độ ngoài "Kiểm tra văn bản"; gửi khoá khi chưa có tệp sẵn sàng |
+| FDK1.7 | Hộp thoại `ID_DOCUMENT` / `PERSONAL_DATA_LIST`, dòng cảnh báo trên thẻ, `PrivacyNotice` |
+| FDK1.8 | Lỗi `ATTACHMENT_*` khi gửi (FD31) |
+| FDK1.9 | E2E E23–E25, E27–E30 + axe, cả 2 đích |
+| FDK1.10 | Tài liệu: PRD này v1.5, log FDK1 |
+
+**DoD**: E23–E25, E27–E30 pass trên MSW và backend mock (E29 chỉ MSW); E1–E22 vẫn pass; axe 0 lỗi serious/critical; không số giới hạn nào hard-code.
+
+### FDK2 — Kiểm tra văn bản (chờ backend DK2)
+`DocCheckCard` (6 dòng E.5.2, `/meta.texts.doc_check_disclaimer`), `AttachmentViewer` (xem + sửa đoạn chữ, endpoint #27–#28, gợi ý mở khi `LOW_CONFIDENCE`), stage `checking_references`, MSW trả câu trả lời `doc_check` thật ⇒ E26; axe. `AttachmentCitationChip` hoãn cùng DK3.
 
 ### FS8 — Giao diện admin (tuỳ chọn)
 Đăng nhập admin (`/admin/login`, token riêng `sessionStorage["lqa.admin"]`), danh sách phản hồi (lọc 👍/👎, cursor), trang thống kê (`/admin/stats`, gồm khối `graph`). Chỉ làm khi FS0–FS7 xong và còn thời gian.
@@ -1147,6 +1205,14 @@ Chép từ `contract/API_CONTRACT.md`: mục 4.4 (stage), mục 6 (mọi enum), 
 | Công tắc | "Tra cứu" · "Phân tích tình huống" · "Thử nghiệm" |
 | Câu cố định | chân thẻ (FD23) · hộp giải thích (9.5.5) · placeholder và gợi ý composer (9.6) · toast FD24 · BUSY có ETA (10.6) |
 
+### B.3 Tệp đính kèm (`lib/attachmentLabels.ts`)
+| Nhóm | Nhãn |
+|---|---|
+| `AttachmentWarningCode` (trên thẻ) | `ID_DOCUMENT` "Có vẻ là giấy tờ tùy thân" · `PERSONAL_DATA_LIST` "Danh sách dữ liệu của nhiều người" · `LAW_TEXT` "Văn bản luật đã có trong hệ thống" · `LOW_CONFIDENCE` "Chữ đọc chưa chắc chắn" (+ "(trang n)") · `NO_TEXT` "Không đọc được chữ" · `TRUNCATED_PAGES` "Chỉ đọc các trang đầu". `LAW_TEXT`, `TRUNCATED_PAGES` hiện `warning.message` của backend |
+| Trạng thái tệp | `processing` "Đang đọc" · `ready` "Sẵn sàng" · `failed` "Không đọc được" |
+| Chế độ | `doc_check` "Kiểm tra văn bản"; stage `checking_references` "Đang kiểm tra các căn cứ được viện dẫn…" |
+| Câu cố định | placeholder "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này." · "Hãy đính kèm văn bản cần kiểm tra (nút ghim bên trái) rồi gửi." · "Đang đọc chữ trong tệp, gửi được khi tệp sẵn sàng." · "Tệp dùng ở chế độ Kiểm tra văn bản." · "Chuyển sang Kiểm tra văn bản" |
+
 ---
 
 ## Phụ lục C — Tác động lên PRD backend (`docs/PRD.md` v2.0) — cho nhóm, không phải việc của Claude Code ở nhánh frontend
@@ -1174,6 +1240,7 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.5 | 2026-12-15 | **Tệp đính kèm** (FDK1) theo `docs/PRD.md` phụ lục E.9, contract v2.3.0: FD28–FD32 (📎 cần cả `attachments` và `doc_check` bật, tệp đầu tạo hội thoại, khay không persist, lỗi `ATTACHMENT_*` dưới composer — bong bóng làm sau, không kéo-thả / dán); 9.6 phần tệp; 10.6 lỗi `ATTACHMENT_*`; 10.9.4 kịch bản `attachment_*`, `attachments_off`; 12.2 E23–E30; mục 13 FDK1, FDK2; phụ lục B.3 |
 | 1.4 | 2026-11-21 | **FD27**: câu trả lời mới hiện dần từng chữ (sau kiểm tra trích dẫn, không phải stream token); mục 2.2 dẫn sang FD27 |
 | 1.3 | 2026-11-11 | **Chế độ "Phân tích tình huống"** (Ch.20B, IRAC, thử nghiệm) theo `docs/PRD.md` v2.1 phụ lục B (contract v2.1.0): FD21–FD26 (công tắc không persist, thẻ IRAC từ `case_analysis`, nhãn "Thử nghiệm", ẩn khi tắt / `MODE_UNAVAILABLE`, giới hạn chờ theo chế độ, bộ sinh `extractive` ⇒ khung đối chiếu); 9.5.5 `CaseAnalysisCard`; `StageProgress` 6 bước; `ModeToggle`; phần tình huống trong panel kỹ thuật; 2 thẻ mẫu tình huống (lưới 6 thẻ); lỗi `MODE_UNAVAILABLE`, `BUSY` có ETA; MSW `case_*`; E18–E22; phiên **FS6b**, mốc cứng dời sang sau FS6b; phụ lục B.2 nhãn |
 | 1.2 | 2026-11-07 | **Chốt giao diện "Thư viện luật" tông đỏ đô** (FD19): thay toàn bộ token 8.1 (thêm nhóm "da bọc sách", teal cho GraphRAG thay cam), kiểu chữ 8.2 (Cormorant Garamond + EB Garamond + IBM Plex Mono, khung viền kép, `Ornament`, góc vuông), logo 8.5; **trang chủ công khai `/`** (FD20, 9.11, E0, FS 3.5) và chuyển chat sang `/chat`, `/chat/:id`; `LeftNav` nền da, `ThemeToggle` lên `TopBar`; bỏ mục "Cài đặt" của mockup; nguồn thiết kế = trang canvas "Thư viện luật" + `LegalQA-ThuVienLuat.zip` |
