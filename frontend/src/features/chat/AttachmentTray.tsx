@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { useMeta } from "@/features/system/useMeta";
 import { STATUS_LABELS } from "@/lib/attachmentLabels";
 import { cn } from "@/lib/utils";
-import { isBusy, type TrayItem, useAttachmentsStore, useTray } from "@/stores/attachments";
+import { isBusy, type TrayItem, useTray } from "@/stores/attachments";
 
 import { removeFromTray, useAttachmentCount } from "./attachments";
 
@@ -105,34 +105,24 @@ function AttachmentChip({ conversationId, item }: { conversationId: string; item
   );
 }
 
-/** The chips of this conversation, "n/20 tệp" and the last refused pick. Nothing when the tray is empty. */
+/** The chips of this conversation and "n/20 tệp". Nothing when the tray is empty. */
 export function AttachmentTray({ conversationId }: { conversationId: string | undefined }) {
   const items = useTray(conversationId);
-  const notice = useAttachmentsStore((s) => (conversationId ? s.notices[conversationId] : undefined));
   const limits = useMeta()?.attachments;
   const count = useAttachmentCount(conversationId, !!limits?.enabled);
-  if (!conversationId || (items.length === 0 && !notice)) return null;
+  if (!conversationId || items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5 pb-1">
-      {items.length > 0 && (
-        <ul aria-label="Tệp đính kèm" aria-live="polite" className="flex flex-wrap gap-2">
-          {items.map((item) => (
-            <AttachmentChip key={item.key} conversationId={conversationId} item={item} />
-          ))}
-        </ul>
+      <ul aria-label="Tệp đính kèm" aria-live="polite" className="flex flex-wrap gap-2">
+        {items.map((item) => (
+          <AttachmentChip key={item.key} conversationId={conversationId} item={item} />
+        ))}
+      </ul>
+      {limits && (
+        <p className="text-sm text-fg-muted italic tabular-nums">
+          {count}/{limits.max_per_conversation} tệp trong hội thoại
+        </p>
       )}
-      <p className="flex flex-wrap gap-x-3 text-sm text-fg-muted italic">
-        {limits && (
-          <span className="tabular-nums">
-            {count}/{limits.max_per_conversation} tệp trong hội thoại
-          </span>
-        )}
-        {notice && (
-          <span role="alert" className="font-semibold text-danger not-italic">
-            {notice}
-          </span>
-        )}
-      </p>
     </div>
   );
 }

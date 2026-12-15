@@ -89,7 +89,6 @@ async function upload(conversationId: string, file: File): Promise<void> {
 
 /** Uploads the picked files at once, side by side (the server reads them one at a time). */
 export function attachFiles(conversationId: string, files: File[]): void {
-  store().setNotice(conversationId, undefined);
   files.forEach((f) => void upload(conversationId, f));
 }
 

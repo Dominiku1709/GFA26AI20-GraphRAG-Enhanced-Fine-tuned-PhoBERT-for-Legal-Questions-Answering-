@@ -19,12 +19,13 @@ import { useMeta } from "@/features/system/useMeta";
 import { ATTACHMENT_TEXTS } from "@/lib/attachmentLabels";
 import { CASE_TEXTS } from "@/lib/caseLabels";
 import { enabledModes } from "@/lib/modes";
+import { checkPick } from "@/lib/pickCheck";
 import { useStreamsStore } from "@/stores/streams";
 import { cn } from "@/lib/utils";
 import { isBusy, isReady, useTray } from "@/stores/attachments";
 import { usePrefsStore } from "@/stores/prefs";
 
-import { attachFiles } from "./attachments";
+import { attachFiles, useAttachmentCount } from "./attachments";
 import { AttachButton, AttachmentTray } from "./AttachmentTray";
 import { ModeToggle, useEffectiveMode } from "./ModeToggle";
 
@@ -119,10 +120,19 @@ export function Composer({
   const disabled = busy || length === 0 || tooLong || lockLeft > 0 || needsFile;
   const showSwitch = attachOn && !docCheck && (hintFor === mode || tray.length > 0);
 
+  const limits = meta?.attachments;
+  const serverCount = useAttachmentCount(conversationId, !!limits?.enabled);
+  const [pickNotice, setPickNotice] = useState<string>();
+
   const onFiles = async (files: File[]) => {
-    if (files.length === 0) return;
+    if (!limits || files.length === 0) return;
+    const uploading = tray.filter((i) => !i.attachment && !i.problem).length; // not counted by the server yet
+    const forMessage = tray.filter((i) => isBusy(i) || isReady(i)).length;
+    const { accepted, notice } = checkPick(files, limits, forMessage, serverCount + uploading);
+    setPickNotice(notice);
+    if (accepted.length === 0) return;
     try {
-      attachFiles(conversationId ?? (await ensureConversation!(value)), files);
+      attachFiles(conversationId ?? (await ensureConversation!(value)), accepted);
     } catch (e) {
       const ui = mapErrorToUi(e);
       if (ui.kind !== "none") toast(ui.message);
@@ -236,6 +246,11 @@ export function Composer({
       {(error || lockLeft > 0) && (
         <p role="alert" className="w-full max-w-[980px] text-[15px] font-semibold text-danger">
           {lockLeft > 0 ? `Vui lòng thử lại sau ${lockLeft} giây.` : error}
+        </p>
+      )}
+      {pickNotice && (
+        <p role="alert" className="w-full max-w-[980px] text-[15px] font-semibold text-danger">
+          {pickNotice}
         </p>
       )}
       {meta && <p className="text-center text-[15px] text-fg-muted italic">{meta.texts.disclaimer}</p>}

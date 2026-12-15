@@ -21,17 +21,13 @@ export interface TrayItem {
 
 interface AttachmentsState {
   trays: Record<string, TrayItem[]>;
-  /** A pick refused before upload (type, size, count), shown under the tray. */
-  notices: Record<string, string | undefined>;
   add: (conversationId: string, item: TrayItem) => void;
   update: (conversationId: string, key: string, patch: Partial<TrayItem>) => void;
   remove: (conversationId: string, keys: string[]) => void;
-  setNotice: (conversationId: string, notice: string | undefined) => void;
 }
 
 export const useAttachmentsStore = create<AttachmentsState>()((set) => ({
   trays: {},
-  notices: {},
   add: (id, item) => set((s) => ({ trays: { ...s.trays, [id]: [...(s.trays[id] ?? []), item] } })),
   update: (id, key, patch) =>
     set((s) => ({
@@ -43,7 +39,6 @@ export const useAttachmentsStore = create<AttachmentsState>()((set) => ({
       tray.forEach((i) => keys.includes(i.key) && i.previewUrl && URL.revokeObjectURL(i.previewUrl));
       return { trays: { ...s.trays, [id]: tray.filter((i) => !keys.includes(i.key)) } };
     }),
-  setNotice: (id, notice) => set((s) => ({ notices: { ...s.notices, [id]: notice } })),
 }));
 
 const NO_ITEMS: TrayItem[] = [];
