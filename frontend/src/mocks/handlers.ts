@@ -201,6 +201,8 @@ function pendingAnswer(conversationId: string, replyTo: string, mode: AnswerMode
     debug: null,
     mode,
     case_analysis: null,
+    attachment_ids: [],
+    doc_check: null,
     created_at: now(),
     completed_at: null,
   };

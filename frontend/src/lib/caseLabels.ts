@@ -135,7 +135,7 @@ export const CASE_PROGRESS_STEPS: { stage: Stage; label: string }[] = [
 ];
 
 export const CASE_TEXTS = {
-  mode: { lookup: "Tra cứu", case_analysis: "Phân tích tình huống" },
+  mode: { lookup: "Tra cứu", case_analysis: "Phân tích tình huống", doc_check: "Kiểm tra văn bản" },
   experimental: "Thử nghiệm",
   footer: "Tính năng mở rộng, chưa được đánh giá định lượng. Không thay thế tư vấn pháp lý.",
   fallbackStatus: "Khung đối chiếu",

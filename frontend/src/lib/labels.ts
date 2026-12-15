@@ -12,6 +12,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
   verifying: "Đang kiểm tra trích dẫn…",
   regenerating: "Trích dẫn chưa đạt, đang soạn lại…",
   fallback: "Chuyển sang trích nguyên văn điều luật…",
+  checking_references: "Đang kiểm tra các căn cứ được viện dẫn…", // document check only (contract 4.4, v2.3.0)
 };
 
 /** The five fixed steps of StageProgress (PRD_FRONTEND 9.5.1). */

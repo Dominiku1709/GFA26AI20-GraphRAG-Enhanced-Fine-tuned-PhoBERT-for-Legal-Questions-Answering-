@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 
 import spec from "../../../contract/openapi.yaml?raw";
 
+import { WARNING_LABELS } from "./attachmentLabels";
 import {
   ACTION_LABELS,
   CASE_LABELS,
@@ -34,6 +35,7 @@ it.each([
   ["CaseFactSource", FACT_SOURCE_LABELS],
   ["FormatIssueCode", FORMAT_ISSUE_LABELS],
   ["CaseSection", SECTION_LABELS],
+  ["AttachmentWarningCode", WARNING_LABELS], // v2.3.0
 ])("every %s value of the contract has a label", (name, labels) => {
   const values = enumOf(name);
   expect(values.length).toBeGreaterThan(1);

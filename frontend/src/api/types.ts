@@ -58,3 +58,8 @@ export type CaseCheck = S["CaseCheck"];
 export type CaseCheckIssue = S["CaseCheckIssue"];
 export type FormatIssue = S["FormatIssue"];
 export type FormatIssueCode = S["FormatIssueCode"];
+// Attachments (contract v2.3.0, 5.6)
+export type Attachment = S["Attachment"];
+export type AttachmentList = S["AttachmentList"];
+export type AttachmentWarning = S["AttachmentWarning"];
+export type AttachmentWarningCode = S["AttachmentWarningCode"];

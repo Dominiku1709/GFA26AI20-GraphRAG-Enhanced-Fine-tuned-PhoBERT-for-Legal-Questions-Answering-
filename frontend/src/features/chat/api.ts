@@ -98,6 +98,8 @@ function pendingAnswer(id: string, user: UserMessage, mode: AnswerMode): Assista
     debug: null,
     mode, // the server knows it from `pending` on (contract 5.5)
     case_analysis: null,
+    attachment_ids: [],
+    doc_check: null,
     created_at: new Date().toISOString(),
     completed_at: null,
   };

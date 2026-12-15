@@ -210,6 +210,9 @@ export interface paths {
          *     are returned as normal HTTP errors with `ErrorResponse`, never as a stream.
          *     If the client disconnects, processing continues and the result is stored; recover it with
          *     `GET /conversations/{conversation_id}/messages/{message_id}` using `assistant_message_id`.
+         *
+         *     v2.3.0: attachment errors (`ATTACHMENT_*`) are also detected before processing starts, so they are normal
+         *     HTTP errors too: every attachment must be `ready`, unexpired and belong to this conversation and user.
          */
         post: operations["sendMessage"];
         delete?: never;
@@ -236,6 +239,74 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversation_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        /** Unexpired attachments of a conversation, by `index` (no pagination, at most `max_per_conversation`) */
+        get: operations["listAttachments"];
+        put?: never;
+        /**
+         * Attach an image or PDF to a conversation (v2.3.0, experimental)
+         * @description Returns at once with `status = processing`; the text is read in the background. Poll
+         *     `GET /attachments/{attachment_id}` (about once per second) until `status` is `ready` or `failed`.
+         *     The type is detected from the file content, not from its name. Limits are in `Meta.attachments`:
+         *     too large or too many files → `ATTACHMENT_LIMIT` (422), other types → `ATTACHMENT_TYPE` (415).
+         *     A PDF longer than `max_pages` is read up to `max_pages` with the warning `TRUNCATED_PAGES`.
+         *     The original file is deleted as soon as it has been read; only the PII-masked text is kept, for `ttl_hours`.
+         */
+        post: operations["uploadAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        /** One attachment (poll while `status = processing`) */
+        get: operations["getAttachment"];
+        put?: never;
+        post?: never;
+        /** Delete an attachment and its text now (answers that used it keep their own result) */
+        delete: operations["deleteAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        /** Text read from the attachment, by page and chunk (PII masked) */
+        get: operations["getAttachmentText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct the text of one chunk (masked again before it is stored); returns the whole text */
+        patch: operations["updateAttachmentText"];
         trace?: never;
     };
     "/messages/{message_id}/feedback": {
@@ -336,7 +407,7 @@ export interface components {
          */
         UnitIdString: string;
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "INPUT_EMPTY" | "INPUT_TOO_LONG" | "NOT_FOUND" | "INVALID_STATE" | "RATE_LIMITED" | "BUSY" | "ENGINE_NOT_READY" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "USERNAME_TAKEN" | "MODE_UNAVAILABLE" | "INTERNAL";
+        ErrorCode: "VALIDATION_ERROR" | "INPUT_EMPTY" | "INPUT_TOO_LONG" | "NOT_FOUND" | "INVALID_STATE" | "RATE_LIMITED" | "BUSY" | "ENGINE_NOT_READY" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "USERNAME_TAKEN" | "MODE_UNAVAILABLE" | "ATTACHMENT_NOT_ALLOWED" | "ATTACHMENT_REQUIRED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_TYPE" | "ATTACHMENT_NOT_READY" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_FAILED" | "INTERNAL";
         ErrorResponse: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -344,7 +415,8 @@ export interface components {
                 message: string;
                 /**
                  * @description Optional structured data. `VALIDATION_ERROR`: `{ "fields": [{ "loc": [...], "msg": "..." }] }`;
-                 *     `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int, "eta_seconds": int }`.
+                 *     `INPUT_TOO_LONG`: `{ "length": int, "max": int }`; `BUSY`: `{ "queue_size": int, "eta_seconds": int }`;
+                 *     `ATTACHMENT_LIMIT` (v2.3.0): `{ "limit": int, "kind": "per_message" | "per_conversation" | "size_mb" }`.
                  */
                 details?: {
                     [key: string]: unknown;
@@ -381,7 +453,7 @@ export interface components {
         };
         Meta: {
             app_version: string;
-            /** @example 2.2.0 */
+            /** @example 2.3.0 */
             api_version: string;
             /** @enum {string} */
             qa_mode: "mock" | "real";
@@ -425,6 +497,10 @@ export interface components {
             texts: {
                 disclaimer: string;
                 refusal: string;
+                /** @description v2.3.0. Shown next to the attach button. */
+                attachment_privacy_notice: string;
+                /** @description v2.3.0. Last sentences of every `doc_check` answer. */
+                doc_check_disclaimer: string;
             };
             /**
              * @description v2.2.0. Case analysis (`mode = case_analysis`); null when this server has no case branch.
@@ -447,6 +523,55 @@ export interface components {
                 default_eta_seconds: number;
                 /** @description Standard sentence of a case answer that is out of scope. */
                 refusal: string;
+            } | null;
+            /**
+             * @description v2.3.0. Attachments; null when this server has no attachment support.
+             *     `enabled = false`: switched off by configuration, attachment endpoints answer `MODE_UNAVAILABLE`.
+             */
+            attachments: {
+                enabled: boolean;
+                /**
+                 * @description Not evaluated; show it as experimental.
+                 * @constant
+                 */
+                experimental: true;
+                /** @example 5 */
+                max_per_message: number;
+                /** @example 20 */
+                max_per_conversation: number;
+                /**
+                 * @description Largest accepted file
+                 * @example 10
+                 */
+                max_mb: number;
+                /**
+                 * @description A longer PDF is read up to this page (`TRUNCATED_PAGES`).
+                 * @example 20
+                 */
+                max_pages: number;
+                media_types: ("image/jpeg" | "image/png" | "application/pdf")[];
+                /**
+                 * @description The text is deleted this long after upload.
+                 * @example 24
+                 */
+                ttl_hours: number;
+                /**
+                 * @description Pages read with a lower mean OCR confidence get `LOW_CONFIDENCE`.
+                 * @example 0.9
+                 */
+                warn_confidence: number;
+            } | null;
+            /**
+             * @description v2.3.0. Document check (`mode = doc_check`); null when this server has no document check.
+             *     `enabled = false` (switched off, or attachments switched off): requests get `MODE_UNAVAILABLE`.
+             */
+            doc_check: {
+                enabled: boolean;
+                /**
+                 * @description Not evaluated; show it as experimental.
+                 * @constant
+                 */
+                experimental: true;
             } | null;
         };
         User: {
@@ -582,14 +707,23 @@ export interface components {
              * @default false
              */
             debug: boolean;
+            /**
+             * @description v2.3.0. Attachments to use, all `ready`, unexpired and of this conversation. Required (at least one) for
+             *     `mode = doc_check` (`ATTACHMENT_REQUIRED`); any other mode with attachments → `ATTACHMENT_NOT_ALLOWED`.
+             *     Empty or absent → exactly the v2.2.0 behaviour.
+             * @default []
+             */
+            attachment_ids: string[];
         };
         /**
          * @description v2.2.0. `lookup` = answer a question about the law (default). `case_analysis` = analyse a described situation
          *     with IRAC (experimental; `extractive` gives the rule-based frame without the LLM).
+         *     v2.3.0. `doc_check` = check the legal references cited in the attached files against the corpus (experimental;
+         *     no LLM: the answer is always `extractive`, the requested `generator` is ignored).
          * @default lookup
          * @enum {string}
          */
-        AnswerMode: "lookup" | "case_analysis";
+        AnswerMode: "lookup" | "case_analysis" | "doc_check";
         /**
          * @description `llm` = Qwen3.5-4B via Ollama; `extractive` = quotes retrieved legal text verbatim (no GPU).
          * @default llm
@@ -674,6 +808,10 @@ export interface components {
             mode: components["schemas"]["AnswerMode"];
             /** @description v2.2.0. Structured IRAC result; null for `lookup` and until the answer is completed. */
             case_analysis: components["schemas"]["CaseAnalysis"] | null;
+            /** @description v2.3.0. Attachments sent with the question (`SendMessageRequest.attachment_ids`); empty when none. */
+            attachment_ids: string[];
+            /** @description v2.3.0. Result of `mode = doc_check`; null for other modes and until the answer is completed. */
+            doc_check: components["schemas"]["DocCheckResult"] | null;
         };
         Message: components["schemas"]["UserMessage"] | components["schemas"]["AssistantMessage"];
         MessagePage: {
@@ -735,7 +873,10 @@ export interface components {
             prompt_tokens: number;
             /** @description Tokens generated */
             completion_tokens: number;
-            /** @description 0 = no LLM call, 2 = regenerated once. Case analysis: fact extraction + up to 2 IRAC drafts (max 3, v2.2.0). */
+            /**
+             * @description 0 = no LLM call, 2 = regenerated once. Case analysis: fact extraction + up to 2 IRAC drafts (max 3, v2.2.0).
+             *     Document check: always 0 (v2.3.0).
+             */
             llm_calls: number;
         };
         Timings: {
@@ -915,10 +1056,143 @@ export interface components {
             check: components["schemas"]["CaseCheck"];
         };
         /**
-         * @description `extracting_facts` (v2.2.0) only for `case_analysis`.
+         * @description Found while reading the file; none of them blocks the file, the user decides.
+         *     `ID_DOCUMENT`: looks like an identity paper. `PERSONAL_DATA_LIST`: a list of several people's contact data.
+         *     `LAW_TEXT`: a legal text already in the corpus (ask about it directly). `LOW_CONFIDENCE`: page read with a mean
+         *     OCR confidence below `Meta.attachments.warn_confidence`. `NO_TEXT`: almost no text read.
+         *     `TRUNCATED_PAGES`: PDF longer than `Meta.attachments.max_pages`, only the first pages were read.
          * @enum {string}
          */
-        Stage: "queued" | "analyzing" | "extracting_facts" | "retrieving" | "expanding_graph" | "generating" | "verifying" | "regenerating" | "fallback";
+        AttachmentWarningCode: "ID_DOCUMENT" | "PERSONAL_DATA_LIST" | "LAW_TEXT" | "LOW_CONFIDENCE" | "NO_TEXT" | "TRUNCATED_PAGES";
+        AttachmentWarning: {
+            code: components["schemas"]["AttachmentWarningCode"];
+            /** @description Page concerned; null for the whole file. */
+            page: number | null;
+            /** @description Vietnamese */
+            message: string;
+        };
+        Attachment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversation_id: string;
+            /** @description Number of the file in the conversation, shown as "Tệp {index}" and used in chunk ids (`F{index}`). */
+            index: number;
+            /** @description Name given by the client */
+            filename: string;
+            /**
+             * @description Detected from the content.
+             * @enum {string}
+             */
+            media_type: "image/jpeg" | "image/png" | "application/pdf";
+            size_bytes: number;
+            /** @description Pages read (1 for an image); null while processing. */
+            pages: number | null;
+            /** @enum {string} */
+            status: "processing" | "ready" | "failed";
+            /** @description Mean OCR confidence; null while processing, when failed and for a PDF that has a text layer. */
+            confidence: number | null;
+            warnings: components["schemas"]["AttachmentWarning"][];
+            /** @description Set only when `status = failed` (e.g. `ATTACHMENT_FAILED`). */
+            error: components["schemas"]["MessageError"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description `created_at` + `Meta.attachments.ttl_hours`.
+             */
+            expires_at: string;
+        };
+        AttachmentList: {
+            items: components["schemas"]["Attachment"][];
+        };
+        AttachmentChunk: {
+            /**
+             * @description `F{file index}.P{page}.C{chunk}`, shown as "Tệp 1 · trang 2 · đoạn 3".
+             * @example F1.P2.C3
+             */
+            chunk_id: string;
+            /** @description PII masked ([EMAIL], [SĐT], [SỐ GIẤY TỜ]). */
+            text: string;
+            /** @description Corrected by the user (`PATCH /attachments/{attachment_id}/text`). */
+            edited: boolean;
+        };
+        AttachmentTextPage: {
+            page: number;
+            /** @description Mean OCR confidence of the page; null for a PDF page that has a text layer. */
+            confidence: number | null;
+            chunks: components["schemas"]["AttachmentChunk"][];
+        };
+        AttachmentText: {
+            /** Format: uuid */
+            attachment_id: string;
+            pages: components["schemas"]["AttachmentTextPage"][];
+        };
+        AttachmentTextUpdate: {
+            chunk_id: string;
+            /** @description New text of the chunk; masked again before it is stored. */
+            text: string;
+        };
+        DocCheckReference: {
+            /** @description Reference as written in the file, e.g. "điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP". */
+            phrase: string;
+            /** @description Chunk where the phrase was found. */
+            chunk_id: string;
+            /** @description Unit (or whole document) the phrase points to, even when it does not exist (`not_found`); null when `unresolved` or `out_of_corpus`. */
+            unit_id: components["schemas"]["UnitIdString"] | null;
+            /** @description Corpus document id; null when `unresolved` or `out_of_corpus`. */
+            document_id: string | null;
+            /**
+             * @description `ok`: the unit exists in a document in force. `expired`: the document is no longer in force (`replaced_by`).
+             *     `not_found`: the document is in the corpus but has no such unit. `out_of_corpus`: the document is not in the
+             *     corpus, nothing is concluded. `unresolved`: the target document could not be identified (e.g. "Luật này").
+             * @enum {string}
+             */
+            result: "ok" | "expired" | "not_found" | "out_of_corpus" | "unresolved";
+            /** @description Unit that supports the result (e.g. the clause that repeals an expired document); null when none. */
+            evidence_unit_id: components["schemas"]["UnitIdString"] | null;
+            /** @description Id of the replacing document when `expired` and known; null otherwise. */
+            replaced_by: string | null;
+            /** @description Vietnamese */
+            message: string;
+        };
+        DocCheckNumber: {
+            /** @description Amount or time limit as written, e.g. "150.000.000 đồng". */
+            value: string;
+            chunk_id: string;
+            /** @description Reference in the same sentence or chunk; null when none. */
+            reference_phrase: string | null;
+            /** @description Unit the value was compared with; null when `not_checkable`. */
+            unit_id: components["schemas"]["UnitIdString"] | null;
+            /** @description What the unit says, e.g. "từ 70.000.000 đồng đến 100.000.000 đồng"; null when `not_checkable`. */
+            expected: string | null;
+            /** @enum {string} */
+            result: "match" | "mismatch" | "not_checkable";
+            /** @description Vietnamese */
+            message: string;
+        };
+        DocCheckSummary: {
+            /** @description Number of references. */
+            total: number;
+            ok: number;
+            expired: number;
+            not_found: number;
+            out_of_corpus: number;
+            unresolved: number;
+            numbers_match: number;
+            numbers_mismatch: number;
+        };
+        /** @description v2.3.0. Rule-based check of the references cited in the attached files (no LLM). Only checks references; never judges whether the document is lawful. */
+        DocCheckResult: {
+            references: components["schemas"]["DocCheckReference"][];
+            numbers: components["schemas"]["DocCheckNumber"][];
+            summary: components["schemas"]["DocCheckSummary"];
+        };
+        /**
+         * @description `extracting_facts` (v2.2.0) only for `case_analysis`; `checking_references` (v2.3.0) only for `doc_check`.
+         * @enum {string}
+         */
+        Stage: "queued" | "analyzing" | "extracting_facts" | "retrieving" | "expanding_graph" | "generating" | "verifying" | "regenerating" | "fallback" | "checking_references";
         SseMessageCreated: {
             user_message: components["schemas"]["UserMessage"];
             /** Format: uuid */
@@ -1083,7 +1357,11 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description `mode = case_analysis` while case analysis is not available or switched off (code `MODE_UNAVAILABLE`, v2.2.0) */
+        /**
+         * @description Mode or feature not available or switched off (code `MODE_UNAVAILABLE`): `mode = case_analysis` (v2.2.0),
+         *     `mode = doc_check` or any attachment endpoint (v2.3.0). v2.3.0: an attachment still being read
+         *     (code `ATTACHMENT_NOT_READY`).
+         */
         ModeUnavailable: {
             headers: {
                 "X-Request-Id": components["headers"]["XRequestId"];
@@ -1093,7 +1371,30 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description Invalid input (codes `VALIDATION_ERROR`, `INPUT_EMPTY`, `INPUT_TOO_LONG`) */
+        /** @description The attachment is older than `Meta.attachments.ttl_hours` and its text was deleted (code `ATTACHMENT_EXPIRED`, v2.3.0) */
+        AttachmentExpired: {
+            headers: {
+                "X-Request-Id": components["headers"]["XRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Not a JPEG, PNG or PDF file, judged by its content (code `ATTACHMENT_TYPE`, v2.3.0) */
+        AttachmentType: {
+            headers: {
+                "X-Request-Id": components["headers"]["XRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /**
+         * @description Invalid input (codes `VALIDATION_ERROR`, `INPUT_EMPTY`, `INPUT_TOO_LONG`). v2.3.0: `ATTACHMENT_NOT_ALLOWED`,
+         *     `ATTACHMENT_REQUIRED`, `ATTACHMENT_LIMIT`, `ATTACHMENT_FAILED`.
+         */
         ValidationError: {
             headers: {
                 "X-Request-Id": components["headers"]["XRequestId"];
@@ -1162,6 +1463,7 @@ export interface components {
     parameters: {
         ConversationId: string;
         MessageId: string;
+        AttachmentId: string;
         DocId: string;
         UnitId: components["schemas"]["UnitIdString"];
         Limit: number;
@@ -1566,6 +1868,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ModeUnavailable"];
+            410: components["responses"]["AttachmentExpired"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
@@ -1598,6 +1901,182 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+        };
+    };
+    uploadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description JPEG, PNG or PDF.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted; the text is being read */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+            415: components["responses"]["AttachmentType"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+            410: components["responses"]["AttachmentExpired"];
+        };
+    };
+    deleteAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+            410: components["responses"]["AttachmentExpired"];
+        };
+    };
+    getAttachmentText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentText"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+            410: components["responses"]["AttachmentExpired"];
+        };
+    };
+    updateAttachmentText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentTextUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentText"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ModeUnavailable"];
+            410: components["responses"]["AttachmentExpired"];
+            422: components["responses"]["ValidationError"];
         };
     };
     putFeedback: {
