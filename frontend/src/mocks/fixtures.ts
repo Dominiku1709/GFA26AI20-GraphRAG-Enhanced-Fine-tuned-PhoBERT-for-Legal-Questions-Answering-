@@ -4,6 +4,7 @@ import type {
   AdminMe,
   AdminStats,
   AssistantMessage,
+  Attachment,
   DocumentList,
   DocumentOutline,
   ErrorResponse,
@@ -15,6 +16,9 @@ import type {
 import adminFeedbackPage from "../../../contract/examples/admin_feedback_page.json";
 import adminMe from "../../../contract/examples/admin_me.json";
 import adminStats from "../../../contract/examples/admin_stats.json";
+import attachmentFailed from "../../../contract/examples/attachment_failed.json";
+import attachmentReady from "../../../contract/examples/attachment_ready.json";
+import attachmentWarning from "../../../contract/examples/attachment_warning.json";
 import answered from "../../../contract/examples/assistant_message_answered.json";
 import caseAnswered from "../../../contract/examples/assistant_message_case_answered.json";
 import caseFallback from "../../../contract/examples/assistant_message_case_fallback.json";
@@ -27,6 +31,12 @@ import partialRefusal from "../../../contract/examples/assistant_message_partial
 import refused from "../../../contract/examples/assistant_message_refused.json";
 import documentOutline from "../../../contract/examples/document_outline.json";
 import documents from "../../../contract/examples/documents.json";
+import errorAttachmentExpired from "../../../contract/examples/error_attachment_expired.json";
+import errorAttachmentFailed from "../../../contract/examples/error_attachment_failed.json";
+import errorAttachmentNotAllowed from "../../../contract/examples/error_attachment_not_allowed.json";
+import errorAttachmentNotReady from "../../../contract/examples/error_attachment_not_ready.json";
+import errorAttachmentRequired from "../../../contract/examples/error_attachment_required.json";
+import errorAttachmentType from "../../../contract/examples/error_attachment_type.json";
 import errorBusy from "../../../contract/examples/error_busy.json";
 import errorEngineNotReady from "../../../contract/examples/error_engine_not_ready.json";
 import errorInputTooLong from "../../../contract/examples/error_input_too_long.json";
@@ -65,12 +75,21 @@ export const examples = {
   adminMe: adminMe as AdminMe,
   adminFeedbackPage: adminFeedbackPage as AdminFeedbackPage,
   adminStats: adminStats as AdminStats,
+  attachmentReady: attachmentReady as Attachment,
+  attachmentWarning: attachmentWarning as Attachment,
+  attachmentFailed: attachmentFailed as Attachment,
 };
 
 /** Vietnamese messages of the contract errors, so the mock says exactly what the backend says. */
 export const errorMessages = Object.fromEntries(
   (
     [
+      errorAttachmentExpired,
+      errorAttachmentFailed,
+      errorAttachmentNotAllowed,
+      errorAttachmentNotReady,
+      errorAttachmentRequired,
+      errorAttachmentType,
       errorBusy,
       errorEngineNotReady,
       errorInputTooLong,

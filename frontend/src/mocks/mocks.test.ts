@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { AssistantMessage, AuthToken, Conversation, ConversationPage, MessagePage } from "@/api/types";
+import type {
+  AssistantMessage,
+  Attachment,
+  AttachmentList,
+  AuthToken,
+  Conversation,
+  ConversationPage,
+  ErrorResponse,
+  MessagePage,
+} from "@/api/types";
 
 import { maskPii, resetDb } from "./db";
 import { sseText } from "./fixtures";
@@ -193,6 +202,59 @@ describe("messages and feedback", () => {
     const again = (await call<MessagePage>(`/conversations/${conversation.id}/messages`, { token })).body;
     expect((again.items[1] as AssistantMessage).feedback?.score).toBe(-1);
     expect((await call(`/messages/${answerId}/feedback`, { method: "DELETE", token })).status).toBe(204);
+  });
+});
+
+describe("attachments", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const upload = async (token: string, conversationId: string, bytes: BlobPart, name: string) => {
+    const form = new FormData();
+    form.append("file", new File([bytes], name));
+    const res = await fetch(`${BASE}/conversations/${conversationId}/attachments`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    return { status: res.status, body: (await res.json()) as Attachment & ErrorResponse };
+  };
+
+  it("reads a file after a while, checks its bytes not its name, keeps it to its owner", async () => {
+    setScenario("attachment_warning");
+    const token = await register();
+    const conversation = await newConversation(token);
+    const first = await upload(token, conversation.id, PNG, "C:\\anh\\the.jpg"); // PNG bytes, misleading name
+    expect([first.status, first.body.status, first.body.media_type, first.body.filename]).toEqual([
+      202,
+      "processing",
+      "image/png",
+      "the.jpg",
+    ]);
+    const get = () => call<Attachment>(`/attachments/${first.body.id}`, { token });
+    expect((await get()).body.status).toBe("processing");
+    await new Promise((r) => setTimeout(r, 350));
+    const ready = (await get()).body;
+    expect([ready.status, ready.warnings.map((w) => w.code)]).toEqual(["ready", ["ID_DOCUMENT"]]);
+
+    const text = await upload(token, conversation.id, new TextEncoder().encode("hello"), "a.png");
+    expect([text.status, text.body.error.code]).toEqual([415, "ATTACHMENT_TYPE"]);
+    expect((await call(`/attachments/${first.body.id}`, { token: await register("nguoikhac") })).status).toBe(404);
+    const list = await call<AttachmentList>(`/conversations/${conversation.id}/attachments`, { token });
+    expect(list.body.items.map((a) => a.index)).toEqual([1]);
+    expect((await call(`/attachments/${first.body.id}`, { method: "DELETE", token })).status).toBe(204);
+    expect((await get()).status).toBe(404);
+  });
+
+  it("files only go with doc_check, which answers 409 until FDK2", async () => {
+    const token = await register();
+    const conversation = await newConversation(token);
+    const send = (body: object) =>
+      call<ErrorResponse>(`/conversations/${conversation.id}/messages`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ content: "Kiểm tra giúp tôi", ...body }),
+      });
+    expect((await send({ attachment_ids: [crypto.randomUUID()] })).body.error.code).toBe("ATTACHMENT_NOT_ALLOWED");
+    expect((await send({ mode: "doc_check", attachment_ids: [] })).status).toBe(409);
   });
 });
 

@@ -1,5 +1,5 @@
 // In-browser data store of the mock, saved to localStorage["lqa.mockdb"] after every change (PRD_FRONTEND 10.9.3).
-import type { Feedback, Message, User } from "@/api/types";
+import type { Attachment, Feedback, Message, User } from "@/api/types";
 
 const KEY = "lqa.mockdb";
 
@@ -31,6 +31,14 @@ export interface MockDb {
   polls: Record<string, number>;
   /** `not_ready` scenario: the first question already got ENGINE_NOT_READY. */
   notReadyServed: boolean;
+  /** Uploaded files (no bytes kept, like the backend); `processing` until `ready_at` (ms), then `result`. */
+  attachments: MockAttachment[];
+}
+export interface MockAttachment {
+  attachment: Attachment;
+  user_id: string;
+  ready_at: number;
+  result: Pick<Attachment, "status" | "pages" | "confidence" | "warnings" | "error">;
 }
 
 const empty = (): MockDb => ({
@@ -42,6 +50,7 @@ const empty = (): MockDb => ({
   feedback: [],
   polls: {},
   notReadyServed: false,
+  attachments: [],
 });
 
 /** localStorage, or undefined in Node (Vitest) and when storage is blocked. */

@@ -5,6 +5,8 @@ import type {
   AdminToken,
   AnswerMode,
   AssistantMessage,
+  Attachment,
+  AttachmentList,
   AuthToken,
   Conversation,
   ConversationPage,
@@ -18,7 +20,7 @@ import type {
   UserMessage,
 } from "@/api/types";
 
-import { type ConversationRow, db, maskPii, type MockUser, save, type Session } from "./db";
+import { type ConversationRow, db, maskPii, type MockAttachment, type MockUser, save, type Session } from "./db";
 import { errorMessages, examples, sseText } from "./fixtures";
 import { currentScenario, isSmallTalk, noDelay, resolveScenario, type Scenario } from "./scenarios";
 import { type Frame, isStage, parseSse, type Step, sseStream } from "./sse";
@@ -36,6 +38,9 @@ const MSG_NOT_FOUND = "Không tìm thấy tài nguyên yêu cầu.";
 const MSG_INPUT_EMPTY = "Câu hỏi không được để trống.";
 const MSG_INTERNAL = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.";
 const MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa được bật."; // backend qa_service.py
+const MSG_DOC_CHECK_UNAVAILABLE = "Chế độ kiểm tra văn bản hiện chưa được bật.";
+const MSG_ATTACHMENTS_OFF = "Tính năng tệp đính kèm hiện chưa được bật."; // backend attachment_service.py
+const MSG_ATTACHMENT_NOT_FOUND = "Không tìm thấy tệp đính kèm.";
 
 // ---------------------------------------------------------------- helpers
 
@@ -242,14 +247,17 @@ const EXAMPLE_OF = {
 } as const;
 
 type Resolved = Exclude<Scenario, "random">;
-type Answering = Exclude<Resolved, "case_disabled" | "case_rate_limited">;
+type FileScenario = Extract<Scenario, `attachment${string}`>;
+type Answering = Exclude<Resolved, "case_disabled" | "case_rate_limited" | FileScenario>;
+const isFileScenario = (s: Resolved): s is FileScenario => s.startsWith("attachment");
 
 /**
  * The scenario that answers a question in `mode` (10.9.4): case_* only for case analysis, any other scenario there ⇒
  * case_answered (case_fallback with `extractive`, like the backend mock); errors and limits apply to both modes.
  */
 function scenarioForMode(s: Resolved, mode: AnswerMode, generator: unknown): Answering {
-  if (s === "case_disabled" || s === "case_rate_limited") return mode === "lookup" ? "answered" : "case_answered";
+  if (s === "case_disabled" || s === "case_rate_limited" || isFileScenario(s))
+    return mode === "lookup" ? "answered" : "case_answered";
   if (mode === "lookup") return s.startsWith("case_") ? "answered" : s;
   if (["case_fallback", "case_out_of_scope", "failed", "busy", "rate_limited", "not_ready"].includes(s)) return s;
   return generator === "extractive" ? "case_fallback" : "case_answered";
@@ -316,6 +324,43 @@ function streamSteps(
   return steps;
 }
 
+// ---------------------------------------------------------------- attachments (contract 5.6, v2.3.0)
+
+const MB = 1024 * 1024;
+const filesOff = () => currentScenario() === "attachments_off";
+const offError = () => fail(409, "MODE_UNAVAILABLE", { message: MSG_ATTACHMENTS_OFF });
+const limitError = (message: string, limit: number, kind: string) =>
+  fail(422, "ATTACHMENT_LIMIT", { message, details: { limit, kind } });
+
+/** Media type from the first bytes: like the backend, the name and the browser's type are not trusted. */
+async function sniff(file: File): Promise<Attachment["media_type"] | null> {
+  const b = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (String.fromCharCode(...b) === "%PDF-") return "application/pdf";
+  return null;
+}
+
+/** The user's file, its reading finished once `ready_at` has passed; undefined when it is not theirs. */
+function attachmentOf(user: MockUser, id: string | undefined): MockAttachment | undefined {
+  const row = db.attachments.find((a) => a.attachment.id === id && a.user_id === user.id);
+  if (row?.attachment.status === "processing" && Date.now() >= row.ready_at) {
+    Object.assign(row.attachment, row.result);
+    save();
+  }
+  return row;
+}
+
+const expired = (a: Attachment) => Date.parse(a.expires_at) <= Date.now();
+
+/** Feature on (409), the user's (404), not expired (410, even before any sweep): the backend's `_live`. */
+function liveAttachment(user: MockUser, id: string | undefined): MockAttachment | Response {
+  if (filesOff()) return offError();
+  const row = attachmentOf(user, id);
+  if (!row) return fail(404, "NOT_FOUND", { message: MSG_ATTACHMENT_NOT_FOUND });
+  return expired(row.attachment) ? fail(410, "ATTACHMENT_EXPIRED") : row;
+}
+
 // ---------------------------------------------------------------- documents
 
 interface MockCorpus {
@@ -343,7 +388,11 @@ export const handlers = [
       ...examples.meta.case_analysis,
       enabled: currentScenario() !== "case_disabled", // FD24
     };
-    return ok({ ...examples.meta, qa_mode: "mock", case_analysis: caseAnalysis });
+    const attachments = examples.meta.attachments && { ...examples.meta.attachments, enabled: !filesOff() };
+    // shortcut: the contract example has doc_check = null until the backend's DK2; on here so FDK1 can test the
+    // document-check composer. Questions in that mode get 409 (see POST …/messages) until FDK2.
+    const docCheck = { enabled: !filesOff(), experimental: true } as const;
+    return ok({ ...examples.meta, qa_mode: "mock", case_analysis: caseAnalysis, attachments, doc_check: docCheck });
   }),
 
   // 3–5 user accounts (contract 7.1)
@@ -477,6 +526,89 @@ export const handlers = [
     }),
   ),
 
+  // contract #23–#26 attachments (v2.3.0); the text endpoints #27–#28 come with the viewer (FDK2)
+  http.post(
+    `${API}/conversations/:conversationId/attachments`,
+    authed(async ({ request, params, user }) => {
+      if (filesOff()) return offError();
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const file = (await request.formData().catch(() => null))?.get("file");
+      if (!(file instanceof File)) return invalid(["body", "file"], "Thiếu tệp (trường `file`).");
+      const limits = examples.meta.attachments!;
+      if (file.size > limits.max_mb * MB)
+        return limitError(`Tệp đính kèm tối đa ${limits.max_mb} MB.`, limits.max_mb, "size_mb");
+      const mediaType = await sniff(file);
+      if (!mediaType) return fail(415, "ATTACHMENT_TYPE");
+      const mine = db.attachments.filter((a) => a.attachment.conversation_id === row.id);
+      const max = limits.max_per_conversation;
+      if (mine.filter((a) => !expired(a.attachment)).length >= max)
+        return limitError(`Mỗi hội thoại chỉ được đính kèm tối đa ${max} tệp.`, max, "per_conversation");
+      const scenario = currentScenario();
+      const example =
+        scenario === "attachment_warning"
+          ? examples.attachmentWarning
+          : scenario === "attachment_failed"
+            ? examples.attachmentFailed
+            : examples.attachmentReady;
+      const t = Date.now();
+      const attachment: Attachment = {
+        id: uuid(),
+        conversation_id: row.id,
+        index: Math.max(0, ...mine.map((a) => a.attachment.index)) + 1,
+        filename: maskPii(file.name.split(/[\\/]/).pop() ?? "").slice(0, 120) || "tep_dinh_kem",
+        media_type: mediaType,
+        size_bytes: file.size,
+        pages: null,
+        status: "processing",
+        confidence: null,
+        warnings: [],
+        error: null,
+        created_at: new Date(t).toISOString(),
+        expires_at: new Date(t + (scenario === "attachment_expired" ? 1500 : limits.ttl_hours * HOUR)).toISOString(),
+      };
+      const { status, pages, confidence, warnings, error } = example;
+      const readMs = noDelay() ? 300 : 1500 + Math.random() * 1500; // the time OCR takes
+      db.attachments.push({
+        attachment,
+        user_id: user.id,
+        ready_at: t + readMs,
+        result: { status, pages, confidence, warnings, error },
+      });
+      save();
+      return ok(attachment, 202);
+    }),
+  ),
+  http.get(
+    `${API}/conversations/:conversationId/attachments`,
+    authed(({ params, user }) => {
+      if (filesOff()) return offError();
+      const row = conversationOf(user, params.conversationId);
+      if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
+      const items = db.attachments
+        .filter((a) => a.attachment.conversation_id === row.id && !expired(a.attachment))
+        .map((a) => attachmentOf(user, a.attachment.id)!.attachment);
+      return ok<AttachmentList>({ items });
+    }),
+  ),
+  http.get(
+    `${API}/attachments/:attachmentId`,
+    authed(({ params, user }) => {
+      const row = liveAttachment(user, params.attachmentId);
+      return row instanceof Response ? row : ok(row.attachment);
+    }),
+  ),
+  http.delete(
+    `${API}/attachments/:attachmentId`,
+    authed(({ params, user }) => {
+      const row = liveAttachment(user, params.attachmentId);
+      if (row instanceof Response) return row;
+      db.attachments = db.attachments.filter((a) => a !== row);
+      save();
+      return noContent();
+    }),
+  ),
+
   // 14–16 messages
   http.get(
     `${API}/conversations/:conversationId/messages`,
@@ -511,13 +643,19 @@ export const handlers = [
       if (!row) return fail(404, "NOT_FOUND", { message: MSG_CONVERSATION_NOT_FOUND });
       const body = await readBody(request);
       if (typeof body?.content !== "string") return invalid(["body", "content"], "Field required");
-      if (body.mode !== undefined && body.mode !== "lookup" && body.mode !== "case_analysis")
-        return invalid(["body", "mode"], "mode must be lookup or case_analysis");
-      const mode: AnswerMode = body.mode === "case_analysis" ? "case_analysis" : "lookup";
+      if (body.mode !== undefined && !["lookup", "case_analysis", "doc_check"].includes(body.mode as string))
+        return invalid(["body", "mode"], "mode must be lookup, case_analysis or doc_check");
+      const mode = (body.mode ?? "lookup") as AnswerMode;
+      const ids = body.attachment_ids ?? [];
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string"))
+        return invalid(["body", "attachment_ids"], "attachment_ids must be a list of ids");
       const picked = resolveScenario(currentScenario());
       // Contract 8.18: checked before anything else (after the conversation).
       if (mode === "case_analysis" && picked === "case_disabled")
         return fail(409, "MODE_UNAVAILABLE", { message: MSG_MODE_UNAVAILABLE });
+      // shortcut: document check answers come with FDK2 (backend DK2); until then, like the backend today.
+      if (mode === "doc_check") return fail(409, "MODE_UNAVAILABLE", { message: MSG_DOC_CHECK_UNAVAILABLE });
+      if (ids.length > 0) return fail(422, "ATTACHMENT_NOT_ALLOWED"); // contract 8.23: files only in doc_check
       if (mode === "case_analysis" && picked === "case_rate_limited")
         return fail(429, "RATE_LIMITED", {
           retryAfter: 20,

@@ -20,6 +20,12 @@ export const SCENARIOS = [
   "case_out_of_scope",
   "case_disabled",
   "case_rate_limited",
+  // attachments (10.9.4): picked at upload; a question asked meanwhile is answered as `answered`
+  "attachment_ready",
+  "attachment_warning",
+  "attachment_failed",
+  "attachment_expired", // MSW only: the file expires 1.5 s after upload ⇒ 410
+  "attachments_off", // MSW only: /meta.attachments.enabled = false, file endpoints ⇒ 409
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
