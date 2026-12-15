@@ -8,6 +8,8 @@ import { queryClient } from "@/api/queryClient";
 import { queryKeys } from "@/api/queryKeys";
 import { streamAnswer } from "@/api/sse";
 import type { AnswerMode, AssistantMessage, Feedback, Message, MessagePage, Meta, UserMessage } from "@/api/types";
+import { CASE_TEXTS } from "@/lib/caseLabels";
+import { effectiveMode } from "@/lib/modes";
 import { usePrefsStore } from "@/stores/prefs";
 import { controllers, useStreamsStore } from "@/stores/streams";
 
@@ -121,9 +123,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
   if (controllers.has(conversationId)) return;
   const { dispatch, lock, setReturned } = useStreamsStore.getState();
   const { generator, debugMode, mode: chosen, setMode } = usePrefsStore.getState();
-  // FD24: case analysis only while /meta says it is on (a stale /meta may still say so: the server answers 409).
-  const caseOn = queryClient.getQueryData<Meta>(queryKeys.meta)?.case_analysis?.enabled === true;
-  const mode: AnswerMode = chosen === "case_analysis" && caseOn ? "case_analysis" : "lookup";
+  const mode = effectiveMode(chosen, queryClient.getQueryData<Meta>(queryKeys.meta)); // FD24
   const controller = new AbortController();
   controllers.set(conversationId, controller);
   setReturned(conversationId, undefined);
@@ -197,8 +197,9 @@ export async function sendQuestion(conversationId: string, content: string, notR
     removeMessage(conversationId, tempId);
     dispatch(conversationId, { type: "reset" });
     controllers.delete(conversationId);
-    const ui = mapErrorToUi(error);
+    let ui = mapErrorToUi(error);
     if (error instanceof ApiError && error.code === "MODE_UNAVAILABLE") {
+      ui = { kind: "toast", message: `Chế độ ${CASE_TEXTS.mode[mode].toLowerCase()} đang tạm tắt.` };
       setMode("lookup"); // FD24: back to "Tra cứu"; the question returns to the composer below
       void queryClient.invalidateQueries({ queryKey: queryKeys.meta });
     }

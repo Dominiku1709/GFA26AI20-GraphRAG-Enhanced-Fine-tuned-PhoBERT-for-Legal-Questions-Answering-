@@ -11,6 +11,11 @@ export const WARNING_LABELS: Record<AttachmentWarningCode, string> = {
   TRUNCATED_PAGES: "Chỉ đọc các trang đầu",
 };
 
+export const ATTACHMENT_TEXTS = {
+  placeholder:
+    "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này.",
+} as const;
+
 export const STATUS_LABELS: Record<Attachment["status"], string> = {
   processing: "Đang đọc",
   ready: "Sẵn sàng",

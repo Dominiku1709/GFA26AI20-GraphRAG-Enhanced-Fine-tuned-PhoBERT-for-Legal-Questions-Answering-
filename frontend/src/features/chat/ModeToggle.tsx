@@ -1,6 +1,7 @@
 import type { AnswerMode } from "@/api/types";
 import { useMeta } from "@/features/system/useMeta";
 import { CASE_TEXTS } from "@/lib/caseLabels";
+import { effectiveMode, enabledModes } from "@/lib/modes";
 import { cn } from "@/lib/utils";
 import { usePrefsStore } from "@/stores/prefs";
 
@@ -23,23 +24,23 @@ export function useCaseEnabled(): boolean {
   return useMeta()?.case_analysis?.enabled === true;
 }
 
-/** The mode a question is sent with: the switch, unless case analysis is off. */
 export function useEffectiveMode(): AnswerMode {
-  const mode = usePrefsStore((s) => s.mode);
-  return useCaseEnabled() ? mode : "lookup";
+  return effectiveMode(
+    usePrefsStore((s) => s.mode),
+    useMeta(),
+  );
 }
 
-const MODES: AnswerMode[] = ["lookup", "case_analysis"];
-
-/** PRD_FRONTEND 9.6 `ModeToggle`: "Tra cứu" | "Phân tích tình huống" + "Thử nghiệm". */
+/** PRD_FRONTEND 9.6 `ModeToggle`: "Tra cứu" | "Phân tích tình huống" | "Kiểm tra văn bản" + "Thử nghiệm". */
 export function ModeToggle({ disabled }: { disabled: boolean }) {
   const mode = useEffectiveMode();
   const setMode = usePrefsStore((s) => s.setMode);
-  if (!useCaseEnabled()) return null;
+  const modes = enabledModes(useMeta());
+  if (modes.length < 2) return null;
   return (
     <div role="group" aria-label="Chế độ trả lời" className="flex flex-wrap items-center gap-2 not-italic">
       <div className="flex">
-        {MODES.map((m) => (
+        {modes.map((m) => (
           <button
             key={m}
             type="button"
@@ -47,7 +48,7 @@ export function ModeToggle({ disabled }: { disabled: boolean }) {
             disabled={disabled}
             onClick={() => setMode(m)}
             className={cn(
-              "min-h-9 border px-2.5 text-sm whitespace-nowrap first:border-r-0 disabled:opacity-60 sm:px-3 sm:text-[15px]",
+              "min-h-9 border px-2.5 text-sm whitespace-nowrap not-last:border-r-0 disabled:opacity-60 sm:px-3 sm:text-[15px]",
               mode === m
                 ? "border-accent-solid bg-accent-solid text-accent-solid-fg"
                 : "border-input-border bg-surface text-fg hover:bg-surface-2",

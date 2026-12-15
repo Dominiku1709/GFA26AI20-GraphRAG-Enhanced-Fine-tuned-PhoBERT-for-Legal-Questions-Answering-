@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMeta } from "@/features/system/useMeta";
+import { ATTACHMENT_TEXTS } from "@/lib/attachmentLabels";
 import { CASE_TEXTS } from "@/lib/caseLabels";
 import { useStreamsStore } from "@/stores/streams";
 import { cn } from "@/lib/utils";
@@ -91,7 +92,8 @@ export function Composer({
   const inputId = useId();
   const counterId = useId();
   const generator = usePrefsStore((s) => s.generator);
-  const caseMode = useEffectiveMode() === "case_analysis";
+  const mode = useEffectiveMode();
+  const caseMode = mode === "case_analysis";
   const meta = useMeta();
   const max = meta?.limits.max_question_chars ?? 1000; // contract SendMessageRequest maxLength
   const length = value.trim().length;
@@ -142,7 +144,13 @@ export function Composer({
             onKeyDown={onKeyDown}
             aria-describedby={counterId}
             placeholder={
-              busy ? "Đang xử lý câu hỏi trước, vui lòng chờ…" : caseMode ? CASE_TEXTS.placeholder : placeholder
+              busy
+                ? "Đang xử lý câu hỏi trước, vui lòng chờ…"
+                : caseMode
+                  ? CASE_TEXTS.placeholder
+                  : mode === "doc_check"
+                    ? ATTACHMENT_TEXTS.placeholder
+                    : placeholder
             }
             disabled={busy}
             rows={2}
