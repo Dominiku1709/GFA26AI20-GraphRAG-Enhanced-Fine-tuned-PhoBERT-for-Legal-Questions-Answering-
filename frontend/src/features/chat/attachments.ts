@@ -104,6 +104,25 @@ export async function removeFromTray(conversationId: string, item: TrayItem): Pr
   refreshCount(conversationId);
 }
 
+/** After an ATTACHMENT_* refusal: reload every file of the tray, so an expired or failed one shows it. */
+export async function recheckTray(conversationId: string): Promise<void> {
+  await Promise.all(
+    tray(conversationId)
+      .filter((i) => i.attachment && !i.expired)
+      .map(async (i) => {
+        try {
+          const { data } = await api.GET("/attachments/{attachment_id}", {
+            params: { path: { attachment_id: i.attachment!.id } },
+          });
+          store().update(conversationId, i.key, { attachment: data! });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "ATTACHMENT_EXPIRED")
+            store().update(conversationId, i.key, { expired: true });
+        }
+      }),
+  );
+}
+
 /** Ids sent with a document-check question. */
 export const readyAttachmentIds = (conversationId: string): string[] =>
   tray(conversationId)

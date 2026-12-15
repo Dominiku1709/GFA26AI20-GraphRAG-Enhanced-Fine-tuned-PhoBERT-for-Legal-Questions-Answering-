@@ -72,6 +72,15 @@ export function mapErrorToUi(error: unknown): UiError {
       return { kind: "toast", message: "Cuộc trò chuyện không còn tồn tại." };
     case "MODE_UNAVAILABLE":
       return { kind: "toast", message: "Chế độ phân tích tình huống đang tạm tắt." }; // FD24
+    // v2.3.0, contract 4.7: the file rules of a question (8.23); the server's sentence names the problem
+    case "ATTACHMENT_NOT_ALLOWED":
+    case "ATTACHMENT_REQUIRED":
+    case "ATTACHMENT_LIMIT":
+    case "ATTACHMENT_TYPE":
+    case "ATTACHMENT_NOT_READY":
+    case "ATTACHMENT_EXPIRED":
+    case "ATTACHMENT_FAILED":
+      return { kind: "inline", message: error.message };
     case "INVALID_STATE":
       return { kind: "toast", message: "Câu trả lời chưa hoàn tất." };
     case "UNAUTHORIZED":

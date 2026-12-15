@@ -13,7 +13,7 @@ import { effectiveMode } from "@/lib/modes";
 import { usePrefsStore } from "@/stores/prefs";
 import { controllers, useStreamsStore } from "@/stores/streams";
 
-import { dropSent, readyAttachmentIds } from "./attachments";
+import { dropSent, readyAttachmentIds, recheckTray } from "./attachments";
 
 type Pages = InfiniteData<MessagePage, string | undefined>;
 
@@ -208,6 +208,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
       setMode("lookup"); // FD24: back to "Tra cứu"; the question returns to the composer below
       void queryClient.invalidateQueries({ queryKey: queryKeys.meta });
     }
+    if (error instanceof ApiError && error.code.startsWith("ATTACHMENT_")) void recheckTray(conversationId);
     if (ui.kind === "toast" && ui.retryOnce && !notReadyRetried) {
       toast(ui.message);
       setTimeout(() => void sendQuestion(conversationId, content, true), (ui.retryAfter ?? 5) * 1000);

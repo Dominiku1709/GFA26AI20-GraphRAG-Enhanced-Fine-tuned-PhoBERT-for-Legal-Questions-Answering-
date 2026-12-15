@@ -70,6 +70,15 @@ describe("mapErrorToUi (PRD_FRONTEND 10.6)", () => {
     log.mockRestore();
   });
 
+  it("file errors of a question go under the composer with the server's sentence (contract 4.7, v2.3.0)", () => {
+    const e = new ApiError(
+      410,
+      { code: "ATTACHMENT_EXPIRED", message: "Tệp đã quá 24 giờ.", request_id: "r" },
+      undefined,
+    );
+    expect(mapErrorToUi(e)).toEqual({ kind: "inline", message: "Tệp đã quá 24 giờ." });
+  });
+
   it("network errors and INTERNAL give the generic toast, with the request id when known", () => {
     expect(mapErrorToUi(new TypeError("Failed to fetch"))).toEqual({
       kind: "toast",
