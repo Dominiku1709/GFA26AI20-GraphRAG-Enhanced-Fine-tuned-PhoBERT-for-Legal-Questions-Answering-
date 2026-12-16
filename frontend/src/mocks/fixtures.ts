@@ -5,6 +5,7 @@ import type {
   AdminStats,
   AssistantMessage,
   Attachment,
+  AttachmentText,
   DocumentList,
   DocumentOutline,
   ErrorResponse,
@@ -18,6 +19,7 @@ import adminMe from "../../../contract/examples/admin_me.json";
 import adminStats from "../../../contract/examples/admin_stats.json";
 import attachmentFailed from "../../../contract/examples/attachment_failed.json";
 import attachmentReady from "../../../contract/examples/attachment_ready.json";
+import attachmentText from "../../../contract/examples/attachment_text.json";
 import attachmentWarning from "../../../contract/examples/attachment_warning.json";
 import answered from "../../../contract/examples/assistant_message_answered.json";
 import caseAnswered from "../../../contract/examples/assistant_message_case_answered.json";
@@ -78,6 +80,7 @@ export const examples = {
   attachmentReady: attachmentReady as Attachment,
   attachmentWarning: attachmentWarning as Attachment,
   attachmentFailed: attachmentFailed as Attachment,
+  attachmentText: attachmentText as AttachmentText,
 };
 
 /** Vietnamese messages of the contract errors, so the mock says exactly what the backend says. */

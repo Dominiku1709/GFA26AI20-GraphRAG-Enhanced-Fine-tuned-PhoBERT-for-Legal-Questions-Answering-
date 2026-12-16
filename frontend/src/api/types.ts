@@ -63,3 +63,6 @@ export type Attachment = S["Attachment"];
 export type AttachmentList = S["AttachmentList"];
 export type AttachmentWarning = S["AttachmentWarning"];
 export type AttachmentWarningCode = S["AttachmentWarningCode"];
+export type AttachmentText = S["AttachmentText"];
+export type AttachmentTextPage = S["AttachmentTextPage"];
+export type AttachmentChunk = S["AttachmentChunk"];

@@ -1,5 +1,5 @@
 // In-browser data store of the mock, saved to localStorage["lqa.mockdb"] after every change (PRD_FRONTEND 10.9.3).
-import type { Attachment, Feedback, Message, User } from "@/api/types";
+import type { Attachment, AttachmentTextPage, Feedback, Message, User } from "@/api/types";
 
 const KEY = "lqa.mockdb";
 
@@ -39,6 +39,8 @@ export interface MockAttachment {
   user_id: string;
   ready_at: number;
   result: Pick<Attachment, "status" | "pages" | "confidence" | "warnings" | "error">;
+  /** The text read (served once `ready`), with the user's corrections; empty for a file that cannot be read. */
+  text: AttachmentTextPage[];
 }
 
 const empty = (): MockDb => ({

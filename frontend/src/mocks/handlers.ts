@@ -7,6 +7,8 @@ import type {
   AssistantMessage,
   Attachment,
   AttachmentList,
+  AttachmentText,
+  AttachmentTextPage,
   AuthToken,
   Conversation,
   ConversationPage,
@@ -41,6 +43,7 @@ const MSG_MODE_UNAVAILABLE = "Chế độ phân tích tình huống hiện chưa
 const MSG_DOC_CHECK_UNAVAILABLE = "Chế độ kiểm tra văn bản hiện chưa được bật.";
 const MSG_ATTACHMENTS_OFF = "Tính năng tệp đính kèm hiện chưa được bật."; // backend attachment_service.py
 const MSG_ATTACHMENT_NOT_FOUND = "Không tìm thấy tệp đính kèm.";
+const MSG_UNKNOWN_CHUNK = "Không có đoạn này trong tệp."; // backend attachment_service.py
 
 // ---------------------------------------------------------------- helpers
 
@@ -353,6 +356,15 @@ function attachmentOf(user: MockUser, id: string | undefined): MockAttachment | 
 
 const expired = (a: Attachment) => Date.parse(a.expires_at) <= Date.now();
 
+/** Like the backend mock reader: the text of the contract example, its chunk ids renamed for file `index`. */
+const textOf = (index: number): AttachmentTextPage[] =>
+  examples.attachmentText.pages.map((page) => ({
+    ...page,
+    chunks: page.chunks.map((c) => ({ ...c, chunk_id: `F${index}.${c.chunk_id.split(".").slice(1).join(".")}` })),
+  }));
+const CHUNK_ID = /^F[0-9]+\.P[0-9]+\.C[0-9]+$/;
+const MAX_CHUNK = 2000; // contract AttachmentTextUpdate.text maxLength
+
 /** Feature on (409), the user's (404), not expired (410, even before any sweep): the backend's `_live`. */
 function liveAttachment(user: MockUser, id: string | undefined): MockAttachment | Response {
   if (filesOff()) return offError();
@@ -542,7 +554,7 @@ export const handlers = [
     }),
   ),
 
-  // contract #23–#26 attachments (v2.3.0); the text endpoints #27–#28 come with the viewer (FDK2)
+  // contract #23–#28 attachments (v2.3.0)
   http.post(
     `${API}/conversations/:conversationId/attachments`,
     authed(async ({ request, params, user }) => {
@@ -584,12 +596,14 @@ export const handlers = [
         expires_at: new Date(t + (scenario === "attachment_expired" ? 2500 : limits.ttl_hours * HOUR)).toISOString(),
       };
       const { status, pages, confidence, warnings, error } = example;
+      const text = status === "ready" ? textOf(attachment.index) : [];
       const readMs = noDelay() ? 300 : 1500 + Math.random() * 1500; // the time OCR takes
       db.attachments.push({
         attachment,
         user_id: user.id,
         ready_at: t + readMs,
         result: { status, pages, confidence, warnings, error },
+        text,
       });
       save();
       return ok(attachment, 202);
@@ -622,6 +636,36 @@ export const handlers = [
       db.attachments = db.attachments.filter((a) => a !== row);
       save();
       return noContent();
+    }),
+  ),
+  http.get(
+    `${API}/attachments/:attachmentId/text`,
+    authed(({ params, user }) => {
+      const row = liveAttachment(user, params.attachmentId);
+      if (row instanceof Response) return row;
+      // no text before the file is ready (the backend has no chunks yet); `?? []` for a mock db saved before FDK2
+      const pages = row.attachment.status === "ready" ? (row.text ?? []) : [];
+      return ok<AttachmentText>({ attachment_id: row.attachment.id, pages });
+    }),
+  ),
+  http.patch(
+    `${API}/attachments/:attachmentId/text`,
+    authed(async ({ request, params, user }) => {
+      const row = liveAttachment(user, params.attachmentId);
+      if (row instanceof Response) return row;
+      const body = await readBody(request);
+      const { chunk_id: chunkId, text } = body ?? {};
+      if (typeof chunkId !== "string" || !CHUNK_ID.test(chunkId))
+        return invalid(["body", "chunk_id"], "chunk_id must look like F1.P1.C1");
+      if (typeof text !== "string" || text.length < 1 || text.length > MAX_CHUNK)
+        return invalid(["body", "text"], `text must have 1 to ${MAX_CHUNK} characters`);
+      const chunk = (row.attachment.status === "ready" ? (row.text ?? []) : [])
+        .flatMap((p) => p.chunks)
+        .find((c) => c.chunk_id === chunkId);
+      if (!chunk) return invalid(["body", "chunk_id"], MSG_UNKNOWN_CHUNK);
+      Object.assign(chunk, { text: maskPii(text.normalize("NFC")), edited: true }); // masked again (contract 5.6)
+      save();
+      return ok<AttachmentText>({ attachment_id: row.attachment.id, pages: row.text });
     }),
   ),
 

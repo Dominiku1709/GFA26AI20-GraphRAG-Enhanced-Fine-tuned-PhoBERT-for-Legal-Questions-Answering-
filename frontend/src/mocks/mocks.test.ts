@@ -4,6 +4,7 @@ import type {
   AssistantMessage,
   Attachment,
   AttachmentList,
+  AttachmentText,
   AuthToken,
   Conversation,
   ConversationPage,
@@ -261,6 +262,31 @@ describe("attachments", () => {
     expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("ATTACHMENT_NOT_READY");
     await new Promise((r) => setTimeout(r, 350));
     expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("MODE_UNAVAILABLE");
+  });
+
+  it("serves the text once ready and stores a corrected chunk, masked again (#27–#28)", async () => {
+    const token = await register();
+    const conversation = await newConversation(token);
+    await upload(token, conversation.id, PNG, "a.png");
+    const { id } = (await upload(token, conversation.id, PNG, "b.png")).body;
+    const path = `/attachments/${id}/text`;
+    expect((await call<AttachmentText>(path, { token })).body.pages).toEqual([]); // still being read
+    await new Promise((r) => setTimeout(r, 350));
+    const chunks = (await call<AttachmentText>(path, { token })).body.pages.flatMap((p) => p.chunks);
+    expect(chunks[0]!.chunk_id).toBe("F2.P1.C1"); // ids of the second file
+
+    const patch = (body: object) =>
+      call<AttachmentText & ErrorResponse>(path, { method: "PATCH", token, body: JSON.stringify(body) });
+    const saved = await patch({ chunk_id: "F2.P1.C2", text: "Gọi 0912345678" });
+    expect(saved.body.pages[0]!.chunks[1]).toEqual({ chunk_id: "F2.P1.C2", text: "Gọi [SĐT]", edited: true });
+    expect((await call<AttachmentText>(path, { token })).body.pages[0]!.chunks[1]!.edited).toBe(true);
+    for (const bad of [
+      { chunk_id: "F2.P9.C9", text: "x" },
+      { chunk_id: "F2.P1.C1", text: "" },
+      { chunk_id: "x", text: "x" },
+    ])
+      expect((await patch(bad)).body.error.code).toBe("VALIDATION_ERROR");
+    expect((await call(path, { token: await register("nguoikhac") })).status).toBe(404);
   });
 });
 
