@@ -3,7 +3,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { attach, BACKEND, expect, PNG, registerUser, test, useScenario, withDocCheck } from "./fixtures";
+import { attach, BACKEND, expect as baseExpect, PNG, registerUser, test, useScenario, withDocCheck } from "./fixtures";
+
+// The backend reads one file at a time (OCR_MAX_PARALLEL=1), 2.4-3 s each in the mock: with 4 local workers
+// a file can wait past 10 s behind the files of other tests.
+const expect = baseExpect.configure({ timeout: BACKEND ? 30_000 : 5_000 });
 
 const QUESTION = "Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này.";
 const modeButton = (page: Page, name: string) =>
@@ -30,9 +34,12 @@ test("E23: the first file creates the conversation, ⏳ until ready, then the qu
   await expect(page.getByText(/^Tệp chỉ được đọc thành chữ/)).toBeVisible(); // privacy notice from /meta
   await question(page).fill(QUESTION);
 
-  const uploaded = page.waitForResponse((r) => isPost(/\/attachments$/)(r.request()));
+  // body read at once: a later .json() can find it disposed (seen once on the backend target, 1024 px)
+  const uploaded = page
+    .waitForResponse((r) => isPost(/\/attachments$/)(r.request()))
+    .then((r) => r.json() as Promise<{ id: string }>);
   await attach(page, image());
-  const { id } = (await (await uploaded).json()) as { id: string };
+  const { id } = await uploaded;
   await expect(page).toHaveURL(/\/chat\/[^/]+$/);
   await expect(question(page)).toHaveValue(QUESTION); // the draft follows to the new conversation
   await expect(chip(page)).toContainText(/Đang (tải lên|đọc)…/);
