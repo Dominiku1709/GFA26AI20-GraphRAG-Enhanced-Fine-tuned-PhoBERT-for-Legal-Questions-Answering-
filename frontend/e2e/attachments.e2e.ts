@@ -1,4 +1,4 @@
-// Files for "Kiểm tra văn bản" (PRD backend E.9, contract 5.6; PRD_FRONTEND 12.2 E23-E25, E27-E30).
+// Files for "Kiểm tra văn bản" (PRD backend E.9, contract 5.6; PRD_FRONTEND 12.2 E23-E25, E27-E31).
 // Document-check answers come with FDK2 (E26): until then both mocks check the question, then answer 409.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -135,7 +135,40 @@ test("E30: files off ⇒ no 📎 and no “Kiểm tra văn bản”", async ({ p
   await expect(page.getByRole("button", { name: "Đính kèm tệp" })).toHaveCount(0);
 });
 
-// PRD_FRONTEND FG5: no serious or critical axe violation, with the warning dialog open and on the chips.
+test("E31: “Xem chữ” ⇒ the text by page and chunk; a corrected chunk is saved, masked again, “Đã sửa”", async ({
+  page,
+}) => {
+  await openDocCheck(page);
+  await attach(page, image());
+  const open = chip(page).getByRole("button", { name: "Xem chữ" });
+  await open.click();
+  const viewer = page.getByRole("dialog", { name: "Tệp 1 · van-ban.png" });
+  await expect(viewer.getByRole("img", { name: "Ảnh của Tệp 1 · van-ban.png" })).toBeVisible(); // the user's own copy
+  await expect(viewer.getByRole("heading", { name: "Trang 1" })).toBeVisible();
+  const chunks = viewer.getByRole("listitem");
+  await expect(chunks).toHaveCount(5); // contract/examples/attachment_text.json
+  await expect(chunks.nth(1)).toContainText("Căn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15;");
+
+  await viewer.getByRole("button", { name: "Sửa đoạn 2" }).click();
+  const box = viewer.getByRole("textbox", { name: "Nội dung đoạn 2" });
+  await expect(box).toBeFocused();
+  const text = "Căn cứ Nghị định số 13/2023/NĐ-CP; liên hệ 0912345678";
+  await box.fill(text);
+  const saved = page.waitForRequest((r) => r.method() === "PATCH");
+  await viewer.getByRole("button", { name: "Lưu" }).click();
+  expect((await saved).postDataJSON()).toEqual({ chunk_id: "F1.P1.C2", text });
+  await expect(chunks.nth(1)).toContainText("Căn cứ Nghị định số 13/2023/NĐ-CP; liên hệ [SĐT]"); // masked by the server
+  await expect(chunks.nth(1)).toContainText("Đã sửa");
+  await expect(viewer.getByRole("button", { name: "Sửa đoạn 2" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await open.click(); // the correction is kept
+  await expect(chunks.nth(1)).toContainText("liên hệ [SĐT]");
+});
+
+// PRD_FRONTEND FG5: no serious or critical axe violation: warning dialog, chips, viewer (reading and editing).
 for (const scheme of ["light", "dark"] as const) {
   test(`axe, files, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -153,5 +186,10 @@ for (const scheme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape"); // closing keeps the file
     await expect(chip(page)).toContainText("Có vẻ là giấy tờ tùy thân");
     await check("chips");
+    await chip(page).getByRole("button", { name: "Xem chữ" }).click();
+    await expect(page.getByRole("heading", { name: "Trang 1" })).toBeVisible();
+    await check("viewer");
+    await page.getByRole("button", { name: "Sửa đoạn 1" }).click();
+    await check("viewer, editing");
   });
 }
