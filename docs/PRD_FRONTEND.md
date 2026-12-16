@@ -2,8 +2,8 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.5 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ; 1.5: **tệp đính kèm** cho "Kiểm tra văn bản" — xem phụ lục D) |
-| Ngày | 2026-12-15 (1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-07) |
+| Phiên bản | 1.6 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ; 1.5: **tệp đính kèm** cho "Kiểm tra văn bản"; 1.6: **trình xem chữ của tệp** — xem phụ lục D) |
+| Ngày | 2026-12-16 (1.5: 2026-12-15, 1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-07) |
 | Trạng thái | Sẵn sàng FS0. FS1–FS6 và **FS6b** (chế độ tình huống) chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
@@ -552,6 +552,7 @@ Nhãn tiếng Việt: phụ lục B.2 (`lib/caseLabels.ts`). Enum lạ (backend 
   - `AttachmentTray` trên ô nhập: thẻ (ảnh thu nhỏ `blob:` hoặc icon), "Tệp {index} · {filename}", trạng thái ("Đang tải lên…" / "Đang đọc…" / "Sẵn sàng · n trang" / `error.message` / "Đã hết hạn, hãy tải tệp lên lại"), dòng cảnh báo, nút ✕ "Gỡ …" (`DELETE`). Dưới khay: "{n}/{max_per_conversation} tệp trong hội thoại".
   - `ID_DOCUMENT`, `PERSONAL_DATA_LIST` ⇒ hộp thoại (E.3.5) tiêu đề "Tệp n · tên", nội dung = `warning.message`, nút "Vẫn dùng" / "Gỡ tệp"; đóng bằng Esc = giữ tệp. Mỗi lúc một hộp thoại.
   - Ở "Kiểm tra văn bản": placeholder "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: …"; dòng nhỏ `/meta.texts.attachment_privacy_notice`; nút gửi khoá khi chưa có tệp sẵn sàng hoặc còn tệp đang đọc (gợi ý "Hãy đính kèm văn bản cần kiểm tra…" / "Đang đọc chữ trong tệp…"). Gửi kèm `attachment_ids` = các tệp sẵn sàng; sau `message.created` các tệp đó rời khay.
+  - **`AttachmentViewer`** (FDK2 phần 1, `features/chat/AttachmentViewer.tsx`): thẻ sẵn sàng có nút chữ "Xem chữ" sau trạng thái; dòng cảnh báo `LOW_CONFIDENCE` thêm "Mở trình xem để kiểm tra". Mở `Sheet` bên phải (rộng tối đa 672 px; màn hẹp: hết chiều ngang), tiêu đề "Tệp n · tên", mô tả ở B.3. Trên cùng: ảnh của chính người dùng (`blob:`, không tải từ server); PDF hoặc tệp hết hạn ⇒ "Tệp gốc không được lưu, chỉ còn phần chữ đã đọc." Dưới: `GET /attachments/{id}/text`, mỗi trang một mục "Trang n" (⚠ "Chữ đọc chưa chắc chắn" khi tệp có cảnh báo `LOW_CONFIDENCE` cho trang đó; frontend không tự so ngưỡng), mỗi đoạn "Đoạn k" (k lấy từ `chunk_id`) + nhãn "Đã sửa" khi `edited`. "Sửa" ⇒ ô nhập (tối đa 2000 ký tự theo schema `AttachmentTextUpdate`; `/meta` không có số này) + "Huỷ" / "Lưu"; `PATCH` trả cả văn bản (server che PII lại) và thay cache. 410 ⇒ lý do trong bảng, thẻ xám; lỗi khác ⇒ dòng `role="alert"` dưới đoạn. Focus: "Sửa" ⇒ ô nhập; "Lưu" / "Huỷ" ⇒ nút "Sửa"; đóng ⇒ nút đã mở bảng.
 
 ### 9.7 Lịch sử hội thoại (`HistorySidebar`)
 - Cột nền `--surface-2`, viền trái `--border`. Nút "＋ Cuộc trò chuyện mới" (→ `/chat`) rộng hết cột, nền `--accent-solid`, khung ngoài; tiêu đề "Gần đây" Cormorant 28.
@@ -759,7 +760,7 @@ Kịch bản hiện tại đọc theo thứ tự: `?scenario=` trên URL → `lo
 | `attachment_expired` | (chỉ MSW) tệp hết hạn 2,5 s sau khi tải ⇒ 410 `ATTACHMENT_EXPIRED` |
 | `attachments_off` | (chỉ MSW) `/meta.attachments.enabled = false`, `/meta.doc_check.enabled = false`; mọi endpoint tệp ⇒ 409 `MODE_UNAVAILABLE` |
 
-Tệp (FDK1): kịch bản `attachment_*` được đọc **lúc tải tệp**; câu hỏi gửi trong các kịch bản này trả như `answered` / `case_answered`. Handler tệp kiểm magic bytes (JPEG/PNG/PDF, không tin tên tệp), `max_mb`, `max_per_conversation`, chủ sở hữu (404), hết hạn (410). `/meta` mock bật `doc_check` (ví dụ contract còn `null` tới DK2 của backend) để test được composer; câu hỏi `doc_check` được kiểm tệp theo quy tắc 23 rồi trả 409 `MODE_UNAVAILABLE` tới FDK2. Chưa có endpoint đọc / sửa chữ của tệp (#27–#28, FDK2).
+Tệp (FDK1): kịch bản `attachment_*` được đọc **lúc tải tệp**; câu hỏi gửi trong các kịch bản này trả như `answered` / `case_answered`. Handler tệp kiểm magic bytes (JPEG/PNG/PDF, không tin tên tệp), `max_mb`, `max_per_conversation`, chủ sở hữu (404), hết hạn (410). `/meta` mock bật `doc_check` (ví dụ contract còn `null` tới DK2 của backend) để test được composer; câu hỏi `doc_check` được kiểm tệp theo quy tắc 23 rồi trả 409 `MODE_UNAVAILABLE` tới FDK2. Endpoint đọc / sửa chữ (#27–#28, FDK2 phần 1): chữ lấy từ `contract/examples/attachment_text.json` (đổi `F1.` thành `F{index}.` như mock backend), chỉ trả khi tệp `ready`; `PATCH` kiểm `chunk_id`, độ dài 1–2000, đoạn không có ⇒ 422, che PII lại rồi lưu.
 
 Chế độ tình huống: handler đọc `mode` trong body. `mode = lookup` (hoặc không gửi) ⇒ như cũ. `mode = case_analysis` ⇒ dùng kịch bản `case_*` đang chọn; nếu kịch bản đang chọn là kịch bản tra cứu (`answered`, `fallback`…) ⇒ dùng `case_answered`. `/meta` mock có `case_analysis {enabled: true, experimental: true, …}` và `texts.case_refusal` (lấy từ ví dụ `meta.json` v2.1.0 nếu có).
 
@@ -854,7 +855,7 @@ Một bộ spec chạy được cả hai đích. Helper `useScenario(page, name)
 
 E3–E17 phải vẫn pass (chế độ tra cứu không đổi). `case_disabled`, `case_rate_limited` chỉ có ở MSW (mock backend chưa có) ⇒ `test.skip` E21 khi `E2E_TARGET=backend`.
 
-Tệp đính kèm (FDK1, `e2e/attachments.e2e.ts`; PRD backend E.9). Đích backend: `playwright.config.ts` đặt `ATTACHMENTS_ENABLED=true`; `useScenario` gắn header `X-Mock-Scenario` cho cả `POST …/attachments`; `withDocCheck(page)` sửa `/meta.doc_check` thành bật (backend còn `null` tới DK2).
+Tệp đính kèm (FDK1, FDK2 phần 1; `e2e/attachments.e2e.ts`; PRD backend E.9). Đích backend: `playwright.config.ts` đặt `ATTACHMENTS_ENABLED=true`; `useScenario` gắn header `X-Mock-Scenario` cho cả `POST …/attachments`; `withDocCheck(page)` sửa `/meta.doc_check` thành bật (backend còn `null` tới DK2). Ở đích backend, các lệnh chờ trong file này tối đa 30 giây: backend đọc từng tệp một (mock 2,4–3 giây mỗi tệp), 4 worker chạy song song có thể xếp hàng quá 10 giây.
 
 | # | Kịch bản | Kiểm |
 |---|---|---|
@@ -866,8 +867,9 @@ Tệp đính kèm (FDK1, `e2e/attachments.e2e.ts`; PRD backend E.9). Đích back
 | E28 | 📎 ở "Tra cứu" / "Phân tích tình huống" | không mở hộp chọn tệp; gợi ý + nút chuyển ⇒ đang ở "Kiểm tra văn bản" |
 | E29 | `attachment_expired` (chỉ MSW) | gửi ⇒ 410 ⇒ lý do dưới composer, thẻ xám "Đã hết hạn…", gửi khoá |
 | E30 | `attachments_off` (MSW) / `/meta` gốc (backend) | không có 📎, không có "Kiểm tra văn bản" |
+| E31 | (FDK2 phần 1) "Xem chữ" trên thẻ sẵn sàng | bảng "Tệp 1 · tên" có ảnh, "Trang 1", 5 đoạn; "Sửa đoạn 2" ⇒ focus ô nhập; "Lưu" ⇒ `PATCH {chunk_id: "F1.P1.C2", text}`, đoạn hiện số điện thoại đã che "[SĐT]" + "Đã sửa", focus về "Sửa"; Esc ⇒ focus về "Xem chữ"; mở lại vẫn còn bản sửa |
 
-Thêm axe (sáng + tối) khi hộp thoại cảnh báo mở và trên thẻ tệp. E3–E22 vẫn pass.
+Thêm axe (sáng + tối) khi hộp thoại cảnh báo mở, trên thẻ tệp và trong trình xem chữ (đang đọc và đang sửa). E3–E22 vẫn pass.
 
 ### 12.3 Dữ liệu test
 Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Người dùng E2E tạo ngẫu nhiên mỗi lần chạy (`e2e_<timestamp>`). Không dùng dữ liệu `qa_test*`.
@@ -1017,8 +1019,22 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 
 **DoD**: E23–E25, E27–E30 pass trên MSW và backend mock (E29 chỉ MSW); E1–E22 vẫn pass; axe 0 lỗi serious/critical; không số giới hạn nào hard-code.
 
-### FDK2 — Kiểm tra văn bản (chờ backend DK2)
-`DocCheckCard` (6 dòng E.5.2, `/meta.texts.doc_check_disclaimer`), `AttachmentViewer` (xem + sửa đoạn chữ, endpoint #27–#28, gợi ý mở khi `LOW_CONFIDENCE`), stage `checking_references`, MSW trả câu trả lời `doc_check` thật ⇒ E26; axe. `AttachmentCitationChip` hoãn cùng DK3.
+### FDK2 — Kiểm tra văn bản (2 phần)
+**Phần 1 — trình xem chữ (không cần DK2)**. Điều kiện: endpoint #27–#28 ở backend `QA_MODE=mock` (DK1), ví dụ `attachment_text.json`. Log: `docs/logs/frontend/FDK2.md`.
+
+| # | Việc |
+|---|---|
+| FDK2.1 | MSW: `GET` / `PATCH /attachments/{id}/text` (#27–#28) + unit test |
+| FDK2.2 | `useAttachmentText`, `saveChunk` (`attachments.ts`), khoá cache `attachmentText` |
+| FDK2.3 | `AttachmentViewer`: ảnh của người dùng hoặc "Tệp gốc không được lưu…", chữ theo trang / đoạn, ⚠ trang `LOW_CONFIDENCE`, "Đã sửa" |
+| FDK2.4 | Sửa một đoạn: ô nhập, "Huỷ" / "Lưu", 410 ⇒ thẻ xám, lỗi dưới đoạn |
+| FDK2.5 | "Xem chữ" trên thẻ sẵn sàng; "Mở trình xem để kiểm tra" ở dòng `LOW_CONFIDENCE` |
+| FDK2.6 | E2E E31 + axe trong trình xem, cả 2 đích |
+| FDK2.7 | Tài liệu: PRD này v1.6, log FDK2 |
+
+**DoD phần 1**: E31 pass trên MSW và backend mock; E1–E30 vẫn pass; axe 0 lỗi serious / critical trong trình xem (đang đọc và đang sửa), sáng và tối.
+
+**Phần 2 — kết quả kiểm tra (chờ backend DK2)**: `DocCheckCard` (6 dòng E.5.2, `/meta.texts.doc_check_disclaimer`), stage `checking_references`, dải tên tệp trên tin nhắn trong lịch sử (`attachment_ids`; tệp hết hạn ⇒ chip xám), MSW trả câu trả lời `doc_check` thật (ví dụ contract từ DK2, không viết tay) ⇒ E26; axe. `AttachmentCitationChip` hoãn cùng DK3.
 
 ### FS8 — Giao diện admin (tuỳ chọn)
 Đăng nhập admin (`/admin/login`, token riêng `sessionStorage["lqa.admin"]`), danh sách phản hồi (lọc 👍/👎, cursor), trang thống kê (`/admin/stats`, gồm khối `graph`). Chỉ làm khi FS0–FS7 xong và còn thời gian.
@@ -1212,6 +1228,7 @@ Chép từ `contract/API_CONTRACT.md`: mục 4.4 (stage), mục 6 (mọi enum), 
 | Trạng thái tệp | `processing` "Đang đọc" · `ready` "Sẵn sàng" · `failed` "Không đọc được" |
 | Chế độ | `doc_check` "Kiểm tra văn bản"; stage `checking_references` "Đang kiểm tra các căn cứ được viện dẫn…" |
 | Câu cố định | placeholder "Đính kèm văn bản rồi nhập yêu cầu, ví dụ: Kiểm tra giúp tôi các căn cứ được viện dẫn trong văn bản này." · "Hãy đính kèm văn bản cần kiểm tra (nút ghim bên trái) rồi gửi." · "Đang đọc chữ trong tệp, gửi được khi tệp sẵn sàng." · "Tệp dùng ở chế độ Kiểm tra văn bản." · "Chuyển sang Kiểm tra văn bản" |
+| Trình xem chữ (`VIEWER_TEXTS`) | "Xem chữ" · "Mở trình xem để kiểm tra" · mô tả "Chữ đọc được từ tệp. Đoạn nào đọc sai thì sửa lại trước khi gửi. Số điện thoại, email, số giấy tờ được che khi lưu." · "Tệp gốc không được lưu, chỉ còn phần chữ đã đọc." · "Trang n" · "Đoạn k" · "Đã sửa" · "Sửa" / "Huỷ" / "Lưu" · "Không có chữ nào trong tệp." · "Không lưu được đoạn này. Vui lòng thử lại." |
 
 ---
 
@@ -1240,6 +1257,7 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.6 | 2026-12-16 | **Trình xem chữ của tệp** (FDK2 phần 1) theo `docs/PRD.md` E.9 `AttachmentViewer`, contract #27–#28: FDK2 tách 2 phần (phần 2 chờ DK2); 9.6 `AttachmentViewer`; 10.9 MSW #27–#28; 12.2 E31, axe trong trình xem, chờ 30 giây ở đích backend; phụ lục B.3 nhãn trình xem |
 | 1.5 | 2026-12-15 | **Tệp đính kèm** (FDK1) theo `docs/PRD.md` phụ lục E.9, contract v2.3.0: FD28–FD32 (📎 cần cả `attachments` và `doc_check` bật, tệp đầu tạo hội thoại, khay không persist, lỗi `ATTACHMENT_*` dưới composer — bong bóng làm sau, không kéo-thả / dán); 9.6 phần tệp; 10.6 lỗi `ATTACHMENT_*`; 10.9.4 kịch bản `attachment_*`, `attachments_off`; 12.2 E23–E30; mục 13 FDK1, FDK2; phụ lục B.3 |
 | 1.4 | 2026-11-21 | **FD27**: câu trả lời mới hiện dần từng chữ (sau kiểm tra trích dẫn, không phải stream token); mục 2.2 dẫn sang FD27 |
 | 1.3 | 2026-11-11 | **Chế độ "Phân tích tình huống"** (Ch.20B, IRAC, thử nghiệm) theo `docs/PRD.md` v2.1 phụ lục B (contract v2.1.0): FD21–FD26 (công tắc không persist, thẻ IRAC từ `case_analysis`, nhãn "Thử nghiệm", ẩn khi tắt / `MODE_UNAVAILABLE`, giới hạn chờ theo chế độ, bộ sinh `extractive` ⇒ khung đối chiếu); 9.5.5 `CaseAnalysisCard`; `StageProgress` 6 bước; `ModeToggle`; phần tình huống trong panel kỹ thuật; 2 thẻ mẫu tình huống (lưới 6 thẻ); lỗi `MODE_UNAVAILABLE`, `BUSY` có ETA; MSW `case_*`; E18–E22; phiên **FS6b**, mốc cứng dời sang sau FS6b; phụ lục B.2 nhãn |
