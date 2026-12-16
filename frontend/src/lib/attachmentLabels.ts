@@ -20,6 +20,19 @@ export const ATTACHMENT_TEXTS = {
   switchToDocCheck: "Chuyển sang Kiểm tra văn bản",
 } as const;
 
+/** `AttachmentViewer` (FDK2). */
+export const VIEWER_TEXTS = {
+  open: "Xem chữ",
+  check: "Mở trình xem để kiểm tra",
+  description:
+    "Chữ đọc được từ tệp. Đoạn nào đọc sai thì sửa lại trước khi gửi. Số điện thoại, email, số giấy tờ được che khi lưu.",
+  noOriginal: "Tệp gốc không được lưu, chỉ còn phần chữ đã đọc.",
+  loading: "Đang tải chữ của tệp",
+  empty: "Không có chữ nào trong tệp.",
+  edited: "Đã sửa",
+  saveFailed: "Không lưu được đoạn này. Vui lòng thử lại.",
+} as const;
+
 export const STATUS_LABELS: Record<Attachment["status"], string> = {
   processing: "Đang đọc",
   ready: "Sẵn sàng",

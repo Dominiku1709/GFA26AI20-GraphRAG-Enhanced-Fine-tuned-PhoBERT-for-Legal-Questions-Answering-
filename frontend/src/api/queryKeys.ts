@@ -12,4 +12,5 @@ export const queryKeys = {
   unit: (id: string) => ["unit", id] as const,
   articleOf: (unitId: string) => ["articleOf", unitId] as const,
   attachments: (conversationId: string) => ["attachments", conversationId] as const,
+  attachmentText: (attachmentId: string) => ["attachmentText", attachmentId] as const,
 };

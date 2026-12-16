@@ -123,6 +123,42 @@ export async function recheckTray(conversationId: string): Promise<void> {
   );
 }
 
+/** A 410 turns the chip grey ("Đã hết hạn"); the error goes on to the caller. */
+function noteExpiry(conversationId: string, key: string, error: unknown): never {
+  if (error instanceof ApiError && error.code === "ATTACHMENT_EXPIRED")
+    store().update(conversationId, key, { expired: true });
+  throw error;
+}
+
+/** Text read from a ready file, by page and chunk (#27). */
+export function useAttachmentText(conversationId: string, item: TrayItem) {
+  const id = item.attachment!.id;
+  return useQuery({
+    queryKey: queryKeys.attachmentText(id),
+    queryFn: async () => {
+      try {
+        return (await api.GET("/attachments/{attachment_id}/text", { params: { path: { attachment_id: id } } })).data!;
+      } catch (error) {
+        noteExpiry(conversationId, item.key, error);
+      }
+    },
+  });
+}
+
+/** Stores a corrected chunk (#28); the server masks it again and answers with the whole text. */
+export async function saveChunk(conversationId: string, item: TrayItem, chunkId: string, text: string): Promise<void> {
+  const id = item.attachment!.id;
+  try {
+    const { data } = await api.PATCH("/attachments/{attachment_id}/text", {
+      params: { path: { attachment_id: id } },
+      body: { chunk_id: chunkId, text },
+    });
+    queryClient.setQueryData(queryKeys.attachmentText(id), data!);
+  } catch (error) {
+    noteExpiry(conversationId, item.key, error);
+  }
+}
+
 /** Ids sent with a document-check question. */
 export const readyAttachmentIds = (conversationId: string): string[] =>
   tray(conversationId)

@@ -1,17 +1,18 @@
 // 📎 button, file chips above the question and their states (PRD backend E.9; contract 5.6).
 import { FileText, LoaderCircle, Paperclip, TriangleAlert, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import type { AttachmentWarningCode } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useMeta } from "@/features/system/useMeta";
-import { STATUS_LABELS, WARNING_LABELS } from "@/lib/attachmentLabels";
+import { STATUS_LABELS, VIEWER_TEXTS, WARNING_LABELS } from "@/lib/attachmentLabels";
 import { labelOf } from "@/lib/caseLabels";
 import { cn } from "@/lib/utils";
 import { isBusy, isReady, type TrayItem, useAttachmentsStore, useTray } from "@/stores/attachments";
 
 import { removeFromTray, useAttachmentCount } from "./attachments";
+import { AttachmentViewer } from "./AttachmentViewer";
 
 /** 📎 + the hidden file input. Outside document check it asks for the switch instead (`onHint`, E28). */
 export function AttachButton({
@@ -66,7 +67,28 @@ function statusOf(item: TrayItem): { text: string; tone: "muted" | "danger" } {
   return { text: a.pages ? `${STATUS_LABELS.ready} · ${a.pages} trang` : STATUS_LABELS.ready, tone: "muted" };
 }
 
-function AttachmentChip({ conversationId, item }: { conversationId: string; item: TrayItem }) {
+/** Inline text button of a chip that opens the viewer. */
+function ViewButton({ label, onView }: { label: string; onView: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onView}
+      className="whitespace-nowrap text-accent underline underline-offset-2 hover:no-underline"
+    >
+      {label}
+    </button>
+  );
+}
+
+function AttachmentChip({
+  conversationId,
+  item,
+  onView,
+}: {
+  conversationId: string;
+  item: TrayItem;
+  onView: () => void;
+}) {
   const a = item.attachment;
   const name = a ? `Tệp ${a.index} · ${a.filename}` : item.name;
   const status = statusOf(item);
@@ -94,16 +116,32 @@ function AttachmentChip({ conversationId, item }: { conversationId: string; item
           )}
         >
           {isBusy(item) && <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />}
-          {status.text}
+          <span>
+            {status.text}
+            {isReady(item) && (
+              <>
+                {" · "}
+                <ViewButton label={VIEWER_TEXTS.open} onView={onView} />
+              </>
+            )}
+          </span>
         </p>
         {isReady(item) &&
           a!.warnings.map((w) => (
             <p key={`${w.code}-${w.page}`} className="flex items-start gap-1 text-sm text-warn-fg">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              {/* LAW_TEXT and TRUNCATED_PAGES say what to do; the others are named, the dialog had the sentence */}
-              {w.code === "LAW_TEXT" || w.code === "TRUNCATED_PAGES"
-                ? w.message
-                : `${labelOf(WARNING_LABELS, w.code)}${w.code === "LOW_CONFIDENCE" && w.page ? ` (trang ${w.page})` : ""}`}
+              <span>
+                {/* LAW_TEXT and TRUNCATED_PAGES say what to do; the others are named, the dialog had the sentence */}
+                {w.code === "LAW_TEXT" || w.code === "TRUNCATED_PAGES"
+                  ? w.message
+                  : `${labelOf(WARNING_LABELS, w.code)}${w.code === "LOW_CONFIDENCE" && w.page ? ` (trang ${w.page})` : ""}`}
+                {w.code === "LOW_CONFIDENCE" && (
+                  <>
+                    {" · "}
+                    <ViewButton label={VIEWER_TEXTS.check} onView={onView} />
+                  </>
+                )}
+              </span>
             </p>
           ))}
       </div>
@@ -150,14 +188,22 @@ export function AttachmentTray({ conversationId }: { conversationId: string | un
   const items = useTray(conversationId);
   const limits = useMeta()?.attachments;
   const count = useAttachmentCount(conversationId, !!limits?.enabled);
+  const [viewing, setViewing] = useState<string | null>(null); // key of the chip whose text is open
   if (!conversationId || items.length === 0) return null;
   const ask = items.find(asking); // one dialog at a time, oldest file first
+  const viewed = items.find((i) => i.key === viewing && i.attachment); // gone once the chip is removed or sent
   return (
     <div className="flex flex-col gap-1.5 pb-1">
       {ask && <WarningDialog key={ask.key} conversationId={conversationId} item={ask} />}
+      {viewed && <AttachmentViewer conversationId={conversationId} item={viewed} onClose={() => setViewing(null)} />}
       <ul aria-label="Tệp đính kèm" aria-live="polite" className="flex flex-wrap gap-2">
         {items.map((item) => (
-          <AttachmentChip key={item.key} conversationId={conversationId} item={item} />
+          <AttachmentChip
+            key={item.key}
+            conversationId={conversationId}
+            item={item}
+            onView={() => setViewing(item.key)}
+          />
         ))}
       </ul>
       {limits && (
