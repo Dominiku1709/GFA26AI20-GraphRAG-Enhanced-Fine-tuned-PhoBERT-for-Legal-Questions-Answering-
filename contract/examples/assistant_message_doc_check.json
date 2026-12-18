@@ -1,0 +1,122 @@
+{
+  "id": "340ae4cf-59e4-4724-aef9-17a00dd3ad95",
+  "conversation_id": "af075e73-c945-4388-960d-15dafd0d271d",
+  "role": "assistant",
+  "reply_to": "b19b860d-efc1-4684-9684-cd5a3869596d",
+  "state": "completed",
+  "status": "answered",
+  "generator": "extractive",
+  "content": "Đã kiểm tra 6 căn cứ được viện dẫn trong tệp: 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại, 0 ngoài phạm vi dữ liệu.\n- Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 → hợp lệ\n- Nghị định số 13/2023/NĐ-CP → hết hiệu lực [ND356_2025.D42.K2]\n- Nghị định số 330/2026/NĐ-CP → hợp lệ\n- điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP → hợp lệ [ND330_2026.D53.K3.Pa]\n- khoản 9 Điều 53 Nghị định số 330/2026/NĐ-CP → không tồn tại [ND330_2026.D53]\n- khoản 6 Điều 7 Luật Bảo vệ dữ liệu cá nhân → hợp lệ [L91_2025.D7.K6]\nĐối chiếu con số: 0 khớp, 1 không khớp.\n- 150.000.000 đồng ↔ điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP: không khớp [ND330_2026.D53.K3.Pa]\nHệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá tính hợp pháp của văn bản.\nThông tin chỉ nhằm tra cứu, không thay thế tư vấn pháp lý.",
+  "effective_note": "",
+  "partial_refusal": false,
+  "as_of": null,
+  "citations": [],
+  "system_warnings": [],
+  "cache_hit": false,
+  "usage": {
+    "model": "extractive",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "llm_calls": 0
+  },
+  "timings_ms": {
+    "queue_wait": 0.0,
+    "retrieval": 2.9,
+    "total": 2.9
+  },
+  "feedback": null,
+  "error": null,
+  "debug": null,
+  "created_at": "2026-12-18T08:41:00.152Z",
+  "completed_at": "2026-12-18T08:41:00.160Z",
+  "mode": "doc_check",
+  "case_analysis": null,
+  "attachment_ids": [
+    "ca200e83-02f7-4ebe-89ec-1ecefe546e9e"
+  ],
+  "doc_check": {
+    "references": [
+      {
+        "phrase": "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15",
+        "chunk_id": "F1.P1.C2",
+        "unit_id": "L91_2025",
+        "document_id": "L91_2025",
+        "result": "ok",
+        "evidence_unit_id": null,
+        "replaced_by": null,
+        "message": "Luật BVDLCN 2025 có trong dữ liệu và đang còn hiệu lực."
+      },
+      {
+        "phrase": "Nghị định số 13/2023/NĐ-CP",
+        "chunk_id": "F1.P1.C2",
+        "unit_id": "ND13_2023",
+        "document_id": "ND13_2023",
+        "result": "expired",
+        "evidence_unit_id": "ND356_2025.D42.K2",
+        "replaced_by": "ND356_2025",
+        "message": "NĐ 13/2023 đã hết hiệu lực từ ngày 01/01/2026, được thay bằng NĐ 356/2025."
+      },
+      {
+        "phrase": "Nghị định số 330/2026/NĐ-CP",
+        "chunk_id": "F1.P1.C2",
+        "unit_id": "ND330_2026",
+        "document_id": "ND330_2026",
+        "result": "ok",
+        "evidence_unit_id": null,
+        "replaced_by": null,
+        "message": "NĐ 330/2026 có trong dữ liệu và đang còn hiệu lực."
+      },
+      {
+        "phrase": "điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP",
+        "chunk_id": "F1.P1.C3",
+        "unit_id": "ND330_2026.D53.K3.Pa",
+        "document_id": "ND330_2026",
+        "result": "ok",
+        "evidence_unit_id": null,
+        "replaced_by": null,
+        "message": "Điểm a khoản 3 Điều 53 NĐ 330/2026 có trong dữ liệu."
+      },
+      {
+        "phrase": "khoản 9 Điều 53 Nghị định số 330/2026/NĐ-CP",
+        "chunk_id": "F1.P1.C4",
+        "unit_id": "ND330_2026.D53.K9",
+        "document_id": "ND330_2026",
+        "result": "not_found",
+        "evidence_unit_id": "ND330_2026.D53",
+        "replaced_by": null,
+        "message": "NĐ 330/2026 không có khoản 9 Điều 53. Điều 53 chỉ có khoản 1, 2, 3, 4, 5."
+      },
+      {
+        "phrase": "khoản 6 Điều 7 Luật Bảo vệ dữ liệu cá nhân",
+        "chunk_id": "F1.P1.C5",
+        "unit_id": "L91_2025.D7.K6",
+        "document_id": "L91_2025",
+        "result": "ok",
+        "evidence_unit_id": null,
+        "replaced_by": null,
+        "message": "Khoản 6 Điều 7 Luật BVDLCN 2025 có trong dữ liệu."
+      }
+    ],
+    "numbers": [
+      {
+        "value": "150.000.000 đồng",
+        "chunk_id": "F1.P1.C4",
+        "reference_phrase": "điểm a khoản 3 Điều 53 Nghị định số 330/2026/NĐ-CP",
+        "unit_id": "ND330_2026.D53.K3.Pa",
+        "expected": "từ 70.000.000 đồng đến 100.000.000 đồng",
+        "result": "mismatch",
+        "message": "Không khớp: điểm a khoản 3 Điều 53 NĐ 330/2026 quy định từ 70.000.000 đồng đến 100.000.000 đồng."
+      }
+    ],
+    "summary": {
+      "total": 6,
+      "ok": 4,
+      "expired": 1,
+      "not_found": 1,
+      "out_of_corpus": 0,
+      "unresolved": 0,
+      "numbers_match": 0,
+      "numbers_mismatch": 1
+    }
+  }
+}

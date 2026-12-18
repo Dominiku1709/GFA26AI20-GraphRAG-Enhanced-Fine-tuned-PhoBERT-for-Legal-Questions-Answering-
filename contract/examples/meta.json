@@ -52,5 +52,8 @@
     "ttl_hours": 24,
     "warn_confidence": 0.9
   },
-  "doc_check": null
+  "doc_check": {
+    "enabled": true,
+    "experimental": true
+  }
 }
