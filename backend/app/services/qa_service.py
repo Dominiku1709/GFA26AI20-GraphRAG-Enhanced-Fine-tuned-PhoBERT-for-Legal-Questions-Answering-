@@ -129,7 +129,7 @@ class QaService:
 
     async def start(self) -> None:
         """Seed the ETA of each mode with its latest stored answers (oldest first, so the newest ends up first)."""
-        for mode in AnswerMode:
+        for mode in (AnswerMode.lookup, AnswerMode.case_analysis):  # doc_check never waits in the queue (D36)
             for total_ms in reversed(await self._repo.recent_totals_ms(ETA_HISTORY_SIZE, mode.value)):
                 self._queue.record(total_ms, mode.value)
 

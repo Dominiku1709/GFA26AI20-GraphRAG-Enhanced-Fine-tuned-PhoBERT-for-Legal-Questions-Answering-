@@ -1,6 +1,7 @@
 """`mode = doc_check` through the API (contract v2.3.0 rules 23, 25, 26; PRD E.5, D36, D41). The mock reader gives
 every file the real OCR chunks of sample B1 (contract example attachment_text.json)."""
 
+import asyncio
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -170,3 +171,9 @@ def test_questions_without_files_reach_the_engine_unchanged(make_client: Callabl
     [(sent, kwargs)] = calls
     assert sent == question
     assert (kwargs["generator"], kwargs["mode"]) == ("llm", mode)
+
+
+def test_restart_after_a_document_check(client: TestClient, headers: dict[str, str], cid: str) -> None:
+    """Startup seeds the queue ETA from stored answers; a doc_check answer (no queue) must not break it."""
+    assert check(client, headers, cid, [upload(client, headers, cid)]).status_code == 200
+    asyncio.run(client.app.state.services.qa.start())  # type: ignore[attr-defined]
