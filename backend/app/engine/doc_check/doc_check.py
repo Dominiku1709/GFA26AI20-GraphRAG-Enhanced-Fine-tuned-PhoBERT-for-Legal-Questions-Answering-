@@ -26,7 +26,7 @@ MONEY_VALUE = re.compile(r"(?<![\d.,])" + MONEY)
 MONEY_FRAME = re.compile(r"từ\s+(?P<a>" + MONEY + r")\s+đến\s+(?P<b>" + MONEY + r")")
 # a time limit; "ngày 17 tháng 4 năm 2023" is a date, not a time limit
 DURATION = re.compile(r"(?<!ngày )(?<!tháng )(?<![\d.,])(?P<n>\d+)\s+(?P<u>giờ|ngày làm việc|ngày|tháng|năm)(?!\s*\d)")
-SENTENCE_END = re.compile(r"[.;!?](?=\s|$)")
+SENTENCE_END = re.compile(r"[.;!?](?=\s|$)|:(?=[ \t]*\n)")  # OCR often reads a final "." as ":"
 MULTIPLIER = {"nghìn": 1_000, "triệu": 1_000_000, "tỷ": 1_000_000_000}
 LEVEL_WORD = {"dieu": "Điều", "khoan": "khoản", "diem": "điểm"}
 
