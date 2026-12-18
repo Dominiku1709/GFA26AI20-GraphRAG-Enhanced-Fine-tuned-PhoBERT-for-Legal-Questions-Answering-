@@ -800,3 +800,65 @@ Người dùng đã đặt `docs/test_images_mau_thu_v2.zip`; thư mục `docs/t
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-15 | Ghi chú: Duyệt DK1 phần 2; DK1 đóng (DoD đạt). Tiếp theo DK2, cần số commit bộ đọc cụm tham chiếu Ch.10.
+
+## DK2 — Kiểm tra văn bản (`doc_check`) (2026-12-18) — DoD đạt, chờ sign-off
+Người dùng chọn bộ đọc cụm tham chiếu Ch.10 = repo nghiên cứu `legal-graphrag_20B`, commit `a09a0c2`, `src/extract_refs.py` ("OK DK2, dùng commit a09a0c2"). Lý do chọn: chạy lại file này trên corpus của app thì dựng ra đúng các cạnh tham chiếu của `data/graph`. Trước khi làm, repo được chuyển lại từ `main` (demo bản cũ ngày 16/12) về `feat/attachments`, và database được nâng lại lên 0006.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| DK2.1 Chép nguyên văn `extract_refs.py` → `app/engine/doc_check/refs.py` (sha256 `4e25b10…`), commit riêng | `904b13b` |
+| DK2.2 `doc_check.py` + `extra_refs.py`: mỗi cụm tự tìm văn bản của nó; thứ tự xét: hết hiệu lực → có → không tồn tại → ngoài corpus; đối chiếu số tiền / thời hạn; test đơn vị (bộ đọc chép về dựng lại đúng 946 cạnh tham chiếu của đồ thị; "Điều 11 đến Điều 16" ra 6 đích; cụm NĐ 330 đứng sau NĐ 13 không bị gán NĐ 13; mẫu B1) | `ebc78df` |
+| DK2.3 Nối vào luồng hỏi đáp: `DOC_CHECK_ENABLED`, `/meta.doc_check`, kiểm tệp trước khi mở stream (quy tắc 23), stage `checking_references`, nội dung văn bản thuần E.5.3, không LLM / hàng đợi / cache, dùng chung bộ đếm rate limit với tra cứu; PRD 10.1 ghi chế độ mock | `08d3af9`, `8dc7db6` |
+| Sửa 2 lỗi do test tích hợp bắt được khi database đã có một câu trả lời `doc_check`: (1) lúc khởi động server lấy thời gian cũ để ước lượng hàng đợi cho cả `doc_check` ⇒ `KeyError`, server thật không khởi động được; (2) trang thống kê admin lỗi 500 vì `context` là JSON `null` | `5728e02`, `8994766` |
+| DK2.4 Test tích hợp bằng OCR thật trên ảnh B1; dấu ":" ở cuối dòng cũng kết thúc câu (OCR đọc dấu "." sau số tiền thành ":") | `4e1e43a`, `a98e6b9` |
+| DK2.4 Ví dụ `assistant_message_doc_check.json` + `meta.json.doc_check` từ lần chạy thật (`QA_MODE=real`, Tesseract, ảnh `B1_qd_xu_phat_01__sach.png`); `API_CONTRACT.md` mục 5.7, 10, 11, dòng lịch sử 2.3.0 (không đổi schema) | `f12bc88` |
+| DK2.4 Parity chạy lại; test hồi quy: câu không kèm tệp tới engine y như trước | `e1a018b`, `7240a19` |
+
+### Kết quả trên mẫu B1 (OCR thật, Tesseract 5.5.3)
+| Biến thể ảnh | 5 cụm của E.5.2 | Con số 150.000.000 đồng |
+|---|---|---|
+| Sạch | 5/5 đúng | `mismatch` với `ND330_2026.D53.K3.Pa` (khung 70–100 triệu) |
+| Chất lượng thấp | 5/5 đúng | `mismatch` (đúng) |
+| Chụp điện thoại | 4/5: OCR đọc "Nghị định sö 330" ⇒ `out_of_corpus` thay vì `not_found` | `mismatch` (đúng) |
+- Thêm 1 dòng ngoài E.5.2: "Căn cứ Nghị định số 330/2026/NĐ-CP" ⇒ `ok`. Đây cũng là một căn cứ được viện dẫn trong tệp nên tổng là 6 căn cứ.
+- Thời gian kiểm tra một câu: khoảng 3–5 ms (không LLM); nạp corpus 0,05 s lúc khởi động.
+
+### DoD DK2
+- [x] Mẫu kiểm tra văn bản ra đúng 6 dòng của E.5.2 (5 căn cứ + 1 con số), cộng thêm dòng "Căn cứ NĐ 330" ở trên.
+- [x] `usage.llm_calls = 0`, `generator = extractive`, `citations = []`.
+- [x] Parity 50/50 với neo4j và networkx (P1–P4); file kết quả giống từng byte lần chạy Pha A. Báo cáo: `docs/parity/dk2-neo4j.md`, `dk2-networkx.md`.
+- [x] `git diff main..HEAD -- backend/app/engine ':!backend/app/engine/doc_check' data/config` rỗng.
+
+### Kết quả kiểm tra
+- `ruff check` + `ruff format --check`: sạch. Lưu ý: `app/engine/` bị loại khỏi ruff (engine đóng băng), nên 3 file mới trong `doc_check/` được mình chạy ruff riêng; CI không lint chúng.
+- `uv run pytest -m "not integration and not parity"`: **486 passed, 1 skipped** (sau DK1: 463).
+- `uv run pytest -m integration` (docker compose, `TESSERACT_CMD`, bộ mẫu): **37 passed**.
+- `python contract/validate_examples.py .`: **96 payload, 0 lỗi** (`openapi.yaml` không đổi).
+- Log server khi chạy thật: không có chữ của tệp hay nội dung câu hỏi.
+
+### Chỗ tự quyết (PRD chưa ghi rõ)
+1. Dòng "Căn cứ Nghị định số 330/2026/NĐ-CP" được báo như một căn cứ `ok` (tổng 6, E.5.2 chỉ liệt kê 5).
+2. **Ghép con số với căn cứ:** cùng câu ⇒ cùng đoạn ⇒ nếu vẫn không có căn cứ nào chứa số cùng loại thì lấy căn cứ gần nhất **trước đó trong cùng tệp**. Bước cuối vượt chữ "cùng câu hoặc đoạn" của E.5.1, nhưng cần có nó thì mẫu B1 mới ra `mismatch`: số tiền nằm ở dòng sau Điều 1, cùng đoạn với khoản 9 (không tồn tại).
+3. Chỉ xét số tiền / thời hạn trong đoạn có ít nhất một căn cứ (số đứng một mình không được liệt kê).
+4. Dấu ":" ở cuối dòng cũng kết thúc câu (vì OCR hay đọc nhầm).
+5. Tiêu đề "Điều 1." đứng đầu dòng là điều của chính văn bản trong tệp ⇒ bỏ qua, không báo `unresolved`.
+6. Thêm cách đọc "Luật <tên> số N/YYYY/…" (bộ đọc Ch.10 chỉ đọc "Luật số …"), cùng file với khoảng / danh sách Điều.
+7. Cùng một căn cứ lặp lại trong **một tệp** chỉ báo 1 lần; khác tệp thì báo riêng.
+8. Mã trong ngoặc `[...]` của `content` luôn mở được: `ok` ⇒ đơn vị đó; hết hiệu lực ⇒ điều khoản bãi bỏ; không tồn tại ⇒ Điều gần nhất có thật. Căn cứ cấp văn bản không có mã.
+9. Dòng tóm tắt chỉ thêm ", n chưa xác định được văn bản" khi n > 0 (mẫu E.5.3 không có chỗ cho `unresolved`).
+10. Văn bản thay thế lấy từ `documents.json` (`replaced_by`); điều khoản bãi bỏ tìm bằng chữ (đơn vị của văn bản thay thế chứa số hiệu + "hết hiệu lực"), không truy vấn đồ thị.
+11. Quá 5 tệp ⇒ `422 ATTACHMENT_LIMIT` `per_message` như quy tắc 23 (trước đây model request đổi thành `VALIDATION_ERROR`).
+12. Mock: không có kịch bản riêng cho `doc_check`; mock và thật chạy cùng bộ kiểm tra trên `data/corpus`.
+13. `doc_check` vẫn chờ engine nạp xong (503 `ENGINE_NOT_READY` trong khoảng 30–40 s đầu ở máy thật), giống câu xã giao.
+14. Câu trả lời `doc_check` **được tính** vào thống kê admin (`answered`, `extractive`), không bị loại như câu xã giao.
+
+### Vấn đề tồn đọng
+- Ảnh chụp điện thoại: lỗi OCR có thể làm sai kết quả một cụm. Người dùng sửa được bằng trình xem chữ (FDK2).
+- Database demo có thêm tài khoản test `dod.dk2_d4cff9` và 1 hội thoại `doc_check` (RUNBOOK mục 4 dọn được tài khoản `dod.*`).
+- Chat frontend: FDK2 (`DocCheckCard`, E26) giờ làm được với backend thật và ví dụ `assistant_message_doc_check.json`. `meta.json.doc_check` giờ là object.
+- Vẫn còn từ DK1: ngưỡng `LOW_CONFIDENCE` (Q-DK1); dung lượng image Docker.
+- Tiếp theo theo PRD: DK4 (đo trên laptop demo + quay video dự phòng).
+
+### Sign-off
+- Người duyệt: _ | Ngày: _ | Ghi chú: _
