@@ -110,6 +110,39 @@ def test_block_warnings_match_expected(readings: list[tuple[dict[str, str], Read
         assert "LAW_TEXT" not in codes, row["file"]
 
 
+# expected.jsonl `ket_qua` -> DocCheckReference.result / DocCheckNumber.result
+DOC_CHECK_RESULT = {
+    "OK_ton_tai_con_hieu_luc": "ok",
+    "OK_ton_tai": "ok",
+    "HET_HIEU_LUC": "expired",
+    "KHONG_TON_TAI": "not_found",
+    "LECH": "mismatch",
+}
+# OCR misses per variant on B1 (DK2.4 run): the phone photo reads "Nghị định sö 330" in one phrase
+MAX_DOC_CHECK_MISSES = {"sach": 0, "chat_luong_thap": 0, "chup_dien_thoai": 1}
+
+
+def test_doc_check_on_the_real_ocr_text(readings: list[tuple[dict[str, str], Reading, float]]) -> None:
+    """E.10: the doc_check sample (B1) through real OCR gives the rows of expected.jsonl (= PRD E.5.2)."""
+    from app.engine.doc_check.doc_check import Corpus, check
+
+    corpus = Corpus.load(REPO_DIR / "data" / "corpus")
+    [sample] = [
+        e for e in map(json.loads, (SAMPLES / "expected.jsonl").open(encoding="utf-8")) if e["mode"] == "doc_check"
+    ]
+    wanted = {(r["ma"], DOC_CHECK_RESULT[r["ket_qua"]]) for r in sample["refs"]}
+    wanted_numbers = {(n["doi_chieu"], DOC_CHECK_RESULT[n["ket_qua"]]) for n in sample["so_lieu"]}
+    for row, reading, _ in readings:
+        if row["id"] != sample["id"]:
+            continue
+        result = check([(c.chunk_id, c.text) for c in reading.chunks], corpus)
+        got = {(r["unit_id"], r["result"]) for r in result["references"]}
+        numbers = {(n["unit_id"], n["result"]) for n in result["numbers"]}
+        misses = len(wanted - got) + len(wanted_numbers - numbers)
+        assert misses <= MAX_DOC_CHECK_MISSES[row["bien_the"]], (row["file"], wanted - got, wanted_numbers - numbers)
+        assert result["summary"]["total"] == 6  # the five of E.5.2 + the "Căn cứ Nghị định số 330" line
+
+
 def test_two_page_contract_pdf_through_the_api(cmd: str, make_client: Callable[..., TestClient]) -> None:
     """DoD: a sample PDF is `ready` with chunks on the right page (Điều 7 is on page 2 of L5)."""
     pages = [Image.open(SAMPLES / "images" / f"L5_hop_dong_ld_01__p{n}__sach.png").convert("RGB") for n in (1, 2)]
