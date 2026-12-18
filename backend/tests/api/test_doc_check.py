@@ -146,3 +146,27 @@ def test_shares_the_lookup_rate_limit(make_client: Callable[..., TestClient]) ->
         f"{API}/conversations/{cid}/messages", json={"content": "Dữ liệu cá nhân là gì?"}, headers=headers
     )
     assert asked.status_code == 429
+
+
+@pytest.mark.parametrize("mode", ["lookup", "case_analysis"])
+def test_questions_without_files_reach_the_engine_unchanged(make_client: Callable[..., TestClient], mode: str) -> None:
+    """D35 / E.10 regression: with both switches on, a question without files gives the engine exactly what it got
+    before DK2 (the engine, lookup_engine and the prompt are unchanged, so the Ollama body is the same)."""
+    client = make_client(attachments_enabled=True, doc_check_enabled=True, case_analysis_enabled=True)
+    qa = client.app.state.services.qa  # type: ignore[attr-defined]
+    engine, calls = qa._engine, []
+
+    async def answer(question: str, **kwargs: Any) -> Any:
+        calls.append((question, kwargs))
+        return await original(question, **kwargs)
+
+    original = engine.answer
+    engine.answer = answer
+    headers = auth_headers(client)
+    cid = str(client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"])
+    question = "Dữ liệu cá nhân nhạy cảm gồm những gì?"
+    body = {"content": question, "mode": mode, "generator": "llm", "attachment_ids": []}
+    assert client.post(f"{API}/conversations/{cid}/messages", json=body, headers=headers).status_code == 200
+    [(sent, kwargs)] = calls
+    assert sent == question
+    assert (kwargs["generator"], kwargs["mode"]) == ("llm", mode)
