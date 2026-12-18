@@ -28,6 +28,7 @@ from app.services.attachment_service import MSG_FAILED as MSG_ATTACHMENT_FAILED
 from app.services.attachment_service import AttachmentService, Reader, build_mock_reader, build_reader
 from app.services.cache_service import AnswerCache
 from app.services.conversation_service import ConversationService
+from app.services.doc_check_service import DocCheckService
 from app.services.document_service import CorpusDocumentService, MockDocumentService
 from app.services.examples import ContractExamples
 from app.services.lookup_engine import LookupEngine, question_key
@@ -36,7 +37,7 @@ from app.services.qa_service import MSG_PROCESSING_FAILED, AnswerEngine, QaServi
 from app.services.rate_limit import InMemoryRateLimiter, RateLimiter, RedisRateLimiter
 from app.services.small_talk import SmallTalk
 from app.services.stats_service import MockStatsService, StatsService
-from app.services.system_service import MockSystemService, SystemService
+from app.services.system_service import DOC_CHECK_DISCLAIMER, MockSystemService, SystemService
 from app.services.user_auth import UserAuth
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,14 @@ def _law_numbers(documents: MockDocumentService | CorpusDocumentService) -> list
     return [d.number for d in documents.list_documents().items]  # for the LAW_TEXT warning
 
 
+def _doc_check(settings: Settings, disclaimer: str) -> DocCheckService | None:
+    """Rule-based on data/corpus, the same in mock and real mode (no model needed); None without a corpus."""
+    corpus = settings.data_dir / "corpus"
+    if not (corpus / "units.jsonl").is_file():
+        return None
+    return DocCheckService(corpus, DOC_CHECK_DISCLAIMER, disclaimer)
+
+
 def _mock_reader(settings: Settings, examples: ContractExamples) -> Reader:
     return build_mock_reader(examples, settings.mock_delay_min, settings.mock_delay_max)
 
@@ -162,16 +171,27 @@ def build_mock_services(settings: Settings) -> Services:
     engine = MockEngine(examples, settings.mock_delay_min, settings.mock_delay_max)
     limiters = _in_memory_limiters(settings)
     documents = MockDocumentService(examples, settings.data_dir / "corpus" / "units.jsonl")
-    small_talk = _small_talk(documents, examples.get("meta")["texts"]["disclaimer"])
+    disclaimer = examples.get("meta")["texts"]["disclaimer"]
+    small_talk = _small_talk(documents, disclaimer)
+    attachments = AttachmentService(settings, repo, _mock_reader(settings, examples), limiters.upload)
+    qa = QaService(
+        settings,
+        repo,
+        engine,
+        _question_limiters(limiters),
+        small_talk,
+        attachments=attachments,
+        doc_check=_doc_check(settings, disclaimer),
+    )
     return Services(
         system=MockSystemService(settings, examples),
         documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, _question_limiters(limiters), small_talk),
+        qa=qa,
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=MockStatsService(examples),
-        attachments=AttachmentService(settings, repo, _mock_reader(settings, examples), limiters.upload),
+        attachments=attachments,
     )
 
 
@@ -221,15 +241,27 @@ def build_real_services(settings: Settings) -> Services:
 
     documents = CorpusDocumentService(settings.data_dir / "corpus")
     small_talk = _small_talk(documents, DISCLAIMER)
+    attachments = AttachmentService(settings, repo, build_reader(settings, _law_numbers(documents)), limiters.upload)
+    qa = QaService(
+        settings,
+        repo,
+        engine,
+        _question_limiters(limiters),
+        small_talk,
+        versions,
+        cache,
+        attachments=attachments,
+        doc_check=_doc_check(settings, DISCLAIMER),
+    )
     return Services(
         system=SystemService(settings, db, lookup, version, versions["case_analysis"]),
         documents=documents,
         conversations=ConversationService(repo),
-        qa=QaService(settings, repo, engine, _question_limiters(limiters), small_talk, versions, cache),
+        qa=qa,
         admin=_admin(settings, limiters),
         users=_users(settings, repo, limiters),
         stats=StatsService(StatsRepository(sessions)),
-        attachments=AttachmentService(settings, repo, build_reader(settings, _law_numbers(documents)), limiters.upload),
+        attachments=attachments,
         repo=repo,
         lookup=lookup,
         db=db,

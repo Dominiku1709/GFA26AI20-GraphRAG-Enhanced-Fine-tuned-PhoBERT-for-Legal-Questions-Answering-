@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     ocr_max_parallel: int = Field(default=1, ge=1)
     ocr_warn_conf: float = Field(default=0.90, ge=0, le=1)  # LOW_CONFIDENCE below this page confidence (Q-DK1)
     rate_limit_upload: str = "10/minute"  # uploads per user_id
+    doc_check_enabled: bool = False  # mode doc_check (D42); also needs ATTACHMENTS_ENABLED
 
     # --- SSE ---
     sse_ping_seconds: float = Field(default=15, gt=0)

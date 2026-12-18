@@ -11,7 +11,7 @@ import random
 import statistics
 import time
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import timedelta
 from pathlib import PureWindowsPath
 from typing import Any, NoReturn
@@ -49,6 +49,7 @@ EXPIRY_SWEEP_SECONDS = 600  # PRD E.8: delete expired files every 10 minutes
 MULTIPART_SLACK_BYTES = 64 * 1024  # multipart headers around the file, for the Content-Length pre-check
 DEFAULT_FILENAME = "tệp"
 
+ChunkTexts = list[tuple[str, str]]  # (chunk_id, masked text); a name, as `list` is a method of the service
 MSG_UNAVAILABLE = "Tính năng tệp đính kèm hiện chưa được bật."
 MSG_NOT_FOUND = "Không tìm thấy tệp đính kèm."
 MSG_EXPIRED = "Tệp đính kèm đã quá {hours} giờ nên đã bị xoá. Vui lòng tải tệp lên lại."
@@ -56,6 +57,7 @@ MSG_TYPE = "Chỉ nhận ảnh JPEG, PNG hoặc tệp PDF."
 MSG_TOO_LARGE = "Tệp đính kèm tối đa {limit} MB."
 MSG_TOO_MANY = "Mỗi hội thoại chỉ được đính kèm tối đa {limit} tệp."
 MSG_FAILED = "Không đọc được chữ trong tệp đính kèm. Hãy gỡ tệp này hoặc thử ảnh rõ hơn."
+MSG_NOT_READY = "Tệp đính kèm chưa đọc xong. Vui lòng chờ trong giây lát."
 MSG_RATE_LIMITED = "Bạn tải tệp quá nhanh. Vui lòng thử lại sau {seconds} giây."
 MSG_NO_FILE = "Thiếu tệp (trường `file`)."
 MSG_UNKNOWN_CHUNK = "Không có đoạn này trong tệp."
@@ -74,6 +76,11 @@ def attachments_meta(s: Settings) -> dict[str, Any]:
         "ttl_hours": s.attach_ttl_hours,
         "warn_confidence": s.ocr_warn_conf,
     }
+
+
+def doc_check_meta(s: Settings) -> dict[str, Any]:
+    """`Meta.doc_check` (E.7.4, D42): on only when both switches are on."""
+    return {"enabled": s.doc_check_enabled and s.attachments_enabled, "experimental": True}
 
 
 def build_reader(s: Settings, law_numbers: Iterable[str]) -> Reader:
@@ -309,6 +316,23 @@ class AttachmentService:
 
     async def get(self, user_id: UUID, attachment_id: UUID) -> Attachment:
         return to_attachment(await self._live(user_id, attachment_id))
+
+    async def chunks_for_question(
+        self, user_id: UUID, conversation_id: UUID, attachment_ids: Sequence[UUID]
+    ) -> ChunkTexts:
+        """Contract rule 23: each file is this user's and this conversation's (404), unexpired (410) and read
+        (409 / 422). Returns the masked text of all files as `(chunk_id, text)`, file by file."""
+        chunks: ChunkTexts = []
+        for attachment_id in dict.fromkeys(attachment_ids):
+            record = await self._live(user_id, attachment_id)
+            if record.conversation_id != conversation_id:
+                raise not_found(MSG_NOT_FOUND)
+            if record.status == "processing":
+                raise ApiError(ErrorCode.ATTACHMENT_NOT_READY, MSG_NOT_READY, 409)
+            if record.status == "failed":
+                raise ApiError(ErrorCode.ATTACHMENT_FAILED, MSG_FAILED, 422)
+            chunks += [(c.chunk_id, c.text) for c in await self._repo.list_chunks(attachment_id)]
+        return chunks
 
     async def delete(self, user_id: UUID, attachment_id: UUID) -> None:
         await self._live(user_id, attachment_id)

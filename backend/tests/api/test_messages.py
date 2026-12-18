@@ -214,13 +214,17 @@ def case_client(make_client: Callable[..., TestClient]) -> TestClient:
     return make_client(case_analysis_enabled=True)
 
 
-def test_doc_check_not_available_yet(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
-    """Contract v2.3.0 until DK2: `doc_check` -> 409 MODE_UNAVAILABLE before anything is stored."""
+@pytest.mark.parametrize("switches", [{}, {"attachments_enabled": True}, {"doc_check_enabled": True}])
+def test_doc_check_switched_off(make_client: Callable[..., TestClient], switches: dict[str, bool]) -> None:
+    """D42: `doc_check` needs DOC_CHECK_ENABLED and ATTACHMENTS_ENABLED, else 409 before anything is stored."""
+    client = make_client(**switches)
+    headers = auth_headers(client)
+    cid = client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
     body = example_json("send_message_request_doc_check.json")
-    response = client.post(f"{API}/conversations/{conversation_id}/messages", json=body, headers=headers)
+    response = client.post(f"{API}/conversations/{cid}/messages", json=body, headers=headers)
     assert response.status_code == 409 and response.json()["error"]["code"] == "MODE_UNAVAILABLE"
-    assert client.get(f"{API}/conversations/{conversation_id}/messages", headers=headers).json()["items"] == []
-    assert client.get(f"{API}/meta").json()["doc_check"] is None
+    assert client.get(f"{API}/conversations/{cid}/messages", headers=headers).json()["items"] == []
+    assert client.get(f"{API}/meta").json()["doc_check"] == {"enabled": False, "experimental": True}
 
 
 @pytest.mark.parametrize("mode", ["lookup", "case_analysis"])
@@ -244,9 +248,17 @@ def test_empty_attachment_ids_is_the_old_request(
     assert (answer["attachment_ids"], answer["doc_check"]) == ([], None)
 
 
-def test_too_many_attachment_ids(client: TestClient, headers: dict[str, str], conversation_id: str) -> None:
-    response = ask(client, conversation_id, headers, mode="doc_check", attachment_ids=[str(uuid4()) for _ in range(6)])
-    assert response.status_code == 422 and response.json()["error"]["code"] == "VALIDATION_ERROR"
+def test_too_many_attachment_ids(make_client: Callable[..., TestClient]) -> None:
+    """Contract rule 23: more than 5 files -> 422 ATTACHMENT_LIMIT `per_message` (example error_attachment_limit)."""
+    client = make_client(attachments_enabled=True, doc_check_enabled=True)
+    headers = auth_headers(client)
+    cid = client.post(f"{API}/conversations", json={"title": None}, headers=headers).json()["id"]
+    response = ask(client, cid, headers, mode="doc_check", attachment_ids=[str(uuid4()) for _ in range(6)])
+    assert response.status_code == 422
+    error, expected = response.json()["error"], example_json("error_attachment_limit.json")["error"]
+    assert {k: error[k] for k in ("code", "message", "details")} == {
+        k: expected[k] for k in ("code", "message", "details")
+    }
 
 
 @pytest.mark.parametrize(

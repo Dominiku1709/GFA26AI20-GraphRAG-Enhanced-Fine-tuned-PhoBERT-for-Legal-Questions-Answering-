@@ -99,16 +99,16 @@ class _Ref:
 def check(chunks: Sequence[tuple[str, str]], corpus: Corpus) -> dict[str, Any]:
     references: list[_Ref] = []
     numbers: list[dict[str, Any]] = []
-    seen: set[tuple[str, str | None, str]] = set()
+    seen: set[tuple[str, str, str | None, str]] = set()
     earlier: dict[str, list[_Ref]] = {}  # file "F1" -> references read so far, for a value without one nearby
     for chunk_id, text in chunks:
         found = _references(chunk_id, text, corpus)
+        file = chunk_id.split(".", 1)[0]
         for ref in found:
-            key = (ref.phrase, ref.unit_id or ref.document_id, ref.result)
-            if key not in seen:  # the same citation repeated says nothing new
+            key = (file, ref.phrase, ref.unit_id or ref.document_id, ref.result)
+            if key not in seen:  # the same citation repeated in one file says nothing new
                 seen.add(key)
                 references.append(ref)
-        file = chunk_id.split(".", 1)[0]
         if found:  # values only count next to a reference (same sentence or chunk, E.5.1)
             numbers += _numbers(chunk_id, text, found, earlier.get(file, []), corpus)
         earlier.setdefault(file, []).extend(found)

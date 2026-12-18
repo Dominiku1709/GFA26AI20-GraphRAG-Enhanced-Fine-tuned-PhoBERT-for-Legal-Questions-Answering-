@@ -96,7 +96,7 @@ def test_meta_follows_the_switch(client: TestClient, on: TestClient) -> None:
         "ttl_hours": 24,
         "warn_confidence": 0.9,
     }
-    assert client.get(f"{API}/meta").json()["doc_check"] is None  # DK2
+    assert client.get(f"{API}/meta").json()["doc_check"] == {"enabled": False, "experimental": True}
 
 
 def test_upload_read_and_text(on: TestClient) -> None:

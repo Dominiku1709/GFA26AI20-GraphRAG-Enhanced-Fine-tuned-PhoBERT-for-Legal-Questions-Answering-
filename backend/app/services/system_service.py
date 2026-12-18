@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import API_VERSION, APP_VERSION, Settings
 from app.core.integrity import prompt_sha
 from app.schemas.system import ComponentHealth, ComponentState, Health, Meta
-from app.services.attachment_service import attachments_meta
+from app.services.attachment_service import attachments_meta, doc_check_meta
 from app.services.examples import ContractExamples
 from app.services.lookup_engine import LookupEngine
 
@@ -61,6 +61,7 @@ class MockSystemService:
             graph_backend=s.graph_backend,
             limits=_limits(s),
             attachments=attachments_meta(s),
+            doc_check=doc_check_meta(s),
         )
         if data["case_analysis"] is not None:  # D30: same switch as in real mode
             data["case_analysis"].update(
@@ -118,7 +119,7 @@ class SystemService:
                     "refusal": REFUSAL_CASE,
                 },
                 "attachments": attachments_meta(settings),
-                "doc_check": None,  # DK2
+                "doc_check": doc_check_meta(settings),
             }
         )
         self._redis = Redis.from_url(settings.redis_url, socket_timeout=CHECK_TIMEOUT_SECONDS)

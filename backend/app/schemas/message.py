@@ -39,7 +39,7 @@ class SendMessageRequest(ApiModel):
     generator: Generator = Generator.llm
     mode: AnswerMode = AnswerMode.lookup
     debug: bool = False
-    attachment_ids: Annotated[list[UUID], Field(max_length=MAX_ATTACHMENTS_PER_MESSAGE)] = []  # v2.3.0
+    attachment_ids: list[UUID] = []  # v2.3.0; over MAX_ATTACHMENTS_PER_MESSAGE -> ATTACHMENT_LIMIT (rule 23)
 
     @field_validator("content")
     @classmethod
