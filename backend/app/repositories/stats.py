@@ -28,7 +28,8 @@ SELECT
     count(*) FILTER (WHERE m.state = 'completed' AND m.generator = 'extractive')      AS extractive,
     count(f.score) FILTER (WHERE f.score = 1)                                         AS up,
     count(f.score) FILTER (WHERE f.score = -1)                                        AS down,
-    count(*) FILTER (WHERE m.state = 'completed' AND jsonb_array_length(coalesce(m.context, '[]')) > 0)
+    count(*) FILTER (WHERE m.state = 'completed'
+                     AND CASE jsonb_typeof(m.context) WHEN 'array' THEN jsonb_array_length(m.context) ELSE 0 END > 0)
                                                                                       AS with_context,
     count(*) FILTER (WHERE m.state = 'completed' AND jsonb_path_exists(m.context, '$[*] ? (@.source == "graph")'))
                                                                                       AS graph_context,
