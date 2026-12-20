@@ -25,6 +25,7 @@ import answered from "../../../contract/examples/assistant_message_answered.json
 import caseAnswered from "../../../contract/examples/assistant_message_case_answered.json";
 import caseFallback from "../../../contract/examples/assistant_message_case_fallback.json";
 import caseOutOfScope from "../../../contract/examples/assistant_message_case_out_of_scope.json";
+import docCheck from "../../../contract/examples/assistant_message_doc_check.json";
 import chitchat from "../../../contract/examples/assistant_message_chitchat.json";
 import failed from "../../../contract/examples/assistant_message_failed.json";
 import fallbackDebug from "../../../contract/examples/assistant_message_fallback_debug.json";
@@ -64,6 +65,7 @@ export const examples = {
   caseFallback: caseFallback as AssistantMessage,
   caseOutOfScope: caseOutOfScope as AssistantMessage,
   chitchat: chitchat as AssistantMessage,
+  docCheck: docCheck as AssistantMessage,
   failed: failed as AssistantMessage,
   fallbackDebug: fallbackDebug as AssistantMessage,
   llmUnavailable: llmUnavailable as AssistantMessage,

@@ -186,7 +186,12 @@ function storeMessage(message: AssistantMessage): void {
   save();
 }
 
-function pendingAnswer(conversationId: string, replyTo: string, mode: AnswerMode): AssistantMessage {
+function pendingAnswer(
+  conversationId: string,
+  replyTo: string,
+  mode: AnswerMode,
+  attachmentIds: string[],
+): AssistantMessage {
   return {
     id: uuid(),
     conversation_id: conversationId,
@@ -209,7 +214,7 @@ function pendingAnswer(conversationId: string, replyTo: string, mode: AnswerMode
     debug: null,
     mode,
     case_analysis: null,
-    attachment_ids: [],
+    attachment_ids: attachmentIds,
     doc_check: null,
     created_at: now(),
     completed_at: null,
@@ -228,6 +233,7 @@ function finalAnswer(example: AssistantMessage, pending: AssistantMessage): Assi
     completed_at: example.completed_at === null ? null : now(),
     feedback: null,
     mode: pending.mode, // small talk keeps the mode it was asked in (backend qa_service)
+    attachment_ids: pending.attachment_ids,
     // Examples without debug borrow the fallback one (PRD_FRONTEND 10.9.5); small talk has none (contract 5.1).
     debug: completed && example.status !== "chitchat" ? (example.debug ?? examples.fallbackDebug.debug) : null,
   };
@@ -247,6 +253,7 @@ const EXAMPLE_OF = {
   case_fallback: examples.caseFallback,
   case_out_of_scope: examples.caseOutOfScope,
   chitchat: examples.chitchat, // not a scenario: chosen by the question itself
+  doc_check: examples.docCheck, // not a scenario: every valid document-check question (backend mock runs the real check)
 } as const;
 
 type Resolved = Exclude<Scenario, "random">;
@@ -275,6 +282,14 @@ function streamSteps(
   includeDebug: boolean,
 ): Step[] {
   const store = () => storeMessage(final);
+  if (scenario === "doc_check")
+    // contract 4.4 / rule 8.25: no queue, no LLM, one stage
+    return [
+      { frame: { event: "message.created", data: { user_message: userMessage, assistant_message_id: final.id } } },
+      { frame: { event: "status", data: { stage: "checking_references", queue_position: null, eta_seconds: null } } },
+      { frame: { event: "answer", data: present(final, includeDebug) }, effect: store },
+      { frame: { event: "done", data: { assistant_message_id: final.id, timings_ms: final.timings_ms } } },
+    ];
   const source =
     scenario === "fallback"
       ? sseText.fallback
@@ -417,9 +432,8 @@ export const handlers = [
       enabled: currentScenario() !== "case_disabled", // FD24
     };
     const attachments = examples.meta.attachments && { ...examples.meta.attachments, enabled: !filesOff() };
-    // shortcut: the contract example has doc_check = null until the backend's DK2; on here so FDK1 can test the
-    // document-check composer. Questions in that mode get 409 (see POST …/messages) until FDK2.
-    const docCheck = { enabled: !filesOff(), experimental: true } as const;
+    // contract: doc_check is off when attachments are off
+    const docCheck = examples.meta.doc_check && { ...examples.meta.doc_check, enabled: !filesOff() };
     return ok({ ...examples.meta, qa_mode: "mock", case_analysis: caseAnalysis, attachments, doc_check: docCheck });
   }),
 
@@ -713,20 +727,22 @@ export const handlers = [
       // Contract 8.18: checked before anything else (after the conversation).
       if (mode === "case_analysis" && picked === "case_disabled")
         return fail(409, "MODE_UNAVAILABLE", { message: MSG_MODE_UNAVAILABLE });
-      // shortcut: document check answers come with FDK2 (backend DK2); until then the files are checked (rule 23,
-      // so E29 sees a 410) and a valid question gets the backend's current 409.
-      if (mode === "doc_check")
-        return (
-          (!filesOff() && filesRefusal(user, row.id, ids as string[])) ||
-          fail(409, "MODE_UNAVAILABLE", { message: MSG_DOC_CHECK_UNAVAILABLE })
-        );
-      if (ids.length > 0) return fail(422, "ATTACHMENT_NOT_ALLOWED"); // contract 8.23: files only in doc_check
+      const docCheck = mode === "doc_check";
+      if (docCheck && filesOff()) return fail(409, "MODE_UNAVAILABLE", { message: MSG_DOC_CHECK_UNAVAILABLE });
+      if (ids.length > 0 && !docCheck) return fail(422, "ATTACHMENT_NOT_ALLOWED"); // contract 8.23: files only in doc_check
+      const refusal = docCheck && filesRefusal(user, row.id, ids as string[]); // rule 23
+      if (refusal) return refusal;
       if (mode === "case_analysis" && picked === "case_rate_limited")
         return fail(429, "RATE_LIMITED", {
           retryAfter: 20,
           message: "Bạn gửi quá nhiều câu hỏi. Vui lòng thử lại sau 20 giây.",
         });
-      const scenario = scenarioForMode(picked, mode, body.generator);
+      // rule 8.26: doc_check shares the lookup rate limit; no other scenario reaches it (no queue, no LLM)
+      const scenario = docCheck
+        ? picked === "rate_limited"
+          ? "rate_limited"
+          : "doc_check"
+        : scenarioForMode(picked, mode, body.generator);
       const content = body.content.trim();
       if (!content) return fail(422, "INPUT_EMPTY", { message: MSG_INPUT_EMPTY });
       if (body.content.length > MAX_QUESTION)
@@ -739,7 +755,7 @@ export const handlers = [
       const includeDebug = body.debug === true;
 
       // Small talk (contract rule 8.17): after the rate limit, but no queue, engine or scenario answer.
-      const smallTalk = isSmallTalk(content);
+      const smallTalk = !docCheck && isSmallTalk(content);
       const chosen = smallTalk && scenario !== "rate_limited" ? "chitchat" : scenario;
       if (chosen === "busy") return fail(503, "BUSY", { retryAfter: 10, details: { queue_size: 8, eta_seconds: 135 } });
       if (chosen === "rate_limited")
@@ -761,7 +777,7 @@ export const handlers = [
         content: maskPii(content),
         created_at: now(),
       };
-      const pending = pendingAnswer(row.id, userMessage.id, mode);
+      const pending = pendingAnswer(row.id, userMessage.id, mode, ids as string[]);
       db.messages.push(userMessage, pending);
       row.title ??= userMessage.content.slice(0, 60);
       row.updated_at = userMessage.created_at;

@@ -245,23 +245,37 @@ describe("attachments", () => {
     expect((await get()).status).toBe(404);
   });
 
-  it("files only go with doc_check, which checks them (rule 23) and then answers 409 until FDK2", async () => {
+  it("files only go with doc_check, which checks them (rule 23) and answers with the real example", async () => {
     const token = await register();
     const conversation = await newConversation(token);
-    const send = async (body: object) =>
-      (
-        await call<ErrorResponse>(`/conversations/${conversation.id}/messages`, {
-          method: "POST",
-          token,
-          body: JSON.stringify({ content: "Kiểm tra giúp tôi", ...body }),
-        })
-      ).body.error.code;
-    expect(await send({ attachment_ids: [crypto.randomUUID()] })).toBe("ATTACHMENT_NOT_ALLOWED");
-    expect(await send({ mode: "doc_check", attachment_ids: [] })).toBe("ATTACHMENT_REQUIRED");
+    const post = (body: object, accept = "application/json") =>
+      fetch(`${BASE}/conversations/${conversation.id}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: accept },
+        body: JSON.stringify({ content: "Kiểm tra giúp tôi", ...body }),
+      });
+    const code = async (body: object) => ((await (await post(body)).json()) as ErrorResponse).error.code;
+    expect(await code({ attachment_ids: [crypto.randomUUID()] })).toBe("ATTACHMENT_NOT_ALLOWED");
+    expect(await code({ mode: "doc_check", attachment_ids: [] })).toBe("ATTACHMENT_REQUIRED");
     const { id } = (await upload(token, conversation.id, PNG, "a.png")).body;
-    expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("ATTACHMENT_NOT_READY");
+    expect(await code({ mode: "doc_check", attachment_ids: [id] })).toBe("ATTACHMENT_NOT_READY");
     await new Promise((r) => setTimeout(r, 350));
-    expect(await send({ mode: "doc_check", attachment_ids: [id] })).toBe("MODE_UNAVAILABLE");
+
+    const frames = parseSse(
+      await (await post({ mode: "doc_check", attachment_ids: [id] }, "text/event-stream")).text(),
+    );
+    const events = frames.flatMap((f) => ("event" in f ? [f] : []));
+    expect(events.map((f) => f.event)).toEqual(["message.created", "status", "answer", "done"]);
+    expect((events[1]!.data as { stage: string }).stage).toBe("checking_references");
+    const answer = events[2]!.data as AssistantMessage;
+    expect([answer.mode, answer.generator, answer.attachment_ids, answer.doc_check?.summary.total]).toEqual([
+      "doc_check",
+      "extractive",
+      [id],
+      6,
+    ]);
+    setScenario("attachments_off");
+    expect(await code({ mode: "doc_check", attachment_ids: [id] })).toBe("MODE_UNAVAILABLE");
   });
 
   it("serves the text once ready and stores a corrected chunk, masked again (#27–#28)", async () => {
