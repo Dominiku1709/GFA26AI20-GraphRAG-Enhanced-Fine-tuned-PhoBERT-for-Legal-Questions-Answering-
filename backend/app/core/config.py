@@ -118,7 +118,7 @@ class Settings(BaseSettings):
     attach_max_per_conversation: int = Field(default=20, ge=1)
     attach_ttl_hours: int = Field(default=24, ge=1)
     ocr_max_parallel: int = Field(default=1, ge=1)
-    ocr_warn_conf: float = Field(default=0.90, ge=0, le=1)  # LOW_CONFIDENCE below this page confidence (Q-DK1)
+    ocr_warn_conf: float = Field(default=0.70, ge=0, le=1)  # LOW_CONFIDENCE below this page confidence (Q-DK1, DK4)
     rate_limit_upload: str = "10/minute"  # uploads per user_id
     doc_check_enabled: bool = False  # mode doc_check (D42); also needs ATTACHMENTS_ENABLED
 

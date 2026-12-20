@@ -968,7 +968,7 @@ Hai trang còn CER cao là mẫu thẻ căn cước giả và danh sách khách 
 | `ID_DOCUMENT` | (số định danh hoặc dãy 12 chữ số) **và** (căn cước / CCCD / hộ chiếu / giấy phép lái xe) | Hộp thoại: "Tệp có vẻ là giấy tờ tùy thân. Không cần gửi giấy tờ, hãy mô tả sự việc." [Gỡ tệp] [Vẫn dùng] |
 | `PERSONAL_DATA_LIST` | ≥ 3 dòng có SĐT / email, hoặc bảng có cột "điện thoại / địa chỉ / email" ≥ 3 hàng | Như trên, nội dung "danh sách dữ liệu của nhiều người" |
 | `LAW_TEXT` | ≥ 3 dòng mở đầu "Điều \d+." và tên văn bản trùng corpus | "Văn bản này đã có trong hệ thống, hãy hỏi trực tiếp" (vẫn cho dùng) |
-| `LOW_CONFIDENCE` | Độ tin cậy trung bình trang < `OCR_WARN_CONF` (0,90, Q-DK1) | Huy hiệu ⚠ trên thẻ + gợi ý mở trình xem để kiểm tra |
+| `LOW_CONFIDENCE` | Độ tin cậy trung bình trang < `OCR_WARN_CONF` (0,70, Q-DK1) | Huy hiệu ⚠ trên thẻ + gợi ý mở trình xem để kiểm tra |
 | `NO_TEXT` | < 20 ký tự sau OCR | Thẻ lỗi: "Không đọc được chữ trong tệp" |
 | `TRUNCATED_PAGES` | PDF > 20 trang | Chỉ đọc 20 trang đầu, báo rõ |
 
@@ -1092,7 +1092,7 @@ DocCheckResult:
 #### E.7.4 `/meta` (bắt buộc, có thể `null` khi server chưa có tính năng — như `case_analysis`)
 ```
 attachments: { enabled, experimental: true, max_per_message: 5, max_per_conversation: 20, max_mb: 10, max_pages: 20,
-               media_types: [...], ttl_hours: 24, warn_confidence: 0.90 } | null
+               media_types: [...], ttl_hours: 24, warn_confidence: 0.70 } | null
 doc_check:   { enabled, experimental: true } | null        # enabled = DOC_CHECK_ENABLED và ATTACHMENTS_ENABLED
 texts:       thêm attachment_privacy_notice, doc_check_disclaimer
 ```
@@ -1177,7 +1177,7 @@ FDK1: `ModeToggle`, `AttachButton`, Tray / Chip, poll, `AttachmentWarningDialog`
 ### E.13 Câu hỏi mở (không chặn DK0)
 | ID | Câu hỏi | Mặc định |
 |---|---|---|
-| Q-DK1 | Ngưỡng ⚠ `OCR_WARN_CONF` | 0,90 (số đo: 0,90 ⇒ bắt 25% trang xấu, không báo nhầm; 0,95 ⇒ bắt 69% nhưng 48% cảnh báo là nhầm). Chốt lại sau khi nhóm đo trên laptop demo |
+| Q-DK1 | Ngưỡng ⚠ `OCR_WARN_CONF` | 0,90 (số đo: 0,90 ⇒ bắt 25% trang xấu, không báo nhầm; 0,95 ⇒ bắt 69% nhưng 48% cảnh báo là nhầm). Chốt lại sau khi nhóm đo trên laptop demo. **Chốt 0,70** (người dùng, 2026-12-21, sau số đo DK4 `docs/loadtest/ATTACHMENTS.md`: trên 39 ảnh mẫu, 0,70 bắt 1/4 tệp đọc kém, 0 cảnh báo nhầm) |
 | Q-DK4 | PDF scan ở đợt này? | Có nếu DK1 còn thời gian, tối đa 5 trang scan |
 | Q-DK5 | `attachment_text.json` dựng từ mẫu thử có được làm ví dụ contract? | Có, ghi rõ "minh hoạ" ở mục 10 contract |
 | ~~Q-DK6~~ | PDF > 20 trang: từ chối hay đọc 20 trang đầu? | **Đã chốt 2026-12-14**: đọc 20 trang đầu + cảnh báo `TRUNCATED_PAGES`; `ATTACHMENT_LIMIT` không có loại "trang" |

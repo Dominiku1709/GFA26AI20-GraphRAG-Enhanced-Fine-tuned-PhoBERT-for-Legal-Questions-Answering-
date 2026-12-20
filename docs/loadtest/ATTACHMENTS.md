@@ -31,9 +31,10 @@ Cảnh báo hiện ra khi độ tin cậy của trang thấp hơn `OCR_WARN_CONF
 
 | Ngưỡng | Tệp bị cảnh báo | Trong đó đọc kém | Đọc kém mà không bị cảnh báo |
 |---|---|---|---|
+| **0.70** (chốt 2026-12-21) | 1 | 1 | 3 |
 | 0.85 | 3 | 3 | 1 |
 | 0.88 | 3 | 3 | 1 |
-| **0.90** (hiện tại) | 4 | 3 | 1 |
+| 0.90 (trước 2026-12-21) | 4 | 3 | 1 |
 | 0.92 | 6 | 3 | 1 |
 
 | Tệp (độ tin cậy thấp nhất) | Độ tin cậy | CER |
@@ -46,6 +47,7 @@ Cảnh báo hiện ra khi độ tin cậy của trang thấp hơn `OCR_WARN_CONF
 | L6_bai_dang_01__chup_dien_thoai.jpg | 0.9146 | 0.046 |
 
 - Ở ngưỡng 0,90 chỉ có 1 cảnh báo thừa: `L6_bai_dang_01__sach` (0,8982), giống số đo DK1 (bước OCR). Hạ ngưỡng xuống 0,88 thì hết cảnh báo thừa này, mà vẫn bắt đủ 3 tệp đọc kém.
+- **Người dùng chốt 0,70** (2026-12-21): chỉ cảnh báo ảnh rất kém, không có cảnh báo thừa. Đổi lại, 2 tệp đọc kém có độ tin cậy 0,76 và 0,79 không còn bị cảnh báo. Dòng 0,70 tính tay từ bảng dưới; script chưa có ngưỡng này.
 - Có 1 tệp đọc kém mà không ngưỡng nào bắt được: `B1_qd_xu_phat_01__chup_dien_thoai` (độ tin cậy 0,947, CER 0,110). Tesseract tự tin dù đọc sai, ví dụ "số" thành "sö". Đổi ngưỡng không sửa được trường hợp này; người dùng sửa bằng trình xem chữ (FDK2).
 
 ## 3. Một câu kiểm tra văn bản (`doc_check`)

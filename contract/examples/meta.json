@@ -50,7 +50,7 @@
       "application/pdf"
     ],
     "ttl_hours": 24,
-    "warn_confidence": 0.9
+    "warn_confidence": 0.7
   },
   "doc_check": {
     "enabled": true,

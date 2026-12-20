@@ -94,7 +94,7 @@ def test_meta_follows_the_switch(client: TestClient, on: TestClient) -> None:
         "max_pages": 20,
         "media_types": ["image/jpeg", "image/png", "application/pdf"],
         "ttl_hours": 24,
-        "warn_confidence": 0.9,
+        "warn_confidence": 0.7,
     }
     assert client.get(f"{API}/meta").json()["doc_check"] == {"enabled": False, "experimental": True}
 
