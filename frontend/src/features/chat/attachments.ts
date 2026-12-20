@@ -1,10 +1,13 @@
 // Attachment upload, polling and removal (contract 5.6; PRD backend E.9). State lives in stores/attachments.ts.
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { api } from "@/api/client";
 import { ApiError } from "@/api/errors";
 import { queryClient } from "@/api/queryClient";
 import { queryKeys } from "@/api/queryKeys";
+import type { Attachment } from "@/api/types";
+import { useMeta } from "@/features/system/useMeta";
 import { isReady, type TrayItem, useAttachmentsStore } from "@/stores/attachments";
 
 const POLL_MS = 1000;
@@ -17,9 +20,9 @@ const present = (conversationId: string, key: string) => tray(conversationId).so
 const refreshCount = (conversationId: string) =>
   void queryClient.invalidateQueries({ queryKey: queryKeys.attachments(conversationId) });
 
-/** Files of this conversation still on the server (for "n/20 tệp"); off while the feature is off. */
-export function useAttachmentCount(conversationId: string | undefined, enabled: boolean): number {
-  const { data } = useQuery({
+/** Files of this conversation still on the server (expired ones are not listed); off while the feature is off. */
+export function useAttachmentList(conversationId: string | undefined, enabled: boolean) {
+  return useQuery({
     queryKey: queryKeys.attachments(conversationId ?? ""),
     queryFn: async () =>
       (
@@ -29,7 +32,27 @@ export function useAttachmentCount(conversationId: string | undefined, enabled: 
       ).data!,
     enabled: enabled && !!conversationId,
   });
-  return data?.items.length ?? 0;
+}
+
+/** Files still on the server by id, for an answer or the history; null until known (or while the feature is off). */
+export function useAttachmentsById(conversationId: string): Map<string, Attachment> | null {
+  const enabled = !!useMeta()?.attachments?.enabled;
+  const { data } = useAttachmentList(conversationId, enabled);
+  return useMemo(() => (data ? new Map(data.items.map((a) => [a.id, a])) : null), [data]);
+}
+
+/** "n/20 tệp". */
+export const useAttachmentCount = (conversationId: string | undefined, enabled: boolean): number =>
+  useAttachmentList(conversationId, enabled).data?.items.length ?? 0;
+
+/** A file shown in `AttachmentViewer`: from the tray (with the user's own picture) or from the server list. */
+export interface ViewerTarget {
+  attachment: Attachment;
+  previewUrl: string | null;
+  /** The tray chip to turn grey on a 410; null when opened from an answer or the history. */
+  trayKey: string | null;
+  /** Chunk to scroll to (from a document-check reference). */
+  chunkId?: string;
 }
 
 const messageOf = (error: unknown) =>
@@ -123,31 +146,38 @@ export async function recheckTray(conversationId: string): Promise<void> {
   );
 }
 
-/** A 410 turns the chip grey ("Đã hết hạn"); the error goes on to the caller. */
-function noteExpiry(conversationId: string, key: string, error: unknown): never {
-  if (error instanceof ApiError && error.code === "ATTACHMENT_EXPIRED")
-    store().update(conversationId, key, { expired: true });
+/** A 410 turns the chip grey ("Đã hết hạn"), in the tray and in the history; the error goes on to the caller. */
+function noteExpiry(conversationId: string, target: ViewerTarget, error: unknown): never {
+  if (error instanceof ApiError && error.code === "ATTACHMENT_EXPIRED") {
+    if (target.trayKey) store().update(conversationId, target.trayKey, { expired: true });
+    refreshCount(conversationId);
+  }
   throw error;
 }
 
 /** Text read from a ready file, by page and chunk (#27). */
-export function useAttachmentText(conversationId: string, item: TrayItem) {
-  const id = item.attachment!.id;
+export function useAttachmentText(conversationId: string, target: ViewerTarget) {
+  const id = target.attachment.id;
   return useQuery({
     queryKey: queryKeys.attachmentText(id),
     queryFn: async () => {
       try {
         return (await api.GET("/attachments/{attachment_id}/text", { params: { path: { attachment_id: id } } })).data!;
       } catch (error) {
-        noteExpiry(conversationId, item.key, error);
+        noteExpiry(conversationId, target, error);
       }
     },
   });
 }
 
 /** Stores a corrected chunk (#28); the server masks it again and answers with the whole text. */
-export async function saveChunk(conversationId: string, item: TrayItem, chunkId: string, text: string): Promise<void> {
-  const id = item.attachment!.id;
+export async function saveChunk(
+  conversationId: string,
+  target: ViewerTarget,
+  chunkId: string,
+  text: string,
+): Promise<void> {
+  const id = target.attachment.id;
   try {
     const { data } = await api.PATCH("/attachments/{attachment_id}/text", {
       params: { path: { attachment_id: id } },
@@ -155,7 +185,7 @@ export async function saveChunk(conversationId: string, item: TrayItem, chunkId:
     });
     queryClient.setQueryData(queryKeys.attachmentText(id), data!);
   } catch (error) {
-    noteExpiry(conversationId, item.key, error);
+    noteExpiry(conversationId, target, error);
   }
 }
 

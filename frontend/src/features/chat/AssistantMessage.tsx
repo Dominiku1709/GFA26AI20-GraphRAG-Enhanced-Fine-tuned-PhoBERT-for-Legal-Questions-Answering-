@@ -14,6 +14,7 @@ import { AnswerContent } from "./AnswerContent";
 import { liveAnswers } from "./api";
 import { CaseAnalysisCard, CaseLabelBadge } from "./CaseAnalysisCard";
 import { CitationCard } from "./CitationCard";
+import { DocCheckCard } from "./DocCheckCard";
 import { FeedbackBar } from "./FeedbackBar";
 import { ExperimentalTag } from "./ModeToggle";
 import { StageProgress } from "./StageProgress";
@@ -50,7 +51,7 @@ function StatusBadges({ msg }: { msg: AssistantMessageT }) {
   const isCase = isCaseAnswer(msg);
   return (
     <>
-      {msg.status === "answered" && (
+      {msg.status === "answered" && msg.mode !== "doc_check" && (
         <Badge tone="success">
           <Check aria-hidden="true" className="size-3.5" />
           Đã kiểm tra trích dẫn
@@ -62,7 +63,7 @@ function StatusBadges({ msg }: { msg: AssistantMessageT }) {
       {msg.status === "refused" && <Badge tone="neutral">Không tìm thấy căn cứ</Badge>}
       {msg.partial_refusal && <Badge tone="warn">Trả lời một phần</Badge>}
       {isCase && msg.case_analysis && <CaseLabelBadge label={msg.case_analysis.label} />}
-      {isCase && <ExperimentalTag />}
+      {(isCase || msg.mode === "doc_check") && <ExperimentalTag />}
     </>
   );
 }
@@ -81,6 +82,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   const isCase = isCaseAnswer(msg);
   const caseCard = isCase && msg.state === "completed" ? msg.case_analysis : null;
   const missingCard = isCase && msg.state === "completed" && !msg.case_analysis;
+  // contract 5.7: a refused check (no reference found) or a missing block shows `content` instead
+  const docCard =
+    msg.mode === "doc_check" && msg.state === "completed" && msg.status === "answered" ? msg.doc_check : null;
   useEffect(() => {
     // 9.5.5: not expected from a server that follows the contract; `content` is shown instead.
     if (missingCard) console.warn("case_analysis is null for a case answer", msg.id);
@@ -98,12 +102,13 @@ export const AssistantMessage = memo(function AssistantMessage({
     !typed &&
     msg.state === "completed" &&
     !caseCard && // the IRAC card is shown whole
+    !docCard && // and so is the document-check card
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Small talk (contract 5.1): a plain message, no status line.
   const sub =
     msg.state === "completed" && msg.status !== "chitchat"
       ? [
-          msg.usage ? modelLabel(msg.usage.model) : "Trích nguyên văn",
+          msg.mode === "doc_check" ? null : msg.usage ? modelLabel(msg.usage.model) : "Trích nguyên văn", // no model at all
           msg.timings_ms && formatSeconds(msg.timings_ms.total),
         ]
           .filter(Boolean)
@@ -180,6 +185,8 @@ export const AssistantMessage = memo(function AssistantMessage({
 
             {caseCard ? (
               <CaseAnalysisCard msg={msg} analysis={caseCard} />
+            ) : docCard ? (
+              <DocCheckCard msg={msg} result={docCard} />
             ) : (
               <AnswerContent
                 messageId={msg.id}

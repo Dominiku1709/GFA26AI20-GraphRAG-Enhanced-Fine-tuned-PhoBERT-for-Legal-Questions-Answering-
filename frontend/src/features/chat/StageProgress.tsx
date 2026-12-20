@@ -34,8 +34,13 @@ export function StageProgress({ state, mode = "lookup" }: { state: StageState; m
   const now = useNow();
   const elapsed = Math.max(0, Math.floor((now - state.startedAt) / 1000));
   const isCase = mode === "case_analysis";
+  // contract rule 8.25: one stage, an answer in about 50 ms ⇒ the label alone, no steps
+  const isDocCheck = mode === "doc_check";
   const steps = isCase ? CASE_PROGRESS_STEPS : PROGRESS_STEPS;
-  const label = (isCase && CASE_STAGE_LABELS[state.stage]) || STAGE_LABELS[state.stage];
+  // a document check has only checking_references; before it arrives the store says `analyzing`
+  const label = isDocCheck
+    ? STAGE_LABELS.checking_references
+    : (isCase && CASE_STAGE_LABELS[state.stage]) || STAGE_LABELS[state.stage];
   const current = stepIndex(steps, state.stage);
   const queued = state.stage === "queued";
   // Counts down from when the ETA arrived; reaching 0 is not an error, just "sắp tới lượt…" (9.5.1).
@@ -52,11 +57,11 @@ export function StageProgress({ state, mode = "lookup" }: { state: StageState; m
         <span className="font-display text-2xl font-semibold" aria-live="polite">
           {label}
         </span>
-        {isCase && <ExperimentalTag />}
+        {(isCase || isDocCheck) && <ExperimentalTag />}
         <span className="ml-auto text-base text-fg-muted italic tabular-nums">{elapsed} giây</span>
       </div>
 
-      {queued ? (
+      {isDocCheck ? null : queued ? (
         <p className="text-[17px] text-fg-2">
           Đang xếp hàng — vị trí {state.queuePosition}
           <br />
@@ -98,11 +103,13 @@ export function StageProgress({ state, mode = "lookup" }: { state: StageState; m
           {isCase ? CASE_STAGE_LABELS.fallback : STAGE_LABELS.fallback}
         </p>
       )}
-      <p className="border-t pt-3 text-base leading-normal text-fg-muted italic">
-        {isCase
-          ? CASE_TEXTS.progressFooter
-          : "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây."}
-      </p>
+      {!isDocCheck && (
+        <p className="border-t pt-3 text-base leading-normal text-fg-muted italic">
+          {isCase
+            ? CASE_TEXTS.progressFooter
+            : "Câu trả lời chỉ hiển thị sau khi đã kiểm tra trích dẫn. Thường mất 10–30 giây."}
+        </p>
+      )}
     </div>
   );
 }

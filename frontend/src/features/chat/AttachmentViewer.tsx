@@ -1,24 +1,32 @@
 // Side panel with the text read from a file, by page and chunk; a chunk read wrongly can be corrected
 // (PRD backend E.9 `AttachmentViewer`; contract 5.6, #27–#28).
 import { Pencil, TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { ApiError } from "@/api/errors";
-import type { AttachmentChunk } from "@/api/types";
+import type { Attachment, AttachmentChunk } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/features/system/LoadError";
 import { VIEWER_TEXTS, WARNING_LABELS } from "@/lib/attachmentLabels";
-import type { TrayItem } from "@/stores/attachments";
+import { cn } from "@/lib/utils";
 
-import { saveChunk, useAttachmentText } from "./attachments";
+import { saveChunk, useAttachmentText, type ViewerTarget } from "./attachments";
 
 const MAX_CHUNK = 2000; // contract AttachmentTextUpdate.text maxLength (not given by /meta)
 
-function ChunkRow({ conversationId, item, chunk }: { conversationId: string; item: TrayItem; chunk: AttachmentChunk }) {
+function ChunkRow({
+  conversationId,
+  target,
+  chunk,
+}: {
+  conversationId: string;
+  target: ViewerTarget;
+  chunk: AttachmentChunk;
+}) {
   const [draft, setDraft] = useState<string | null>(null); // null: not editing
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +50,7 @@ function ChunkRow({ conversationId, item, chunk }: { conversationId: string; ite
     setSaving(true);
     setError(null);
     try {
-      await saveChunk(conversationId, item, chunk.chunk_id, draft!);
+      await saveChunk(conversationId, target, chunk.chunk_id, draft!);
       close();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : VIEWER_TEXTS.saveFailed);
@@ -51,7 +59,13 @@ function ChunkRow({ conversationId, item, chunk }: { conversationId: string; ite
     }
   };
   return (
-    <li className="flex flex-col gap-2 border bg-bg px-4 py-3">
+    <li
+      id={`chunk-${chunk.chunk_id}`}
+      className={cn(
+        "flex scroll-mt-4 flex-col gap-2 border bg-bg px-4 py-3",
+        chunk.chunk_id === target.chunkId && "border-accent outline outline-1 outline-accent",
+      )}
+    >
       <div className="flex min-h-9 items-center gap-2">
         <span className="text-sm text-fg-muted">Đoạn {n}</span>
         {chunk.edited && <span className="border px-1.5 text-sm text-fg-2">{VIEWER_TEXTS.edited}</span>}
@@ -98,9 +112,15 @@ function ChunkRow({ conversationId, item, chunk }: { conversationId: string; ite
   );
 }
 
-function TextPages({ conversationId, item }: { conversationId: string; item: TrayItem }) {
-  const text = useAttachmentText(conversationId, item);
-  const low = new Set(item.attachment!.warnings.filter((w) => w.code === "LOW_CONFIDENCE").map((w) => w.page));
+function TextPages({ conversationId, target }: { conversationId: string; target: ViewerTarget }) {
+  const text = useAttachmentText(conversationId, target);
+  const loaded = !!text.data;
+  useEffect(() => {
+    // a reference opens its chunk (contract 5.7)
+    if (loaded && target.chunkId)
+      document.getElementById(`chunk-${target.chunkId}`)?.scrollIntoView({ block: "center" });
+  }, [loaded, target.chunkId]);
+  const low = new Set(target.attachment.warnings.filter((w) => w.code === "LOW_CONFIDENCE").map((w) => w.page));
   if (text.isPending) return <Skeleton aria-label={VIEWER_TEXTS.loading} className="h-40 w-full" />;
   if (text.isError)
     return text.error instanceof ApiError && text.error.code === "ATTACHMENT_EXPIRED" ? (
@@ -124,24 +144,27 @@ function TextPages({ conversationId, item }: { conversationId: string; item: Tra
       </h3>
       <ol className="flex flex-col gap-2">
         {page.chunks.map((chunk) => (
-          <ChunkRow key={chunk.chunk_id} conversationId={conversationId} item={item} chunk={chunk} />
+          <ChunkRow key={chunk.chunk_id} conversationId={conversationId} target={target} chunk={chunk} />
         ))}
       </ol>
     </section>
   ));
 }
 
-/** Opened from a ready chip ("Xem chữ"); the picture is the user's own object URL, never fetched from the server. */
+/**
+ * Opened from a ready chip ("Xem chữ"), a document-check reference or a file of the history. The picture is the
+ * user's own object URL (tray only), never fetched from the server.
+ */
 export function AttachmentViewer({
   conversationId,
-  item,
+  target,
   onClose,
 }: {
   conversationId: string;
-  item: TrayItem;
+  target: ViewerTarget;
   onClose: () => void;
 }) {
-  const a = item.attachment!;
+  const a = target.attachment;
   const name = `Tệp ${a.index} · ${a.filename}`;
   // no DialogTrigger here, so Radix would send the focus nowhere on close: back to the link that opened it
   const opener = useRef(document.activeElement as HTMLElement | null);
@@ -160,18 +183,49 @@ export function AttachmentViewer({
           <SheetDescription className="mt-1 text-base text-fg-muted">{VIEWER_TEXTS.description}</SheetDescription>
         </div>
         <div className="flex flex-col gap-6 px-6 py-5">
-          {item.previewUrl && !item.expired ? (
+          {target.previewUrl ? (
             <img
-              src={item.previewUrl}
+              src={target.previewUrl}
               alt={`Ảnh của ${name}`}
               className="max-h-[40vh] w-full border bg-bg object-contain"
             />
           ) : (
             <p className="text-base text-fg-muted italic">{VIEWER_TEXTS.noOriginal}</p>
           )}
-          <TextPages conversationId={conversationId} item={item} />
+          <TextPages conversationId={conversationId} target={target} />
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** A text button that opens a file of the server list in the viewer (text only: the picture is not kept). */
+export function OpenInViewer({
+  conversationId,
+  attachment,
+  chunkId,
+  className,
+  children,
+}: {
+  conversationId: string;
+  attachment: Attachment;
+  chunkId?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        {children}
+      </button>
+      {open && (
+        <AttachmentViewer
+          conversationId={conversationId}
+          target={{ attachment, previewUrl: null, trayKey: null, chunkId }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }

@@ -195,7 +195,17 @@ export function AttachmentTray({ conversationId }: { conversationId: string | un
   return (
     <div className="flex flex-col gap-1.5 pb-1">
       {ask && <WarningDialog key={ask.key} conversationId={conversationId} item={ask} />}
-      {viewed && <AttachmentViewer conversationId={conversationId} item={viewed} onClose={() => setViewing(null)} />}
+      {viewed && (
+        <AttachmentViewer
+          conversationId={conversationId}
+          target={{
+            attachment: viewed.attachment!,
+            previewUrl: viewed.expired ? null : viewed.previewUrl,
+            trayKey: viewed.key,
+          }}
+          onClose={() => setViewing(null)}
+        />
+      )}
       <ul aria-label="Tệp đính kèm" aria-live="polite" className="flex flex-wrap gap-2">
         {items.map((item) => (
           <AttachmentChip
