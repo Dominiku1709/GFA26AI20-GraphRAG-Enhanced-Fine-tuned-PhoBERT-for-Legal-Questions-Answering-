@@ -863,7 +863,7 @@ Người dùng chọn bộ đọc cụm tham chiếu Ch.10 = repo nghiên cứu 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-20 | Ghi chú: Duyệt DK2 ("duyệt"); giữ cả 14 chỗ tự quyết. DK2 đóng. Tiếp theo FDK2 (chat frontend), rồi DK4.
 
-## DK4 phần 1 — Đo trên laptop demo (2026-12-20) — xong, chờ sign-off
+## DK4 phần 1 — Đo trên laptop demo (2026-12-20) — xong, đã duyệt
 Người dùng chọn "OK DK4 phần 1". DK4 được tách 2 phần:
 - **Phần 1** (đo) làm ngay, vì chỉ cần backend và bộ ảnh mẫu.
 - **Phần 2** (kịch bản và quay video dự phòng) chờ FDK2 phần 2 ở chat frontend (thẻ `DocCheckCard`), vì video phải quay được thẻ đó.
@@ -906,4 +906,4 @@ Máy đo là laptop demo, giống lần load test S4.
 - Image `legalqa-api:dk4-measure` (4,5 GB): xoá khi xong DK4.
 
 ### Sign-off
-- Người duyệt: _ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-21 | Ghi chú: Duyệt DK4 phần 1; giữ cả 4 chỗ tự quyết. Q-DK1: người dùng ghi "ngưỡng 0,8", đang hỏi lại là 0,80 hay 0,88 trước khi sửa.
