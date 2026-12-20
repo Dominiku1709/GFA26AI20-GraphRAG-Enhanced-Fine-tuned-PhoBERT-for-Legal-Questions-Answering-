@@ -13,6 +13,7 @@ docs
 *.zip
 **/qa_test*
 data/qa
+data/raw
 backend/loadtest/results
 **/backup*.sql
 **/*.dump
