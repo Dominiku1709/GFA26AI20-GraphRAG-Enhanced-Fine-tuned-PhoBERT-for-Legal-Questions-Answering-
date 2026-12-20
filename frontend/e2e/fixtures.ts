@@ -56,15 +56,19 @@ export async function useScenario(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Document check on in /meta. MSW already says so; the backend says `doc_check: null` until its DK2, so its /meta is
- * patched here (questions in that mode still get 409 MODE_UNAVAILABLE from both). Call before page.goto.
+ * Attachments (and so document check) off. MSW: scenario `attachments_off`. Backend: the E2E server has them on,
+ * so its /meta is patched here. Call before page.goto.
  */
-export async function withDocCheck(page: Page): Promise<void> {
-  if (!BACKEND) return;
+export async function withFilesOff(page: Page): Promise<void> {
+  if (!BACKEND) return useScenario(page, "attachments_off");
   await page.route("**/api/v1/meta", async (route) => {
     const response = await route.fetch();
-    const meta = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...meta, doc_check: { enabled: true, experimental: true } } });
+    const meta = (await response.json()) as { attachments: object; doc_check: object };
+    const off = {
+      attachments: { ...meta.attachments, enabled: false },
+      doc_check: { ...meta.doc_check, enabled: false },
+    };
+    await route.fulfill({ response, json: { ...meta, ...off } });
   });
 }
 

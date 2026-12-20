@@ -1,9 +1,10 @@
-// Files for "Kiểm tra văn bản" (PRD backend E.9, contract 5.6; PRD_FRONTEND 12.2 E23-E25, E27-E31).
-// Document-check answers come with FDK2 (E26): until then both mocks check the question, then answer 409.
+// Files for "Kiểm tra văn bản" and its answer (PRD backend E.5, E.9; contract 5.6, 5.7; PRD_FRONTEND 12.2 E23-E31).
+// MSW answers with contract/examples/assistant_message_doc_check.json; the backend mock runs the real check on the
+// text of the same sample image, so both give the same six references.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { attach, BACKEND, expect as baseExpect, PNG, registerUser, test, useScenario, withDocCheck } from "./fixtures";
+import { attach, BACKEND, expect as baseExpect, PNG, registerUser, test, useScenario, withFilesOff } from "./fixtures";
 
 // The backend reads one file at a time (OCR_MAX_PARALLEL=1), 2.4-3 s each in the mock: with 4 local workers
 // a file can wait past 10 s behind the files of other tests.
@@ -17,12 +18,13 @@ const chip = (page: Page) => tray(page).getByRole("listitem");
 const send = (page: Page) => page.getByRole("button", { name: "Gửi câu hỏi" });
 const question = (page: Page) => page.getByRole("textbox", { name: "Câu hỏi" });
 const image = (name = "van-ban.png") => ({ name, mimeType: "image/png", buffer: PNG });
+const card = (page: Page) => page.getByRole("region", { name: "Kết quả kiểm tra văn bản" });
+const sentFiles = (page: Page) => page.getByRole("list", { name: "Tệp gửi kèm" });
 const isPost = (path: RegExp) => (r: { method(): string; url(): string }) =>
   r.method() === "POST" && path.test(new URL(r.url()).pathname);
 
 async function openDocCheck(page: Page, scenario = "attachment_ready"): Promise<void> {
   await useScenario(page, scenario);
-  await withDocCheck(page);
   await registerUser(page);
   await modeButton(page, "Kiểm tra văn bản").click();
 }
@@ -52,10 +54,9 @@ test("E23: the first file creates the conversation, ⏳ until ready, then the qu
   const asked = page.waitForRequest(isPost(/\/messages$/));
   await send(page).click();
   expect((await asked).postDataJSON()).toMatchObject({ content: QUESTION, mode: "doc_check", attachment_ids: [id] });
-  // FDK2 shows the check; today: the mode is off, back to "Tra cứu", the question returns to the composer.
-  await expect(page.getByText("Chế độ kiểm tra văn bản đang tạm tắt.")).toBeVisible();
-  await expect(modeButton(page, "Tra cứu")).toHaveAttribute("aria-pressed", "true");
-  await expect(question(page)).toHaveValue(QUESTION);
+  await expect(card(page)).toBeVisible();
+  await expect(tray(page)).toHaveCount(0); // the sent file left the tray…
+  await expect(sentFiles(page)).toContainText("Tệp 1 · van-ban.png"); // …and shows under the question
 });
 
 test("E24: a wrong type or a file over max_mb is stopped before upload, with the reason", async ({ page }) => {
@@ -90,6 +91,46 @@ test("E25: an ID document ⇒ dialog; “Gỡ tệp” removes it, “Vẫn dùn
   await expect(send(page)).toBeEnabled();
 });
 
+test("E26: document check ⇒ the card: summary, references, the fine that does not match; chunks and codes open", async ({
+  page,
+}) => {
+  await openDocCheck(page);
+  await attach(page, image());
+  await expect(chip(page)).toContainText("Sẵn sàng");
+  await question(page).fill(QUESTION);
+  await send(page).click();
+  const result = card(page);
+  await expect(result).toContainText(
+    "Đã kiểm tra 6 căn cứ được viện dẫn: 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại, 0 ngoài phạm vi dữ liệu.",
+  );
+  const refs = result.getByRole("list", { name: "Căn cứ được viện dẫn" }).getByRole("listitem");
+  await expect(refs).toHaveCount(6);
+  await expect(refs.nth(1)).toContainText("Nghị định số 13/2023/NĐ-CP");
+  await expect(refs.nth(1)).toContainText("Hết hiệu lực");
+  await expect(refs.nth(4)).toContainText("Không tồn tại");
+  const fine = result.getByRole("list", { name: "Đối chiếu con số" }).getByRole("listitem");
+  await expect(fine).toHaveCount(1);
+  await expect(fine).toContainText("150.000.000 đồng");
+  await expect(fine).toContainText("Không khớp");
+  await expect(fine).toContainText("Quy định: từ 70.000.000 đồng đến 100.000.000 đồng");
+  await expect(result).toContainText("Hệ thống chỉ kiểm tra căn cứ được viện dẫn");
+
+  // contract 5.7: the chunk of a reference opens in the viewer (text only: the file left the tray)
+  await refs.nth(4).getByRole("button", { name: "Tệp 1 · trang 1 · đoạn 4" }).click();
+  const viewer = page.getByRole("dialog", { name: "Tệp 1 · van-ban.png" });
+  await expect(viewer).toContainText("Tệp gốc không được lưu");
+  await expect(viewer.getByRole("listitem").filter({ hasText: "Đoạn 4" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+
+  // the code opens its article, the unit highlighted
+  await refs.nth(3).getByRole("link", { name: "ND330_2026.D53.K3.Pa" }).click();
+  await expect(page).toHaveURL(/\/documents\/ND330_2026\/ND330_2026\.D53\?hl=ND330_2026\.D53\.K3\.Pa$/);
+  await page.goBack();
+  await page.reload(); // from the history: the card and the file under the question
+  await expect(card(page)).toBeVisible();
+  await expect(sentFiles(page)).toContainText("Tệp 1 · van-ban.png");
+});
+
 test("E27: document check without a usable file ⇒ Gửi stays locked", async ({ page }) => {
   await openDocCheck(page, "attachment_failed");
   await question(page).fill(QUESTION);
@@ -105,7 +146,6 @@ test("E27: document check without a usable file ⇒ Gửi stays locked", async (
 
 for (const mode of ["Tra cứu", "Phân tích tình huống"]) {
   test(`E28: 📎 in “${mode}” ⇒ no file picker, a hint and a switch to document check`, async ({ page }) => {
-    await withDocCheck(page);
     await registerUser(page);
     await modeButton(page, mode).click();
     let picker = false;
@@ -134,8 +174,7 @@ test("E29: a file past its time ⇒ 410 on send ⇒ grey chip and the reason", a
 });
 
 test("E30: files off ⇒ no 📎 and no “Kiểm tra văn bản”", async ({ page }) => {
-  // MSW: /meta.attachments.enabled = false. Backend: its /meta as it is (doc_check null until DK2).
-  if (!BACKEND) await useScenario(page, "attachments_off");
+  await withFilesOff(page);
   await registerUser(page);
   await expect(modeButton(page, "Phân tích tình huống")).toBeVisible();
   await expect(modeButton(page, "Kiểm tra văn bản")).toHaveCount(0);
@@ -198,5 +237,10 @@ for (const scheme of ["light", "dark"] as const) {
     await check("viewer");
     await page.getByRole("button", { name: "Sửa đoạn 1" }).click();
     await check("viewer, editing");
+    await page.keyboard.press("Escape");
+    await question(page).fill(QUESTION);
+    await send(page).click();
+    await expect(card(page)).toBeVisible();
+    await check("document check card");
   });
 }
