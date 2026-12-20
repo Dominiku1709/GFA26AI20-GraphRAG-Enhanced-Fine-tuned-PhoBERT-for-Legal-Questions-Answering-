@@ -801,7 +801,7 @@ Người dùng đã đặt `docs/test_images_mau_thu_v2.zip`; thư mục `docs/t
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-15 | Ghi chú: Duyệt DK1 phần 2; DK1 đóng (DoD đạt). Tiếp theo DK2, cần số commit bộ đọc cụm tham chiếu Ch.10.
 
-## DK2 — Kiểm tra văn bản (`doc_check`) (2026-12-18) — DoD đạt, chờ sign-off
+## DK2 — Kiểm tra văn bản (`doc_check`) (2026-12-18) — DoD đạt, đã duyệt
 Người dùng chọn bộ đọc cụm tham chiếu Ch.10 = repo nghiên cứu `legal-graphrag_20B`, commit `a09a0c2`, `src/extract_refs.py` ("OK DK2, dùng commit a09a0c2"). Lý do chọn: chạy lại file này trên corpus của app thì dựng ra đúng các cạnh tham chiếu của `data/graph`. Trước khi làm, repo được chuyển lại từ `main` (demo bản cũ ngày 16/12) về `feat/attachments`, và database được nâng lại lên 0006.
 
 ### Đã làm
@@ -861,4 +861,4 @@ Người dùng chọn bộ đọc cụm tham chiếu Ch.10 = repo nghiên cứu 
 - Tiếp theo theo PRD: DK4 (đo trên laptop demo + quay video dự phòng).
 
 ### Sign-off
-- Người duyệt: _ | Ngày: _ | Ghi chú: _
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-20 | Ghi chú: Duyệt DK2 ("duyệt"); giữ cả 14 chỗ tự quyết. DK2 đóng. Tiếp theo FDK2 (chat frontend), rồi DK4.
