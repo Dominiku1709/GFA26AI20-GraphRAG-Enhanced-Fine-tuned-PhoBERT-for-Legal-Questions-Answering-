@@ -79,7 +79,7 @@ export function seedEmptyHistory(conversationId: string) {
   });
 }
 
-function pendingAnswer(id: string, user: UserMessage, mode: AnswerMode): AssistantMessage {
+function pendingAnswer(id: string, user: UserMessage, mode: AnswerMode, attachmentIds: string[]): AssistantMessage {
   return {
     id,
     conversation_id: user.conversation_id,
@@ -102,7 +102,7 @@ function pendingAnswer(id: string, user: UserMessage, mode: AnswerMode): Assista
     debug: null,
     mode, // the server knows it from `pending` on (contract 5.5)
     case_analysis: null,
-    attachment_ids: [],
+    attachment_ids: attachmentIds, // the server's pending answer has them too
     doc_check: null,
     created_at: new Date().toISOString(),
     completed_at: null,
@@ -156,7 +156,7 @@ export async function sendQuestion(conversationId: string, content: string, notR
           assistantId = d.assistant_message_id;
           dropSent(conversationId, attachmentIds);
           updateMessage(conversationId, tempId, () => d.user_message); // the stored, PII-masked question
-          appendNewest(conversationId, pendingAnswer(d.assistant_message_id, d.user_message, mode));
+          appendNewest(conversationId, pendingAnswer(d.assistant_message_id, d.user_message, mode, attachmentIds));
           dispatch(conversationId, { type: "created", assistantId: d.assistant_message_id, now: Date.now() });
           refreshLists(conversationId); // the server titles a conversation with its first question
         },

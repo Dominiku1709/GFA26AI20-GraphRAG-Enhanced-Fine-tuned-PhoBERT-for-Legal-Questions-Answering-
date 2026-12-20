@@ -23,6 +23,7 @@ import {
 
 import { fetchMessage, flatten, sendQuestion, updateMessage, useConversation, useMessages } from "./api";
 import { AssistantMessage, UserBubble } from "./AssistantMessage";
+import { MessageFiles } from "./AttachmentTray";
 import { Composer } from "./Composer";
 
 const NEAR_BOTTOM_PX = 120;
@@ -92,6 +93,12 @@ export default function ConversationPage() {
   const returned = useStreamsStore((s) => s.returned[conversationId]);
   const meta = useMeta();
   const messages = flatten(history.data);
+  // contract: only the answer carries `attachment_ids`; they are shown under the question it replies to
+  const filesOf = new Map(
+    messages.flatMap((m) =>
+      m.role === "assistant" && m.attachment_ids.length > 0 ? [[m.reply_to, m.attachment_ids]] : [],
+    ),
+  );
   const recovery = useRecovery(conversationId, messages, stream);
 
   // PRD_FRONTEND 9.10: a deleted / unknown conversation ⇒ toast and back to /chat.
@@ -201,7 +208,10 @@ export default function ConversationPage() {
             {messages.map((m) => (
               <li key={m.id}>
                 {m.role === "user" ? (
-                  <UserBubble content={m.content} />
+                  <>
+                    <UserBubble content={m.content} />
+                    <MessageFiles conversationId={conversationId} ids={filesOf.get(m.id) ?? []} />
+                  </>
                 ) : (
                   <AssistantMessage
                     msg={m}

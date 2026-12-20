@@ -6,13 +6,13 @@ import type { AttachmentWarningCode } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useMeta } from "@/features/system/useMeta";
-import { STATUS_LABELS, VIEWER_TEXTS, WARNING_LABELS } from "@/lib/attachmentLabels";
+import { DOC_CHECK_TEXTS, STATUS_LABELS, VIEWER_TEXTS, WARNING_LABELS } from "@/lib/attachmentLabels";
 import { labelOf } from "@/lib/caseLabels";
 import { cn } from "@/lib/utils";
 import { isBusy, isReady, type TrayItem, useAttachmentsStore, useTray } from "@/stores/attachments";
 
-import { removeFromTray, useAttachmentCount } from "./attachments";
-import { AttachmentViewer } from "./AttachmentViewer";
+import { removeFromTray, useAttachmentCount, useAttachmentsById } from "./attachments";
+import { AttachmentViewer, OpenInViewer } from "./AttachmentViewer";
 
 /** 📎 + the hidden file input. Outside document check it asks for the switch instead (`onHint`, E28). */
 export function AttachButton({
@@ -222,5 +222,40 @@ export function AttachmentTray({ conversationId }: { conversationId: string | un
         </p>
       )}
     </div>
+  );
+}
+
+/** Files sent with a question, under its bubble (PRD backend E.9): open the text, or grey once expired. */
+export function MessageFiles({ conversationId, ids }: { conversationId: string; ids: string[] }) {
+  const byId = useAttachmentsById(conversationId);
+  if (ids.length === 0 || !byId) return null;
+  return (
+    <ul aria-label="Tệp gửi kèm" className="mt-2 flex flex-wrap justify-end gap-2">
+      {ids.map((id) => {
+        const a = byId.get(id);
+        return (
+          <li
+            key={id}
+            className={cn(
+              "flex items-center gap-2 border px-2.5 py-1.5 text-[15px]",
+              a ? "bg-surface-2" : "border-dashed bg-disabled text-disabled-fg",
+            )}
+          >
+            <FileText aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.6} />
+            {a ? (
+              <OpenInViewer
+                conversationId={conversationId}
+                attachment={a}
+                className="max-w-[280px] truncate text-left underline-offset-2 hover:underline"
+              >
+                Tệp {a.index} · {a.filename}
+              </OpenInViewer>
+            ) : (
+              DOC_CHECK_TEXTS.expired
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
