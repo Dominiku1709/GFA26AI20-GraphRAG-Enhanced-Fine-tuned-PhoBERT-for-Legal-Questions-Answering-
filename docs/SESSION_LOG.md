@@ -862,3 +862,48 @@ Người dùng chọn bộ đọc cụm tham chiếu Ch.10 = repo nghiên cứu 
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-20 | Ghi chú: Duyệt DK2 ("duyệt"); giữ cả 14 chỗ tự quyết. DK2 đóng. Tiếp theo FDK2 (chat frontend), rồi DK4.
+
+## DK4 phần 1 — Đo trên laptop demo (2026-12-20) — xong, chờ sign-off
+Người dùng chọn "OK DK4 phần 1". DK4 được tách 2 phần:
+- **Phần 1** (đo) làm ngay, vì chỉ cần backend và bộ ảnh mẫu.
+- **Phần 2** (kịch bản và quay video dự phòng) chờ FDK2 phần 2 ở chat frontend (thẻ `DocCheckCard`), vì video phải quay được thẻ đó.
+
+Máy đo là laptop demo, giống lần load test S4.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| DK4.1–DK4.3 Script `backend/loadtest/attachments.py`. Script tự chạy API thật và đo 3 thứ: OCR từng ảnh mẫu qua API (39 ảnh × 3 lượt), 20 câu `doc_check` trên ảnh B1, 20 câu tra cứu + 5 câu tình huống khi không có và khi có OCR liên tục. Dùng lại `percentile`, `wait_ready`, `warm_up` của `loadtest/run.py`. Kèm 4 test đơn vị cho phần tổng hợp | `1ee689f` |
+| DK4.4 Dung lượng image API. Sửa `.dockerignore`: lần build đầu chép nhầm `data/raw` (143 MB, tài liệu gốc ở máy, app không dùng) vào image | `727ffde` |
+| DK4.5 Báo cáo `docs/loadtest/ATTACHMENTS.md` | `eaa428a` |
+
+### Kết quả chính (chi tiết ở `docs/loadtest/ATTACHMENTS.md`)
+- OCR mỗi trang ảnh: p50 0,3 s, p95 0,5 s, ở cả 3 biến thể. 117/117 lượt `ready`.
+- `doc_check`: server p50 1,6 ms, người dùng chờ p50 46 ms; 0 lần gọi LLM.
+- Khi có OCR liên tục (245 tệp), câu tra cứu và tình huống không chậm đi ở mức đo được: truy hồi chậm thêm khoảng 0,03–0,07 s, còn tổng thời gian câu lệch trong mức dao động của LLM.
+- Q-DK1 (ngưỡng cảnh báo độ tin cậy thấp):
+  - Ở ngưỡng 0,90 có 1 cảnh báo thừa: `L6_bai_dang_01__sach`, độ tin cậy 0,8982.
+  - Ngưỡng 0,88 vẫn bắt đủ 3 tệp đọc kém và hết cảnh báo thừa này.
+  - Còn 1 tệp đọc kém mà không ngưỡng nào bắt được: B1 chụp điện thoại, độ tin cậy 0,947, CER 0,110.
+- Image API: 3,69 GB → 4,50 GB trên ổ đĩa (nén: 778 MB → 1,00 GB). Thư viện Python của phần đọc tệp chiếm khoảng +480 MB, Tesseract khoảng +105 MB.
+
+### Kiểm tra
+- `ruff check` + `ruff format --check`: sạch.
+- `pytest -m "not integration and not parity"`: **490 passed, 1 skipped**.
+- Log server của lần đo (mức INFO) có 0 WARNING/ERROR và không có nội dung câu hỏi.
+- Đã xoá 3 tài khoản thử `lt.*` do script tạo. Database còn 10 tài khoản (đã dọn 112 tài khoản thử ngày 2026-12-20 theo yêu cầu).
+
+### Chỗ tự quyết
+1. Đo API chạy native, không qua Docker, giống `loadtest/run.py`. Vì vậy OCR trong Docker (Tesseract 5.5.0) chưa đo.
+2. Giới hạn số lượt được nâng lên 1000/phút trong lúc đo, vì một tài khoản gửi hết các câu.
+3. Image đo dung lượng được build với tên riêng `legalqa-api:dk4-measure`, để không ghi đè image `latest` mà bản demo `main` đang dùng.
+4. Mình tự bật Ollama khi người dùng nhắn "chạy đo".
+
+### Vấn đề tồn đọng
+- **Q-DK1**: người dùng chọn giữ 0,90 hay hạ xuống 0,88 (`OCR_WARN_CONF`; chỉ đổi giá trị mặc định ở config, contract không đổi).
+- Chưa đo: OCR trong Docker, PDF scan nhiều trang, ảnh độ phân giải cao, nhiều người cùng tải tệp.
+- DK4 phần 2 chờ FDK2 phần 2.
+- Image `legalqa-api:dk4-measure` (4,5 GB): xoá khi xong DK4.
+
+### Sign-off
+- Người duyệt: _ | Ngày: _ | Ghi chú: _
