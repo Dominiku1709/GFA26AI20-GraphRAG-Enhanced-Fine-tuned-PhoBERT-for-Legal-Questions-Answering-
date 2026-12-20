@@ -906,4 +906,4 @@ Máy đo là laptop demo, giống lần load test S4.
 - Image `legalqa-api:dk4-measure` (4,5 GB): xoá khi xong DK4.
 
 ### Sign-off
-- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-21 | Ghi chú: Duyệt DK4 phần 1; giữ cả 4 chỗ tự quyết. Q-DK1: người dùng ghi "ngưỡng 0,8", đang hỏi lại là 0,80 hay 0,88 trước khi sửa.
+- Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-21 | Ghi chú: Duyệt DK4 phần 1; giữ cả 4 chỗ tự quyết. Q-DK1: người dùng chốt `OCR_WARN_CONF` = 0,70 (2026-12-21, `4e13d74`). Cùng lúc thử ảnh bài đăng Facebook của VIAGS (lưu ngoài git ở `docs/test_images/them/`): độ tin cậy 0,949, không cảnh báo, chữ đọc gần đúng hết; `doc_check` không thấy căn cứ nào (bài không viện dẫn luật).
