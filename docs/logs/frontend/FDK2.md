@@ -1,4 +1,4 @@
-# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG (2026-12-16), chờ sign-off; phần 2 chờ backend DK2
+# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG (2026-12-21), chờ sign-off; phần 2 làm được (DK2 đã duyệt 2026-12-20)
 
 Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `docs/PRD.md` phụ lục E.9 (`AttachmentViewer`); contract v2.3.0 (#27–#28, mục 5.6); `docs/PRD_FRONTEND.md` v1.6 (9.6, 10.9, 12.2 E31, mục 13 FDK2, B.3). Mọi code nằm trong `frontend/`, không chạm `backend/` và contract.
 
@@ -17,7 +17,10 @@ Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `
 | FDK2.7 | (commit này) | `PRD_FRONTEND.md` v1.6; log này |
 
 ## Kết quả kiểm tra
-KẾT_QUẢ
+- `tsc -b`, eslint, prettier: sạch.
+- Vitest: 78 test qua (thêm 1 test mock cho #27–#28).
+- E2E `attachments.e2e.ts`: MSW 33/33; backend mock 30 qua + 3 bỏ qua (E29 chỉ MSW).
+- Kiểm bằng mắt (MSW, 390 và 1440 px): thẻ "Xem chữ", bảng xem chữ, đang sửa. Ở 390 px chữ "Xem chữ" từng gãy 2 dòng, đã sửa (dòng trạng thái không còn là flex).
 
 ## Lệch PRD / ghi chú
 - **Giới hạn 2000 ký tự mỗi đoạn** lấy từ schema `AttachmentTextUpdate` của contract (hằng số trong `AttachmentViewer.tsx`), vì `/meta.attachments` không có số này.
@@ -27,13 +30,19 @@ KẾT_QUẢ
 - Ảnh 1×1 của test bị phóng hết chiều ngang bảng (`w-full`); ảnh thật không bị ảnh hưởng.
 
 ## Chạy cuối phiên
-CHẠY_CUỐI
+- `npm run lint`, `typecheck`, `prettier --check .`: sạch.
+- `npm run test`: 14 file, 78 test qua.
+- `npm run build` + `check:no-msw`: qua, `dist/` không có MSW. JS tải ban đầu **198,5 KB gzip** (FDK1: 198,9 KB; giới hạn 250 KB). Vite vẫn cảnh báo chunk `index` > 500 KB trước nén.
+- E2E MSW (4 luồng, 2026-12-21): **141/141 qua** (10,1 phút). Lần chạy 2026-12-16 bị bỏ: thư mục làm việc bị chuyển sang `main` giữa chừng.
+- E2E backend mock (2 luồng, như CI, 2026-12-21, backend đã có DK2): **123 qua, 18 bỏ qua** (kịch bản chỉ MSW có), 0 lỗi (10,9 phút).
 
 ## DoD FDK2 phần 1
-DOD
+- [x] E31 qua trên MSW và backend mock.
+- [x] E1–E30 vẫn qua trên cả 2 đích.
+- [x] axe 0 lỗi serious / critical trong trình xem (đang đọc và đang sửa), sáng và tối.
 
 ## Còn tồn đọng
-- **Phần 2** (`DocCheckCard`, stage `checking_references`, dải tệp trong lịch sử, MSW trả `doc_check` thật, E26): chờ backend DK2 và ví dụ contract của nó.
+- **Phần 2** (`DocCheckCard`, stage `checking_references`, dải tệp trong lịch sử, MSW trả `doc_check` thật, E26): DK2 đã duyệt 2026-12-20, contract có `assistant_message_doc_check.json`; liệt kê việc và chờ xác nhận sau sign-off phần 1. E23 hiện vẫn chờ 409 ở cả 2 đích (backend E2E chưa bật `doc_check`), sẽ đổi ở phần 2.
 - Push nhánh `feat/attachments`: người dùng tự làm; CI chưa chạy lần nào trên nhánh này.
 - Bong bóng lỗi kiểu chatbot: vẫn hoãn (FD31).
 
