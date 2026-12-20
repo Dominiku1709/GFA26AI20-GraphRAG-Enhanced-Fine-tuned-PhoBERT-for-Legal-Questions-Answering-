@@ -6,7 +6,8 @@ import meta from "../../../contract/examples/meta.json";
 
 import { effectiveMode, enabledModes } from "./modes";
 
-const base = meta as unknown as Meta; // case analysis on, attachments on, doc_check null (contract example)
+// case analysis and attachments on (contract example); doc_check null, as on a server without DK2
+const base = { ...(meta as unknown as Meta), doc_check: null };
 const docCheck = { enabled: true, experimental: true } as Meta["doc_check"];
 
 it("offers a mode only while /meta has it on; document check also needs attachments", () => {
