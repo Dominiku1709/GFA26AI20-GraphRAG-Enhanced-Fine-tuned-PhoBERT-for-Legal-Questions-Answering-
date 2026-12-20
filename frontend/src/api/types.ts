@@ -66,3 +66,7 @@ export type AttachmentWarningCode = S["AttachmentWarningCode"];
 export type AttachmentText = S["AttachmentText"];
 export type AttachmentTextPage = S["AttachmentTextPage"];
 export type AttachmentChunk = S["AttachmentChunk"];
+// Document check (contract v2.3.0, 5.7)
+export type DocCheckResult = S["DocCheckResult"];
+export type DocCheckReference = S["DocCheckReference"];
+export type DocCheckNumber = S["DocCheckNumber"];
