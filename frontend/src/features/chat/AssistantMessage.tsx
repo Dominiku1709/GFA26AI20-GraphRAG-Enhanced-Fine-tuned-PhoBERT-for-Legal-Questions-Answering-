@@ -43,7 +43,7 @@ function modelLabel(model: string): string {
   return size ? `${pretty}-${size.toUpperCase()}` : pretty;
 }
 
-const CARD_STAGGER_MS = 200; // FD43: gap between citation cards fading in after the typing effect
+const CARD_STAGGER_MS = 200; // FD34: gap between citation cards fading in after the typing effect
 /** Case analysis answer (contract 5.5); small talk stays a plain message in both modes. */
 const isCaseAnswer = (msg: AssistantMessageT) => msg.mode === "case_analysis" && msg.status !== "chitchat";
 

@@ -142,7 +142,7 @@
   transition: none !important;
 }
 
-/* FD43: citation cards of a just-typed answer fade in one by one; the space is kept, so nothing below moves. */
+/* FD34: citation cards of a just-typed answer fade in one by one; the space is kept, so nothing below moves. */
 @keyframes card-enter {
   from {
     opacity: 0;

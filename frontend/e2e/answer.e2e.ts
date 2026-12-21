@@ -130,7 +130,7 @@ test("Small talk: a plain message - no badge, no citations, no technical panel, 
   await expect(reply.getByRole("button", { name: "Chi tiết kỹ thuật" })).toHaveCount(0);
 });
 
-test("FD27, FD43: a new answer is typed out word by word, then its cards fade in; a click shows it whole; reopened, all at once", async ({
+test("FD27, FD34: a new answer is typed out word by word, then its cards fade in; a click shows it whole; reopened, all at once", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -151,7 +151,7 @@ test("FD27, FD43: a new answer is typed out word by word, then its cards fade in
   });
   await expect(helpful(0)).toBeVisible({ timeout: 30_000 }); // room for a slower MAX_TYPING_MS (AnswerContent.tsx)
   await expect(replies.nth(0).locator("[aria-busy=true]")).toHaveCount(0);
-  // FD43: then the citation cards fade in one by one
+  // FD34: then the citation cards fade in one by one
   const delays = (n: number) =>
     replies
       .nth(n)

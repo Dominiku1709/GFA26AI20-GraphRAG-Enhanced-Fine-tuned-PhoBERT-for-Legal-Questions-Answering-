@@ -24,7 +24,7 @@ export function CitationCard({
   messageId: string;
   citation: Citation;
   index: number;
-  /** FD43: ms before this card fades in; undefined ⇒ shown at once. */
+  /** FD34: ms before this card fades in; undefined ⇒ shown at once. */
   enterDelay?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
