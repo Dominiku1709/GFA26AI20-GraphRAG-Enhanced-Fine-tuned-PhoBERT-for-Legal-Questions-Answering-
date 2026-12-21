@@ -100,7 +100,8 @@ export default function UnitReaderPage() {
   const ready = !!article && clauses.done && points.done;
   const units = new Map([...clauses.units, ...points.units].map((u) => [u.id, u]));
   const highlighted = new Set((params.get("hl") ?? "").split(",").filter(Boolean));
-  const reveal = useCallback((el: HTMLElement | null) => el?.scrollIntoView({ block: "center" }), []);
+  // "start", not "center": a long cited clause would push its label above the view (scroll-mt-24 keeps a margin).
+  const reveal = useCallback((el: HTMLElement | null) => el?.scrollIntoView({ block: "start" }), []);
 
   if (documents.isPending) return <PaperSkeleton label="Đang tải điều luật" />;
   if (documents.isError) return <LoadError onRetry={() => void documents.refetch()} />;
