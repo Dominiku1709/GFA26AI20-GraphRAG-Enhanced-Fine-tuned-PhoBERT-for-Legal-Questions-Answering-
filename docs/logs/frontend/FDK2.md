@@ -1,4 +1,4 @@
-# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG, đã sign-off (2026-12-21); phần 2 XONG (2026-12-21), chờ sign-off
+# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG, đã sign-off (2026-12-21); phần 2 XONG, đã sign-off (2026-12-21)
 
 Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `docs/PRD.md` phụ lục E.9 (`AttachmentViewer`); contract v2.3.0 (#27–#28, mục 5.6); `docs/PRD_FRONTEND.md` v1.6 (9.6, 10.9, 12.2 E31, mục 13 FDK2, B.3). Mọi code nằm trong `frontend/`, không chạm `backend/` và contract.
 
@@ -92,4 +92,4 @@ Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-21 | Ghi chú: Duyệ
 - [x] axe 0 lỗi serious / critical trên thẻ kết quả, sáng và tối.
 
 ## Sign-off phần 2
-Người duyệt: | Ngày: | Ghi chú:
+Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-21 | Ghi chú: Duyệt sau khi chạy đủ kiểm tra cuối phiên (E1, E15 chập chờn một lần ở MSW, chạy lại qua); nhánh `feat/attachments` chưa push, chưa chạy CI
