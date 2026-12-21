@@ -223,7 +223,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 export function UserBubble({ content }: { content: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[min(600px,90%)] border bg-surface-3 px-5 py-3.5 text-[19px] leading-[1.55] whitespace-pre-wrap">
+      <p className="max-w-[min(600px,90%)] border bg-surface-3 px-5 py-3.5 text-[17px] leading-[1.55] whitespace-pre-wrap">
         {content}
       </p>
     </div>

@@ -5,8 +5,7 @@
 
 @theme inline {
   --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-serif: "EB Garamond", Georgia, serif;
-  --font-sans: "EB Garamond", Georgia, serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --color-bg: var(--bg);
@@ -91,7 +90,7 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-bg font-serif text-fg antialiased;
+    @apply bg-bg font-sans text-fg antialiased;
     font-size: 17px;
   }
   *,

@@ -140,4 +140,4 @@ export function FormError({ children }: { children: ReactNode }) {
 }
 
 export const SUBMIT =
-  "frame-outer mt-1.5 flex min-h-13 items-center justify-center bg-accent-solid text-[19px] font-semibold text-accent-solid-fg hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
+  "frame-outer mt-1.5 flex min-h-13 items-center justify-center bg-accent-solid text-[17px] font-semibold text-accent-solid-fg hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";

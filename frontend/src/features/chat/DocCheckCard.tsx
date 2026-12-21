@@ -130,7 +130,7 @@ export function DocCheckCard({ msg, result }: { msg: AssistantMessage; result: D
         <h3 className="font-display text-[22px] font-bold">{DOC_CHECK_TEXTS.title}</h3>
         <ExperimentalTag />
       </div>
-      <p className="text-[19px] leading-[1.6]">{summary}</p>
+      <p className="text-[17px] leading-[1.6]">{summary}</p>
 
       <div className="flex flex-col gap-3">
         <Heading>{DOC_CHECK_TEXTS.references}</Heading>
@@ -139,7 +139,7 @@ export function DocCheckCard({ msg, result }: { msg: AssistantMessage; result: D
             const code = codeOf(r);
             return (
               <li key={i} className="flex flex-col gap-1.5 border bg-bg px-4 py-3">
-                <p className="text-[18px] font-semibold">{r.phrase}</p>
+                <p className="text-[17px] font-semibold">{r.phrase}</p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <ResultBadge tone={REFERENCE_TONE[r.result]}>{REFERENCE_RESULT_LABELS[r.result]}</ResultBadge>
                   {code && <UnitCode code={code} />}
@@ -161,7 +161,7 @@ export function DocCheckCard({ msg, result }: { msg: AssistantMessage; result: D
           <ul aria-label={DOC_CHECK_TEXTS.numbers} className="flex flex-col gap-2.5">
             {result.numbers.map((n, i) => (
               <li key={i} className="flex flex-col gap-1.5 border bg-bg px-4 py-3">
-                <p className="text-[18px]">
+                <p className="text-[17px]">
                   <span className="font-semibold">{n.value}</span>
                   {n.reference_phrase && ` ↔ ${n.reference_phrase}`}
                 </p>

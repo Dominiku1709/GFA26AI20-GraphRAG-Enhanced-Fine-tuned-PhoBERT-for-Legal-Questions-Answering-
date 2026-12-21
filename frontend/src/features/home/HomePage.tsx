@@ -159,7 +159,7 @@ export default function HomePage() {
               <h1 className="font-display text-[42px] leading-[1.02] font-semibold tracking-[-0.01em] text-balance sm:text-[64px]">
                 Trợ lý pháp luật về dữ liệu cá nhân và an ninh mạng
               </h1>
-              <p className="max-w-[560px] text-lg leading-[1.6] text-leather-fg sm:text-[21px]">
+              <p className="max-w-[560px] text-lg leading-[1.6] text-leather-fg sm:text-[19px]">
                 Giải đáp câu hỏi pháp luật và tra cứu nguyên văn văn bản. Mỗi câu trả lời dẫn tới đúng Điều, Khoản và
                 được kiểm tra trích dẫn trước khi hiển thị.
               </p>
@@ -241,7 +241,7 @@ export default function HomePage() {
                   >
                     {s.numeral}
                   </span>
-                  <h3 className={cn("mt-1 text-[21px] font-semibold", s.graph && "text-graph")}>{s.title}</h3>
+                  <h3 className={cn("mt-1 text-[19px] font-semibold", s.graph && "text-graph")}>{s.title}</h3>
                   <p className="text-[17px] leading-[1.6] text-fg-2">{s.text}</p>
                 </li>
               ))}
@@ -286,7 +286,7 @@ export default function HomePage() {
                 ))}
               </ul>
             </div>
-            <p className="mt-[18px] max-w-[680px] text-center text-[19px] leading-[1.6] text-fg-2 italic">
+            <p className="mt-[18px] max-w-[680px] text-center text-[17px] leading-[1.6] text-fg-2 italic">
               Câu hỏi ngoài phạm vi nhận câu trả lời “Không tìm thấy căn cứ” thay vì một câu trả lời phỏng đoán.
             </p>
             <Link

@@ -126,7 +126,7 @@ export function AnswerContent({
   return (
     // The click only skips the animation; keyboard and screen reader users get the whole text via aria-busy.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className="text-[20px] leading-[1.75]" aria-busy={typing} onClick={typing ? onTyped : undefined}>
+    <div className="text-[18px] leading-[1.75]" aria-busy={typing} onClick={typing ? onTyped : undefined}>
       {shown.map(
         (units, p) =>
           units.length > 0 && (
@@ -135,7 +135,7 @@ export function AnswerContent({
             </p>
           ),
       )}
-      {/* PRD 9.5.2 says 13 px, but 8.2 forbids body text < 14 px in EB Garamond; the mockup uses 15 px. */}
+      {/* PRD 9.5.2 says 13 px, but 8.2 forbids body text < 14 px; the mockup uses 15 px. */}
       {hasDisclaimer && !typing && <p className="mt-4 text-[15px] leading-normal text-fg-muted italic">{disclaimer}</p>}
     </div>
   );

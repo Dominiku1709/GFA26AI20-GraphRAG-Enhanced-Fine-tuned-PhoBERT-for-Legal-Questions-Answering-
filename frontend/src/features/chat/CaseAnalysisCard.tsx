@@ -207,7 +207,7 @@ export function CaseAnalysisCard({ msg, analysis }: { msg: AssistantMessage; ana
       </div>
 
       {outOfScope ? (
-        <p className="text-[20px] leading-[1.75]">{meta?.case_analysis?.refusal ?? analysis.conclusion}</p>
+        <p className="text-[18px] leading-[1.75]">{meta?.case_analysis?.refusal ?? analysis.conclusion}</p>
       ) : (
         <>
           <CaseFactsSummary facts={analysis.facts} />
@@ -218,11 +218,11 @@ export function CaseAnalysisCard({ msg, analysis }: { msg: AssistantMessage; ana
           )}
           <div className="flex flex-col gap-2">
             <Heading>Vấn đề</Heading>
-            <p className="text-[20px] leading-[1.75]">{analysis.issue}</p>
+            <p className="text-[18px] leading-[1.75]">{analysis.issue}</p>
           </div>
           <div className="flex flex-col gap-2">
             <Heading>Quy định</Heading>
-            <ul className="flex list-disc flex-col gap-1.5 pl-6 text-[18px] leading-[1.7]">
+            <ul className="flex list-disc flex-col gap-1.5 pl-6 text-[17px] leading-[1.7]">
               {analysis.rules.map((rule, i) => (
                 <li key={i}>{cite(rule)}</li>
               ))}
@@ -236,7 +236,7 @@ export function CaseAnalysisCard({ msg, analysis }: { msg: AssistantMessage; ana
           )}
           <div className="flex flex-col gap-2">
             <Heading>Kết luận</Heading>
-            <p className="text-[20px] leading-[1.75]">{cite(analysis.conclusion)}</p>
+            <p className="text-[18px] leading-[1.75]">{cite(analysis.conclusion)}</p>
           </div>
           {analysis.follow_up_questions.length > 0 && (
             <div className="flex flex-col gap-2 border border-warn-border bg-warn-soft px-4 py-3">

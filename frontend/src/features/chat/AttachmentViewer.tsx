@@ -179,7 +179,7 @@ export function AttachmentViewer({
         }}
       >
         <div className="border-b px-6 pt-5 pr-16 pb-4">
-          <SheetTitle className="text-[21px] break-words text-fg">{name}</SheetTitle>
+          <SheetTitle className="text-[19px] break-words text-fg">{name}</SheetTitle>
           <SheetDescription className="mt-1 text-base text-fg-muted">{VIEWER_TEXTS.description}</SheetDescription>
         </div>
         <div className="flex flex-col gap-6 px-6 py-5">

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 // Variants of PRD_FRONTEND 8.4, "Thư viện luật" style (8.2): square corners, primary has the outer frame.
 // Icon buttons are at least 44 × 44 px.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-serif font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-sans font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -22,7 +22,7 @@ const buttonVariants = cva(
       size: {
         default: "min-h-11 px-4 text-[17px]",
         sm: "min-h-10 px-4 text-base",
-        lg: "min-h-13 px-6 text-[19px]",
+        lg: "min-h-13 px-6 text-[17px]",
         none: "",
       },
     },

@@ -204,7 +204,7 @@ export function Composer({
             }
             disabled={busy}
             rows={2}
-            className="block w-full resize-none bg-transparent text-[19px] leading-[1.5] outline-none placeholder:text-placeholder"
+            className="block w-full resize-none bg-transparent text-[17px] leading-[1.5] outline-none placeholder:text-placeholder"
           />
           {caseMode && <p className="text-sm text-fg-muted italic">{CASE_TEXTS.composerHint}</p>}
           {/* E.9 PrivacyNotice: in this mode, the only one that takes files */}

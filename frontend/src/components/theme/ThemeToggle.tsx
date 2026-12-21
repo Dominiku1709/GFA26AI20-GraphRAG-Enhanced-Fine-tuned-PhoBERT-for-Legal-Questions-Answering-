@@ -35,7 +35,7 @@ export function ThemeToggle({ variant = "round" }: { variant?: keyof typeof TRIG
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Chế độ hiển thị: ${THEME_LABELS[mode]}`}
-        className={cn("inline-flex shrink-0 items-center font-serif", TRIGGER[variant])}
+        className={cn("inline-flex shrink-0 items-center font-sans", TRIGGER[variant])}
       >
         <Icon aria-hidden="true" className="size-[17px]" />
         {variant !== "round" && <span aria-hidden="true">{THEME_LABELS[mode]}</span>}
