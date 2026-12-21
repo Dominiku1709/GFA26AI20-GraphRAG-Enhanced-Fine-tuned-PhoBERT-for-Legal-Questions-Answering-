@@ -10,7 +10,7 @@ Sự cố thường gặp: README mục "Xử lý sự cố".
 wsl --shutdown                                        # PowerShell; chỉ khi đồng hồ container lệch (mục 2), rồi mở lại Docker Desktop
 ollama serve                                          # bỏ qua nếu Ollama đã chạy nền (khay hệ thống)
 docker compose --profile app up -d --build --wait     # mở Docker Desktop trước; lần đầu build vài phút
-docker compose exec -T api alembic upgrade head       # chỉ cần sau khi kéo code mới; đúng khi in ra 0005 (head)
+docker compose exec -T api alembic upgrade head       # chỉ cần sau khi kéo code mới; đúng khi in ra 0006 (head) (bản có tệp đính kèm)
 ```
 Mở http://localhost:8090. Engine nạp khoảng 30–40 giây sau khi container lên: chờ `/health` báo `engine: up`.
 API cũng mở thẳng ở `127.0.0.1:8000` (chỉ máy này truy cập được), dùng cho các lệnh `curl` dưới đây.
@@ -23,6 +23,10 @@ Chạy không qua Docker (khi phát triển): `cd backend && uv run uvicorn app.
 
 Buổi demo bật chế độ phân tích tình huống (thử nghiệm): `.env` có `CASE_ANALYSIS_ENABLED=true` (quyết định 2026-11-20).
 
+Tệp đính kèm + chế độ **Kiểm tra văn bản** (thử nghiệm, PRD phụ lục E): `.env` có `ATTACHMENTS_ENABLED=true` và
+`DOC_CHECK_ENABLED=true` (cần cả hai, thiếu một thì giao diện ẩn nút 📎). `TESSERACT_CMD` trong `.env` chỉ dùng khi
+chạy API native; trong Docker, compose đặt lại thành rỗng để dùng Tesseract có sẵn trong image. Kịch bản: DEMO_SCRIPT mục 3b.
+
 ## 2. Kiểm tra trước buổi demo (khoảng 5 phút)
 | Kiểm | Lệnh / cách | Đạt khi |
 |---|---|---|
@@ -31,6 +35,8 @@ Buổi demo bật chế độ phân tích tình huống (thử nghiệm): `.env`
 | Container | `docker compose --profile app ps` | 5 container `postgres`, `neo4j`, `redis`, `api`, `web` đều `healthy` / `running` |
 | Đúng bản đã đánh giá | `curl -s http://127.0.0.1:8000/api/v1/meta` | `prompt_sha = b1907aa72cee`, `config_version = b4c24a0975c8` |
 | Chế độ tình huống | Cùng lệnh `/meta` | `case_analysis.enabled = true`, `case_analysis.config_version = c8aac2245fe4` |
+| Tệp đính kèm | Cùng lệnh `/meta` | `attachments.enabled = true`, `doc_check.enabled = true` |
+| OCR trong container | `docker compose exec -T api tesseract --list-langs` | Có dòng `vie` |
 | Model | `ollama list` | `qwen3.5:4b` digest `d8b0f5e9760c` |
 | Nạp sẵn model vào GPU | Hỏi một câu bất kỳ trên giao diện | Có câu trả lời; các câu sau nhanh hơn (model đã nằm trong VRAM 30 phút) |
 | Admin (frontend chưa có trang admin) | `curl -s -X POST http://127.0.0.1:8000/api/v1/admin/login -H "Content-Type: application/json" -d '{"username": "...", "password": "..."}'` rồi `GET /api/v1/admin/stats` với `Authorization: Bearer <token>` | Có token; thống kê có số câu hôm nay |
@@ -47,6 +53,7 @@ Buổi demo bật chế độ phân tích tình huống (thử nghiệm): `.env`
 | Redis lỗi | Không cần làm gì: chạy không cache, rate limit đếm trong tiến trình |
 | API dừng giữa chừng | Container tự khởi động lại (`restart: unless-stopped`); nếu không: `docker compose restart api`. Tin nhắn đang trả lời dở được đánh dấu `failed`, người dùng gửi lại |
 | Trang web trắng / lỗi 502 | `docker compose --profile app ps`; API còn đang nạp engine thì chờ; `web` tắt thì `docker compose --profile app up -d web` |
+| Tệp đính kèm / Kiểm tra văn bản lỗi (thẻ tệp "Không đọc được chữ", treo "Đang đọc…" quá 30 s) | Chiếu video dự phòng (DEMO_SCRIPT mục 7), demo tiếp phần khác. Sau buổi (hoặc nếu cần tắt hẳn): đặt `ATTACHMENTS_ENABLED=false` trong `.env` rồi `docker compose --profile app up -d api` (cờ tắt D42; giao diện ẩn 📎 và "Kiểm tra văn bản"; tra cứu, tình huống không đổi) |
 | Cần xem log | `docker compose logs --tail 50 api` (log không có nội dung câu hỏi) |
 | Nhiều người hỏi cùng lúc, nhận "Hệ thống đang bận" | Đúng thiết kế (một câu một lúc trên GPU). Số liệu chịu tải: `docs/loadtest/REPORT.md` |
 
@@ -54,6 +61,7 @@ Buổi demo bật chế độ phân tích tình huống (thử nghiệm): `.env`
 - Câu hỏi, tiêu đề, ghi chú phản hồi và câu trả lời đã được che email / số điện thoại / số giấy tờ **trước khi ghi DB**. Không lưu IP; log không có nội dung câu hỏi.
 - Xoá dữ liệu: `cd backend && uv run python scripts/purge_logs.py` (chạy thử) → `--yes` để xoá thật. Luôn xoá hội thoại người dùng đã xoá; sau `LOG_RETENTION_UNTIL` (2026-12-31) xoá toàn bộ hội thoại. Tài khoản giữ nguyên.
 - Truy vấn thống kê thủ công: `docs/ops/queries.sql`.
+- Tệp đính kèm: tệp gốc (ảnh, PDF) **không được lưu**, xoá ngay sau khi đọc chữ. Chữ đọc được (đã che thông tin cá nhân) tự xoá sau `ATTACH_TTL_HOURS` (24 giờ) hoặc khi xoá hội thoại. Log chỉ ghi mã tệp, số trang, số ký tự, thời gian.
 - **Xoá tài khoản thử** (load test `lt.*`, kiểm DoD `dod.*`, test `e2e.*`) trước buổi demo hoặc trước khi host, để `/admin/stats` không tính câu hỏi thử. Xoá tài khoản thì hội thoại, tin nhắn và phản hồi của tài khoản đó bị xoá theo (khoá ngoại `CASCADE`).
   ```bash
   # đếm trước

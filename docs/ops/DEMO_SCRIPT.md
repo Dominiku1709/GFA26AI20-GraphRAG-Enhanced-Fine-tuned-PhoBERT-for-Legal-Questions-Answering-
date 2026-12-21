@@ -57,6 +57,31 @@ Chọn câu tình huống sau khi chấm tay xong (`runs/cham_tay_16.xlsx`): n�
 bắt tải ảnh hai mặt căn cước để xác thực*, ~26 s, kết luận vi phạm). LLM 4B **không trả lời giống nhau mỗi lần**
 (C02 lần này bị từ chối nhầm), nên câu tình huống nào cũng có thể ra khác lần tập: xem mục 5.
 
+### 3b. Tính năng thử nghiệm: Kiểm tra văn bản (tệp đính kèm)
+Làm sau N nếu còn giờ. Cần cả `ATTACHMENTS_ENABLED=true` và `DOC_CHECK_ENABLED=true` (RUNBOOK mục 1). Không có
+trong quyển luận văn: giới thiệu là **tính năng demo, đang thử nghiệm**. Ảnh lấy từ bộ mẫu tự tạo
+`docs/test_images/images/` (ngoài git): mọi tên người, công ty, cơ quan trong ảnh là **giả**, có dấu "MẪU THỬ".
+Nói rõ điều này khi đưa ảnh lên.
+
+| # | Màn hình / thao tác | Tệp / câu hỏi | Muốn cho thấy | Thời gian | Lần tập |
+|---|---|---|---|---|---|
+| O | Chọn **"Kiểm tra văn bản"**, bấm 📎, chọn ảnh | `B1_qd_xu_phat_01__chup_dien_thoai.jpg` (quyết định xử phạt **chụp nghiêng bằng điện thoại**); gõ: *Quyết định này trích các căn cứ có đúng không, mức phạt có khớp không?* | Thẻ tệp "Đang đọc…" → "Sẵn sàng": OCR (Tesseract) chạy trên CPU của laptop, ảnh được nắn thẳng trước khi đọc. Nút gửi khoá cho tới khi đọc xong | đọc: (DK4.8) | |
+| P | Gửi | (như O) | Thẻ "Kết quả kiểm tra văn bản": **6 căn cứ: 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại**. NĐ 13/2023 "Hết hiệu lực" (thay bằng NĐ 356/2025); khoản 9 Điều 53 NĐ 330 "Không tồn tại" (Điều 53 chỉ có 5 khoản); 150.000.000 đồng "Không khớp" khung 70–100 triệu. Không gọi LLM nên trả gần như ngay | (DK4.8) | |
+| Q | Trên thẻ kết quả, bấm "Tệp 1 · trang 1 · đoạn …" | — | Trình xem chữ mở đúng đoạn đã đọc được; chữ đã **che thông tin cá nhân** ([SĐT], [EMAIL]); "Sửa" để sửa chữ OCR đọc sai | — | |
+| R | Bấm mã `ND330_2026.D53.K3.Pa` trên thẻ | — | Mở trang Điều 53, điểm a khoản 3 được tô sáng: kết quả kiểm tra dẫn về đúng corpus | — | |
+| S | Trang mới, "Kiểm tra văn bản", 📎 ảnh thẻ căn cước giả | `CHAN_giay_to_01__sach.png` | Hộp thoại "Tệp có vẻ là giấy tờ tùy thân…" → bấm **"Gỡ tệp"**: hệ thống nhắc không gửi giấy tờ, tệp bị xoá | đọc: (DK4.8) | |
+
+Nói khi làm O–S:
+- "Tệp gốc **không được lưu**: đọc chữ xong là xoá; chỉ giữ phần chữ đã che thông tin cá nhân, tự xoá sau 24 giờ."
+- "Chế độ này **không dùng LLM**: chữ trong tệp là dữ liệu của người dùng, không bao giờ là căn cứ hay chỉ dẫn cho
+  mô hình. Hệ thống chỉ kiểm tra căn cứ được viện dẫn, không đánh giá văn bản đúng hay sai luật."
+- Hỏi "họ vi phạm điều gì?" thì **không phải** việc của chế độ này: dùng "Phân tích tình huống" và kể lại sự việc
+  bằng lời (tệp ở chế độ tình huống đang hoãn, PRD D37).
+
+Khi lỗi: thẻ tệp báo "Không đọc được chữ" hoặc treo "Đang đọc…" quá 30 giây ⇒ mở **video dự phòng** (mục 7),
+không sửa máy trước hội đồng. Kết quả khác 6 căn cứ (ảnh chụp điện thoại đọc sai một cụm) ⇒ làm lại với
+`B1_qd_xu_phat_01__sach.png`.
+
 ## 4. Nói gì trong lúc chờ
 Câu tra cứu mất 5–15 giây, câu tình huống 15–50 giây. Đừng im lặng; chỉ vào thanh tiến trình:
 - "Đang phân tích câu hỏi": chuẩn hoá, mở rộng từ viết tắt, nhận diện thực thể pháp lý.
@@ -84,3 +109,29 @@ Câu tra cứu mất 5–15 giây, câu tình huống 15–50 giây. Đừng im 
 | N041: *Khi xảy ra tấn công mạng, chủ quản hệ thống phải làm gì?* | Luật An ninh mạng | ~8 s |
 | N102: *Gọi điện quảng cáo khi khách hàng chưa đồng ý bị phạt bao nhiêu?* | Mức phạt | ~5 s |
 | N055: *Khi có yêu cầu gỡ bỏ thông tin vi phạm thì phải gỡ trong bao lâu?* | Thời hạn | ~7 s |
+
+## 7. Video dự phòng: Kiểm tra văn bản (DK4)
+Quay một lần, khi bản chạy trên máy đã đúng như mục 3b. Dùng khi OCR hoặc chế độ Kiểm tra văn bản hỏng lúc bảo vệ.
+Video chứa ảnh mẫu và câu hỏi: **lưu ngoài git** (ví dụ `runs/video/`, đã bị gitignore), không đưa lên mạng.
+
+**Trước khi quay**
+- App chạy Docker như RUNBOOK mục 1 (bản build có tính năng đính kèm); `/meta` có `attachments.enabled` và
+  `doc_check.enabled` là `true`.
+- Đăng nhập tài khoản `demo.1` (không dùng tài khoản thật). Hội thoại mới, thanh bên không lộ câu hỏi cũ.
+- Trình xem ảnh/hộp chọn tệp mở sẵn ở `docs/test_images/images/` để khỏi lục thư mục trên video.
+- Bật "Không làm phiền" (Windows: Focus), tắt thông báo Zalo/Teams/Mail; đóng tab khác; zoom trình duyệt 125%.
+- Màn hình 1920×1080, chế độ sáng (dễ nhìn trên máy chiếu).
+
+**Quay**: Windows `Win+Alt+R` (Xbox Game Bar, quay cửa sổ trình duyệt; `Win+G` để bật nếu tắt) hoặc OBS. Không cần
+tiếng: lời thuyết minh nói trực tiếp khi chiếu.
+
+| Cảnh | Nội dung | Độ dài gợi ý |
+|---|---|---|
+| 1 | Chọn "Kiểm tra văn bản", 📎 ảnh B1 chụp điện thoại, dừng 2 giây ở thẻ "Đang đọc…" rồi "Sẵn sàng" | ~10 s |
+| 2 | Gõ câu hỏi O, gửi; dừng **5 giây** trên thẻ kết quả, cuộn chậm qua 6 căn cứ và phần đối chiếu con số | ~20 s |
+| 3 | Bấm "Tệp 1 · trang 1 · đoạn …" → trình xem chữ; dừng 3 giây; đóng | ~10 s |
+| 4 | Bấm `ND330_2026.D53.K3.Pa` → trang Điều 53 tô sáng; quay lại | ~10 s |
+| 5 | Trang mới, 📎 thẻ căn cước giả → hộp thoại cảnh báo → "Gỡ tệp" | ~10 s |
+
+**Sau khi quay**: xem lại toàn bộ một lần (chữ đọc được, không lộ thông tin ngoài kịch bản); chép thêm một bản vào
+USB; ghi tên tệp video và ngày quay vào cột "Lần tập" của O.
