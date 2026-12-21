@@ -142,6 +142,16 @@
   transition: none !important;
 }
 
+/* FD43: citation cards of a just-typed answer fade in one by one; the space is kept, so nothing below moves. */
+@keyframes card-enter {
+  from {
+    opacity: 0;
+  }
+}
+.card-enter {
+  animation: card-enter 300ms ease-out both;
+}
+
 /* PRD 11.1: no smooth scroll, no spinning; sheets, menus and dialogs appear without sliding or fading. */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -149,7 +159,8 @@
   }
   .animate-spin,
   .animate-in,
-  .animate-out {
+  .animate-out,
+  .card-enter {
     animation: none;
   }
 }

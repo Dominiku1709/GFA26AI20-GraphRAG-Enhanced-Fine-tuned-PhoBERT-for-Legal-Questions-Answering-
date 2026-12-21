@@ -130,7 +130,7 @@ test("Small talk: a plain message - no badge, no citations, no technical panel, 
   await expect(reply.getByRole("button", { name: "Chi tiết kỹ thuật" })).toHaveCount(0);
 });
 
-test("FD27: a new answer is typed out word by word, a click shows it whole; reopened, it is whole at once", async ({
+test("FD27, FD43: a new answer is typed out word by word, then its cards fade in; a click shows it whole; reopened, all at once", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -151,6 +151,14 @@ test("FD27: a new answer is typed out word by word, a click shows it whole; reop
   });
   await expect(helpful(0)).toBeVisible({ timeout: 30_000 }); // room for a slower MAX_TYPING_MS (AnswerContent.tsx)
   await expect(replies.nth(0).locator("[aria-busy=true]")).toHaveCount(0);
+  // FD43: then the citation cards fade in one by one
+  const delays = (n: number) =>
+    replies
+      .nth(n)
+      .getByRole("region", { name: "Căn cứ pháp lý" })
+      .getByRole("listitem")
+      .evaluateAll((cards) => cards.map((c) => (c.classList.contains("card-enter") ? c.style.animationDelay : "")));
+  expect(await delays(0)).toEqual(["0ms", "200ms"]);
 
   await ask(page, QUESTION);
   await page.waitForFunction(() => {
@@ -163,4 +171,5 @@ test("FD27: a new answer is typed out word by word, a click shows it whole; reop
   await page.reload();
   await expect(helpful(1)).toBeVisible();
   await expect(page.locator("article [aria-busy=true]")).toHaveCount(0);
+  expect(await delays(1)).toEqual(["", ""]); // history: cards shown at once
 });

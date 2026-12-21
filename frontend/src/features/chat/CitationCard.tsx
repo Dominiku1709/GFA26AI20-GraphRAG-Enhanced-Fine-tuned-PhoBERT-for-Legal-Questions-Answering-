@@ -15,7 +15,18 @@ import { cardDomId } from "./citation-utils";
  * PRD_FRONTEND 9.5.2 + 8.2 card style: 3 px top border (burgundy, or teal for graph cards).
  * Graph cards: teal border + text label + icon + reason (colour is never the only cue).
  */
-export function CitationCard({ messageId, citation, index }: { messageId: string; citation: Citation; index: number }) {
+export function CitationCard({
+  messageId,
+  citation,
+  index,
+  enterDelay,
+}: {
+  messageId: string;
+  citation: Citation;
+  index: number;
+  /** FD43: ms before this card fades in; undefined ⇒ shown at once. */
+  enterDelay?: number;
+}) {
   const [expanded, setExpanded] = useState(false);
   const textId = useId();
   const location = useLocation();
@@ -32,9 +43,11 @@ export function CitationCard({ messageId, citation, index }: { messageId: string
     <li
       id={cardDomId(messageId, index)}
       tabIndex={-1}
+      style={enterDelay === undefined ? undefined : { animationDelay: `${enterDelay}ms` }}
       className={cn(
         "flex flex-col gap-2 border border-t-[3px] bg-surface px-5 pt-4 pb-3.5 outline-2 outline-offset-2 outline-transparent",
         graph ? "border-graph-border border-t-graph" : "border-border border-t-accent",
+        enterDelay !== undefined && "card-enter",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
