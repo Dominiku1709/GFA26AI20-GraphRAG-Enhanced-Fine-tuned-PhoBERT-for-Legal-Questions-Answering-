@@ -2,8 +2,8 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản | 1.6 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ; 1.5: **tệp đính kèm** cho "Kiểm tra văn bản"; 1.6: **trình xem chữ của tệp**; 1.7: **kết quả kiểm tra văn bản** — xem phụ lục D) |
-| Ngày | 2026-12-21 (1.6: 2026-12-16, 1.5: 2026-12-15, 1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-07) |
+| Phiên bản | 1.8 (1.3: chế độ **"Phân tích tình huống"**; 1.4: FD27 hiệu ứng gõ chữ; 1.5: **tệp đính kèm** cho "Kiểm tra văn bản"; 1.6: **trình xem chữ của tệp**; 1.7: **kết quả kiểm tra văn bản**; 1.8: **font Be Vietnam Pro, chữ đậm màu hơn, thẻ căn cứ hiện lần lượt** — xem phụ lục D) |
+| Ngày | 2026-12-21 (1.7: 2026-12-21, 1.6: 2026-12-16, 1.5: 2026-12-15, 1.4: 2026-11-21, 1.3: 2026-11-11, 1.2: 2026-11-07) |
 | Trạng thái | Sẵn sàng FS0. FS1–FS6 và **FS6b** (chế độ tình huống) chạy hoàn toàn bằng MSW, **không cần backend**. FS7 ghép nối với backend |
 | Phạm vi tài liệu | Phần `frontend/` của repo `graphrag-phobert-legalqa-app`. Backend có đặc tả riêng (`docs/PRD.md`) |
 | Đặt file tại | `docs/PRD_FRONTEND.md` · log phiên frontend: `docs/logs/frontend/` |
@@ -120,7 +120,7 @@
 | FD8 | Server state: TanStack Query. Client state: Zustand (theme, auth, tuỳ chọn, phiên SSE). URL state: React Router | Mỗi loại state một chỗ |
 | FD9 | SSE bằng `@microsoft/fetch-event-source`, **tắt tự gửi lại**; rớt mạng ⇒ poll `GET …/messages/{mid}` | Contract 4.5–4.6; tránh hỏi trùng |
 | FD10 | Tạo hội thoại **lười**: chỉ `POST /conversations` khi gửi câu hỏi đầu tiên | Không sinh hội thoại rỗng |
-| FD11 | Font tự host bằng `@fontsource` (Cormorant Garamond, EB Garamond, IBM Plex Mono — cả ba có bộ ký tự tiếng Việt), không gọi Google Fonts lúc chạy | Máy demo có thể offline |
+| FD11 | Font tự host bằng `@fontsource` (Cormorant Garamond, Be Vietnam Pro, IBM Plex Mono — cả ba có bộ ký tự tiếng Việt; Be Vietnam Pro thay EB Garamond từ 1.8, FD33), không gọi Google Fonts lúc chạy | Máy demo có thể offline |
 | FD12 | Dev: Vite proxy `/api` → `http://localhost:8000`. Demo: nginx phục vụ bản build và proxy `/api` (tắt buffering cho SSE) | Không vướng CORS; SSE không bị giữ |
 | FD13 | Chỉ tiếng Việt; ngày `dd/MM/yyyy`, số kiểu Việt (`2.459`, `10,7`), múi giờ `Asia/Ho_Chi_Minh` | Người dùng Việt |
 | FD14 | Rẽ nhánh theo `error.code`, **không** theo `message` | Contract 4.7 |
@@ -142,6 +142,8 @@
 | FD30 | Khay tệp chỉ ở bộ nhớ (`stores/attachments.ts`, không persist): tải lại trang ⇒ khay trống. Tệp vẫn ở server tới khi hết hạn; số "{n}/{max_per_conversation} tệp" lấy từ `GET …/attachments` | Không lưu gì ngoài token và tuỳ chọn ở trình duyệt (11.3) |
 | FD31 | Lỗi `ATTACHMENT_*` khi gửi câu hỏi hiện dưới composer (như `INPUT_*`) và khay được kiểm lại (tệp hết hạn ⇒ thẻ xám). Bong bóng lỗi kiểu chatbot **làm sau** | Người dùng chốt 2026-12-15 |
 | FD32 | Kéo-thả và dán ảnh (AT9) **không làm** ở FDK1; chỉ chọn tệp bằng 📎 | Người dùng chốt 2026-12-15 |
+| FD33 | Chữ nội dung dùng **Be Vietnam Pro** (font không chân, thiết kế cho tiếng Việt); tiêu đề, tên "LegalQA" và tên căn cứ giữ Cormorant Garamond; `--fg`, `--fg-2`, `--fg-muted` đậm màu hơn (8.1) | Người dùng thấy EB Garamond nhiều chân, khó đọc trên màn hình (2026-12-21) |
+| FD34 | Thẻ căn cứ của câu trả lời **vừa gõ xong** (FD27) mờ dần lên **lần lượt**, cách nhau 200 ms, mỗi thẻ 300 ms; chỗ của thẻ giữ sẵn nên phần dưới không nhảy. Lịch sử mở lại, `prefers-reduced-motion`, thẻ tình huống và thẻ kiểm tra văn bản ⇒ hiện ngay | Người dùng muốn các căn cứ "nhảy ra từ từ" thay vì hiện cùng lúc (2026-12-21) |
 
 ---
 
@@ -206,7 +208,7 @@ Composer.submit
 | Client state | `zustand` (+ middleware `persist` cho theme/prefs) |
 | API | `openapi-typescript` (dev), `openapi-fetch`, `@microsoft/fetch-event-source` |
 | Form | `react-hook-form` + `zod` + `@hookform/resolvers` |
-| Font | `@fontsource/cormorant-garamond` (500, 600, 700, 500-italic), `@fontsource/eb-garamond` (400, 500, 600, 700, 400-italic), `@fontsource/ibm-plex-mono` (400, 500) |
+| Font | `@fontsource/cormorant-garamond` (500, 600, 700, 500-italic), `@fontsource/be-vietnam-pro` (400, 500, 600, 700, 400-italic), `@fontsource/ibm-plex-mono` (400, 500) |
 | Test | Vitest, `@testing-library/react`, `@testing-library/user-event`, `jsdom`, Playwright, `@axe-core/playwright` |
 | Lint / format | ESLint (flat config, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`), Prettier (+ `prettier-plugin-tailwindcss`) |
 | Mock API (dev, test) | `msw` (devDependency), `tsx` (chạy script dựng dữ liệu mock) |
@@ -308,9 +310,9 @@ Chép **đúng** giá trị dưới đây. Component chỉ dùng tên token (cla
 | `--input-border` | viền ô nhập | `#B9A684` | `#5C4838` |
 | `--gold` | viền khung kép, đường trang trí, viền composer | `#B08A3E` | `#7D6332` |
 | `--gold-strong` | nhãn chữ hoa nhỏ ("LUẬT", "VĂN BẢN HƯỚNG DẪN") trên `--surface-2` | `#74561F` (5,6:1) | `#C2A15A` (7,3:1) |
-| `--fg` | chữ chính | `#2A1A14` (15,6:1) | `#EFE4D3` (14,7:1) |
-| `--fg-2` | chữ phụ đậm (đoạn trích, mô tả) | `#3E2C24` | `#D9CBB8` |
-| `--fg-muted` | chú thích, ngày, meta (thường in nghiêng) | `#5E4A3E` (7,8:1) | `#BCA898` (8,1:1) |
+| `--fg` | chữ chính | `#1A100C` (17,5:1) | `#F8F0E4` (16,3:1) |
+| `--fg-2` | chữ phụ đậm (đoạn trích, mô tả) | `#2A1A14` (15,6:1) | `#E8DCCB` (13,6:1) |
+| `--fg-muted` | chú thích, ngày, meta (thường in nghiêng) | `#4A3A30` (10,1:1) | `#CDBBA9` (9,9:1) |
 | `--placeholder` | placeholder | `#7A665A` (5,3:1) | `#9C887A` (5,1:1) |
 
 **Màu nhấn**
@@ -352,9 +354,9 @@ Quy tắc màu:
 | Thành phần | Giá trị |
 |---|---|
 | Font tiêu đề | `Cormorant Garamond` (500/600/700, nghiêng 500), fallback `Georgia, serif` — H1, H2, tên "LegalQA", số Chương I–V, tên căn cứ trên thẻ |
-| Font nội dung | `EB Garamond` (400/500/600/700, nghiêng 400), fallback `Georgia, serif` — mọi chữ còn lại, kể cả nút và ô nhập |
+| Font nội dung | `Be Vietnam Pro` (400/500/600/700, nghiêng 400), fallback `"Segoe UI", system-ui, sans-serif` — mọi chữ còn lại, kể cả nút và ô nhập (FD33; trước 1.8 là EB Garamond) |
 | Font mã | `IBM Plex Mono` 400/500 — **chỉ** cho mã đơn vị (`ND332_2026.D9.K5`), mã E/W, số thứ tự ngữ cảnh, mã cấu hình |
-| Cỡ chữ | H1 trang chủ 64/600; H1 trang trống 44/600; tiêu đề form 38/600; tiêu đề panel / mục 28–34/600; tên căn cứ 21/700; nội dung câu trả lời **20** (line-height 1,75); bong bóng người dùng 19 (1,55); văn bản Điều luật 18 (1,8, căn đều); nav 17; chú thích 14–16 nghiêng; nhãn nhóm 13/600 chữ hoa `letter-spacing .14–.16em`. EB Garamond trông nhỏ hơn font sans cùng cỡ ⇒ **không** dùng chữ nội dung < 14 px |
+| Cỡ chữ | H1 trang chủ 64/600; H1 trang trống 44/600; tiêu đề form 38/600; tiêu đề panel / mục 28–34/600; tên căn cứ 21/700; nội dung câu trả lời **18** (line-height 1,75); bong bóng người dùng 17 (1,55); nút lớn và ô nhập 17; văn bản Điều luật 18 (1,8, căn đều); nav 17; chú thích 14–16 nghiêng; nhãn nhóm 13/600 chữ hoa `letter-spacing .14–.16em`. Be Vietnam Pro trông to hơn EB Garamond cùng cỡ ⇒ 1.8 hạ các cỡ 18–21 px của chữ nội dung xuống 17–19 px; **không** dùng chữ nội dung < 14 px |
 | Khoảng cách | thang 4 px; padding khung chính 32–36 px (16 px khi < 768 px) |
 | Bo góc | **Gần như vuông**: nút, ô nhập, thẻ, composer 0–3 px; chỉ pill (nút theme, avatar) 999 px |
 | Khung viền kép | Họa tiết chính của phong cách. **Khung trong**: `border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: -9px` (form đăng nhập, thẻ trang chủ, thẻ `StageProgress`, trang Điều luật — offset −10 px). **Khung ngoài**: `outline-offset: 3px` với cùng màu nền (nút chính, nút "Cuộc trò chuyện mới", composer) |
@@ -483,7 +485,7 @@ Khung rộng tối đa 540 px, nền `--surface`, **khung viền kép trong** (o
 
 #### 9.5.2 `AnswerContent` và căn cứ
 - Nội dung chia đoạn theo `\n\n`; trong đoạn giữ `\n` thành xuống dòng.
-- Mã trích dẫn ⇒ `CitationChip` (thuật toán 10.5). Chip là `<button>` chữ EB Garamond 15 px, viền 1 px cùng màu chữ, góc vuông, không xuống dòng: "**{số thứ tự}** · {nhãn ngắn}" — nhãn ngắn là `location` bỏ phần tên văn bản (vd "khoản 5 Điều 9"). Màu `--accent` / `--accent-soft`; nếu căn cứ có `source = graph` thì `--graph` / `--graph-soft`. Bấm ⇒ cuộn tới thẻ căn cứ và nháy viền 1 lần.
+- Mã trích dẫn ⇒ `CitationChip` (thuật toán 10.5). Chip là `<button>` chữ Be Vietnam Pro 15 px, viền 1 px cùng màu chữ, góc vuông, không xuống dòng: "**{số thứ tự}** · {nhãn ngắn}" — nhãn ngắn là `location` bỏ phần tên văn bản (vd "khoản 5 Điều 9"). Màu `--accent` / `--accent-soft`; nếu căn cứ có `source = graph` thì `--graph` / `--graph-soft`. Bấm ⇒ cuộn tới thẻ căn cứ và nháy viền 1 lần.
 - Câu miễn trừ cuối `content` (= `/meta.texts.disclaimer`) tách ra thành dòng riêng 13 px `--fg-muted`. **Không** thêm câu miễn trừ lần nữa.
 - **`CitationCard`** (thứ tự theo `citations[]`; kiểu thẻ 8.2 — viền trên 3 px `--accent`, hoặc `--graph` + viền `--graph-border` với thẻ đồ thị): ô số thứ tự vuông · `location` (Cormorant 21/700) · nhãn nguồn ("Tìm trực tiếp" chữ nghiêng `--fg-muted`, viền `--border`, hoặc icon đồ thị + "Từ đồ thị tri thức" nền `--graph-soft`) · hiệu lực ("Còn hiệu lực · từ dd/MM/yyyy" màu success, hoặc "Hết hiệu lực" màu danger). Thẻ đồ thị: viền `--graph-border` và dòng lý do màu `--graph` (`lib/reason.ts`, contract 5.3; `{seed}` hiển thị bằng `location` lấy từ `GET /units/{seed}`, có cache; chưa tải xong thì hiện mã). Đoạn `text` in nghiêng 17 px `--fg-2`, cắt 3 dòng; nút "Xem thêm" mở rộng tại chỗ; link "Xem toàn văn {Điều n} →" tới `/documents/{document_id}/{articleId}?hl={citation.id}` (articleId: 10.7).
 
@@ -1052,6 +1054,22 @@ Fixture lấy **từ `contract/examples/`** (đọc file, không chép tay). Ng�
 
 **DoD phần 2**: E26 pass trên MSW và backend mock; E1–E31 vẫn pass; axe 0 lỗi serious / critical trên thẻ kết quả, sáng và tối. `AttachmentCitationChip` hoãn cùng DK3.
 
+### FT1 — Font và màu chữ (1.8, nhánh `style/font`)
+Người dùng mở riêng cho việc chỉnh giao diện này (2026-12-21), ngoài giai đoạn đóng băng tính năng.
+
+| # | Việc |
+|---|---|
+| FT1.1 | Cài `@fontsource/be-vietnam-pro`, gỡ `@fontsource/eb-garamond` |
+| FT1.2 | `--font-sans` = Be Vietnam Pro; bỏ `--font-serif`, nút và `ThemeToggle` dùng `font-sans` |
+| FT1.3 | Hạ cỡ chữ nội dung (8.2) |
+| FT1.4 | `--fg`, `--fg-2`, `--fg-muted` đậm màu hơn ở nền sáng, sáng hơn ở nền tối (8.1) |
+| FT1.5 | Ảnh xem trước 390 / 1440 px, sáng và tối, người dùng duyệt |
+| FT1.6 | Tài liệu: PRD này v1.8, log FT1 |
+| FT1.7 | Kiểm tra cuối phiên, E2E MSW + backend, axe |
+| FT1.8 | FD34: thẻ căn cứ hiện lần lượt; kiểm tra trong test FD27 |
+
+**DoD**: E0–E31 vẫn pass ở MSW và backend mock; axe 0 lỗi serious / critical ở cả hai nền; test FD27 kiểm độ trễ thẻ (0, 200 ms) và lịch sử không có hiệu ứng.
+
 ### FS8 — Giao diện admin (tuỳ chọn)
 Đăng nhập admin (`/admin/login`, token riêng `sessionStorage["lqa.admin"]`), danh sách phản hồi (lọc 👍/👎, cursor), trang thống kê (`/admin/stats`, gồm khối `graph`). Chỉ làm khi FS0–FS7 xong và còn thời gian.
 
@@ -1274,6 +1292,7 @@ Thời điểm: **hoãn tới sau FS6** (mốc cứng mục 13). Contract v2.0.0
 ## Phụ lục D — Lịch sử thay đổi
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 1.8 | 2026-12-21 | **Font và màu chữ** (FT1): FD11 + FD33 chữ nội dung Be Vietnam Pro thay EB Garamond (tiêu đề giữ Cormorant); mục 6 dòng Font; 8.1 `--fg`, `--fg-2`, `--fg-muted` mới kèm tỉ lệ tương phản; 8.2 cỡ chữ nội dung nhỏ lại; FD34 thẻ căn cứ hiện lần lượt sau hiệu ứng gõ chữ; mục 13 FT1 |
 | 1.7 | 2026-12-21 | **Kết quả kiểm tra văn bản** (FDK2 phần 2) theo `docs/PRD.md` E.5, contract 5.7 (sau DK2): 9.6 `DocCheckCard`, trình xem mở từ server tới đúng đoạn, dải tệp dưới câu hỏi, `StageProgress` một dòng; 10.9 MSW trả `doc_check` thật; 12.2 E23 tới thẻ, E26, axe trên thẻ, `DOC_CHECK_ENABLED` ở đích backend, `withFilesOff`; mục 13 FDK2.8–2.14; B.3 nhãn kết quả |
 | 1.6 | 2026-12-16 | **Trình xem chữ của tệp** (FDK2 phần 1) theo `docs/PRD.md` E.9 `AttachmentViewer`, contract #27–#28: FDK2 tách 2 phần (phần 2 chờ DK2); 9.6 `AttachmentViewer`; 10.9 MSW #27–#28; 12.2 E31, axe trong trình xem, chờ 30 giây ở đích backend; phụ lục B.3 nhãn trình xem |
 | 1.5 | 2026-12-15 | **Tệp đính kèm** (FDK1) theo `docs/PRD.md` phụ lục E.9, contract v2.3.0: FD28–FD32 (📎 cần cả `attachments` và `doc_check` bật, tệp đầu tạo hội thoại, khay không persist, lỗi `ATTACHMENT_*` dưới composer — bong bóng làm sau, không kéo-thả / dán); 9.6 phần tệp; 10.6 lỗi `ATTACHMENT_*`; 10.9.4 kịch bản `attachment_*`, `attachments_off`; 12.2 E23–E30; mục 13 FDK1, FDK2; phụ lục B.3 |
