@@ -15,7 +15,7 @@ Nhánh `style/font`, tách từ `feat/attachments` ở `9414a13`, chưa push. Đ
 | FT1.4 | `dde2527` | `--fg` / `--fg-2` / `--fg-muted`: nền sáng `#1A100C` / `#2A1A14` / `#4A3A30`, nền tối `#F8F0E4` / `#E8DCCB` / `#CDBBA9` |
 | FT1.5 | — | Ảnh xem trước 390 và 1440 px, sáng và tối (script tạm, không commit); người dùng xem trực tiếp trên server mock |
 | FT1.8 | `5811768`, `362b03f` | Thẻ căn cứ của câu trả lời vừa gõ xong mờ dần lên lần lượt (200 ms giữa hai thẻ, 300 ms mỗi thẻ). Lịch sử, `prefers-reduced-motion`, thẻ tình huống và thẻ kiểm tra văn bản ⇒ hiện ngay. Test FD27 kiểm thêm độ trễ (0, 200 ms) và lịch sử không có hiệu ứng. `362b03f` sửa mã quyết định FD43 → FD34 |
-| (sửa) | `af5f9d7` | Trang Điều cuộn tới **đầu** khoản được trích (`block: "start"`, đã có `scroll-mt-24`) thay vì giữa khoản: font mới rộng hơn làm khoản 5 Điều 9 dài ra, căn giữa đẩy nhãn "Được trích dẫn" lên khỏi vùng nhìn (E15 lỗi ở 1024 px cả hai đích). PRD 9.10 chỉ ghi "cuộn tới khoản tô đầu tiên" |
+| (sửa) | `af5f9d7` | Trang Điều cuộn tới **đầu** khoản được trích (`block: "start"`, đã có `scroll-mt-24`) thay vì giữa khoản: font mới rộng hơn làm khoản 5 Điều 9 dài ra, căn giữa đẩy nhãn "Được trích dẫn" lên khỏi vùng nhìn (E15 lỗi ở 1024 px cả hai đích). PRD_FRONTEND 9.9 chỉ ghi "cuộn tới khoản tô đầu tiên" |
 | FT1.6 | `9c616dd`, `716e2c1`, (commit này) | `PRD_FRONTEND.md` v1.8; log này |
 
 ## Kết quả kiểm tra
