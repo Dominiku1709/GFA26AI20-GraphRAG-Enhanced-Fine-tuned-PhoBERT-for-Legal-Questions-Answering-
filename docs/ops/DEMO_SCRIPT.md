@@ -65,11 +65,11 @@ Nói rõ điều này khi đưa ảnh lên.
 
 | # | Màn hình / thao tác | Tệp / câu hỏi | Muốn cho thấy | Thời gian | Lần tập |
 |---|---|---|---|---|---|
-| O | Chọn **"Kiểm tra văn bản"**, bấm 📎, chọn ảnh | `B1_qd_xu_phat_01__chup_dien_thoai.jpg` (quyết định xử phạt **chụp nghiêng bằng điện thoại**); gõ: *Quyết định này trích các căn cứ có đúng không, mức phạt có khớp không?* | Thẻ tệp "Đang đọc…" → "Sẵn sàng": OCR (Tesseract) chạy trên CPU của laptop, ảnh được nắn thẳng trước khi đọc. Nút gửi khoá cho tới khi đọc xong | đọc: (DK4.8) | |
-| P | Gửi | (như O) | Thẻ "Kết quả kiểm tra văn bản": **6 căn cứ: 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại**. NĐ 13/2023 "Hết hiệu lực" (thay bằng NĐ 356/2025); khoản 9 Điều 53 NĐ 330 "Không tồn tại" (Điều 53 chỉ có 5 khoản); 150.000.000 đồng "Không khớp" khung 70–100 triệu. Không gọi LLM nên trả gần như ngay | (DK4.8) | |
-| Q | Trên thẻ kết quả, bấm "Tệp 1 · trang 1 · đoạn …" | — | Trình xem chữ mở đúng đoạn đã đọc được; chữ đã **che thông tin cá nhân** ([SĐT], [EMAIL]); "Sửa" để sửa chữ OCR đọc sai | — | |
+| O | Chọn **"Kiểm tra văn bản"**, bấm 📎, chọn ảnh | `B1_qd_xu_phat_01__sach.png` (ảnh quyết định xử phạt mẫu); gõ: *Quyết định này trích các căn cứ có đúng không, mức phạt có khớp không?* | Thẻ tệp "Đang đọc…" → "Sẵn sàng": OCR (Tesseract) chạy trên CPU của laptop. Nút gửi khoá cho tới khi đọc xong | đọc ~0,6 s (lần đầu ~1,1 s) | |
+| P | Gửi | (như O) | Thẻ "Kết quả kiểm tra văn bản": **6 căn cứ: 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại**. NĐ 13/2023 "Hết hiệu lực" (thay bằng NĐ 356/2025); khoản 9 Điều 53 NĐ 330 "Không tồn tại" (Điều 53 chỉ có 5 khoản); 150.000.000 đồng "Không khớp" khung 70–100 triệu. Không gọi LLM nên trả gần như ngay | <0,1 s | |
+| Q | Trên thẻ kết quả, bấm "Tệp 1 · trang 1 · đoạn …" | — | (vd "đoạn 4" của dòng khoản 9 Điều 53) Trình xem chữ mở đúng đoạn đã đọc được; chữ đã **che thông tin cá nhân** ([SĐT], [EMAIL]); "Sửa" để sửa chữ OCR đọc sai | — | |
 | R | Bấm mã `ND330_2026.D53.K3.Pa` trên thẻ | — | Mở trang Điều 53, điểm a khoản 3 được tô sáng: kết quả kiểm tra dẫn về đúng corpus | — | |
-| S | Trang mới, "Kiểm tra văn bản", 📎 ảnh thẻ căn cước giả | `CHAN_giay_to_01__sach.png` | Hộp thoại "Tệp có vẻ là giấy tờ tùy thân…" → bấm **"Gỡ tệp"**: hệ thống nhắc không gửi giấy tờ, tệp bị xoá | đọc: (DK4.8) | |
+| S | Trang mới, "Kiểm tra văn bản", 📎 ảnh thẻ căn cước giả | `CHAN_giay_to_01__sach.png` | Hộp thoại "Tệp có vẻ là giấy tờ tùy thân…" → bấm **"Gỡ tệp"**: hệ thống nhắc không gửi giấy tờ, tệp bị xoá | đọc ~0,3 s | |
 
 Nói khi làm O–S:
 - "Tệp gốc **không được lưu**: đọc chữ xong là xoá; chỉ giữ phần chữ đã che thông tin cá nhân, tự xoá sau 24 giờ."
@@ -79,8 +79,9 @@ Nói khi làm O–S:
   bằng lời (tệp ở chế độ tình huống đang hoãn, PRD D37).
 
 Khi lỗi: thẻ tệp báo "Không đọc được chữ" hoặc treo "Đang đọc…" quá 30 giây ⇒ mở **video dự phòng** (mục 7),
-không sửa máy trước hội đồng. Kết quả khác 6 căn cứ (ảnh chụp điện thoại đọc sai một cụm) ⇒ làm lại với
-`B1_qd_xu_phat_01__sach.png`.
+không sửa máy trước hội đồng. **Không dùng** bản `__chup_dien_thoai.jpg` cho O: chạy thử 21/12 trên Docker, OCR đọc sai cụm "khoản 9 Điều 53"
+nên dòng đó ra "Ngoài phạm vi" thay vì "Không tồn tại" (5 dòng còn lại và con số vẫn đúng). Nếu hội đồng hỏi ảnh
+chụp điện thoại: đưa bản đó lên, nói thẳng OCR đọc sai một cụm và chỉ cho thấy trình xem chữ + nút "Sửa" để sửa chữ.
 
 ## 4. Nói gì trong lúc chờ
 Câu tra cứu mất 5–15 giây, câu tình huống 15–50 giây. Đừng im lặng; chỉ vào thanh tiến trình:
@@ -127,7 +128,7 @@ tiếng: lời thuyết minh nói trực tiếp khi chiếu.
 
 | Cảnh | Nội dung | Độ dài gợi ý |
 |---|---|---|
-| 1 | Chọn "Kiểm tra văn bản", 📎 ảnh B1 chụp điện thoại, dừng 2 giây ở thẻ "Đang đọc…" rồi "Sẵn sàng" | ~10 s |
+| 1 | Chọn "Kiểm tra văn bản", 📎 ảnh `B1_qd_xu_phat_01__sach.png`, dừng 2 giây ở thẻ "Đang đọc…" rồi "Sẵn sàng" | ~10 s |
 | 2 | Gõ câu hỏi O, gửi; dừng **5 giây** trên thẻ kết quả, cuộn chậm qua 6 căn cứ và phần đối chiếu con số | ~20 s |
 | 3 | Bấm "Tệp 1 · trang 1 · đoạn …" → trình xem chữ; dừng 3 giây; đóng | ~10 s |
 | 4 | Bấm `ND330_2026.D53.K3.Pa` → trang Điều 53 tô sáng; quay lại | ~10 s |
