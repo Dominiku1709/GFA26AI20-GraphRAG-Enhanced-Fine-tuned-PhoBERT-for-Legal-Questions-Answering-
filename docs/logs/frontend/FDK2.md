@@ -1,4 +1,4 @@
-# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG (2026-12-21), chờ sign-off; phần 2 làm được (DK2 đã duyệt 2026-12-20)
+# FDK2 — Kiểm tra văn bản, giao diện — phần 1 XONG, đã sign-off (2026-12-21); phần 2 XONG (2026-12-21), chờ sign-off
 
 Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `docs/PRD.md` phụ lục E.9 (`AttachmentViewer`); contract v2.3.0 (#27–#28, mục 5.6); `docs/PRD_FRONTEND.md` v1.6 (9.6, 10.9, 12.2 E31, mục 13 FDK2, B.3). Mọi code nằm trong `frontend/`, không chạm `backend/` và contract.
 
@@ -42,9 +42,48 @@ Nhánh `feat/attachments` (không làm trên `main`, chưa push). Đặc tả: `
 - [x] axe 0 lỗi serious / critical trong trình xem (đang đọc và đang sửa), sáng và tối.
 
 ## Còn tồn đọng
-- **Phần 2** (`DocCheckCard`, stage `checking_references`, dải tệp trong lịch sử, MSW trả `doc_check` thật, E26): DK2 đã duyệt 2026-12-20, contract có `assistant_message_doc_check.json`; liệt kê việc và chờ xác nhận sau sign-off phần 1. E23 hiện vẫn chờ 409 ở cả 2 đích (backend E2E chưa bật `doc_check`), sẽ đổi ở phần 2.
+- Phần 2: xem bên dưới.
 - Push nhánh `feat/attachments`: người dùng tự làm; CI chưa chạy lần nào trên nhánh này.
 - Bong bóng lỗi kiểu chatbot: vẫn hoãn (FD31).
 
-## Sign-off
+## Sign-off phần 1
+Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-21 | Ghi chú: Duyệt sau khi chạy đủ kiểm tra cuối phiên; nhánh `feat/attachments` chưa push, chưa chạy CI
+
+---
+
+# Phần 2 — kết quả kiểm tra văn bản (2026-12-21)
+
+Đặc tả: `docs/PRD.md` E.5, E.9 (`DocCheckCard`); contract v2.3.0 mục 5.7, quy tắc 23, 8.25–8.26, bảng enum mục 6; ví dụ thật `assistant_message_doc_check.json`; `docs/PRD_FRONTEND.md` v1.7 (9.6, 10.9, 12.2 E23 / E26, mục 13 FDK2.8–2.14, B.3).
+
+## Quyết định của người dùng (2026-12-21)
+"ok theo khuyến nghị, giữ câu contract, làm cả bấm mở đoạn":
+1. Câu trạng thái giữ theo contract 4.4: "Đang kiểm tra các căn cứ được viện dẫn…" (prompt ghi "Đang đối chiếu căn cứ…").
+2. Bấm "Tệp n · trang p · đoạn k" của một căn cứ ⇒ mở trình xem tới đúng đoạn; dải tệp trong lịch sử cũng mở trình xem.
+
+## Đã làm
+| Việc | Commit | Nội dung |
+|---|---|---|
+| FDK2.8 | `5b5767e` | MSW: bỏ phần giả `/meta.doc_check` + 409; `/meta.doc_check` từ `meta.json` (`attachments_off` ⇒ tắt); câu `doc_check` hợp lệ ⇒ `message.created` → `checking_references` → `answer` (ví dụ thật, `attachment_ids` theo request) → `done`; chỉ `rate_limited` áp vào (quy tắc 8.26); unit test mock viết lại |
+| FDK2.9 | `93e85f0` | Nhãn kết quả căn cứ / con số theo contract 6 (`Record` trên enum sinh từ contract: thiếu giá trị ⇒ lỗi kiểu), `DOC_CHECK_TEXTS`, `chunkLabel` + test |
+| (sửa test) | `b6588c1` | `modes.test.ts` tự đặt `doc_check: null`: từ DK2 `meta.json` có `doc_check` bật nên 2 test cũ hỏng |
+| FDK2.10–2.11 | `7875784` | `DocCheckCard` (tóm tắt, căn cứ, con số, câu miễn trừ); mã mở trang Điều `?hl=`; `OpenInViewer`; trình xem nhận `ViewerTarget` (từ khay hoặc từ server), cuộn tới và viền đoạn; `AssistantMessage` hiện thẻ, `refused` ⇒ `content`, không huy hiệu "Đã kiểm tra trích dẫn"; `StageProgress` một dòng |
+| FDK2.12 | `839f744` | `MessageFiles` dưới câu hỏi (từ `attachment_ids` của câu trả lời), xám khi hết hạn; câu trả lời tạm mang `attachment_ids` |
+| FDK2.13 | `b8dfd85` | E23 kết thúc ở thẻ kết quả; E26 mới; axe trên thẻ; `DOC_CHECK_ENABLED=true` ở đích backend; `withDocCheck` thay bằng `withFilesOff` (E30) |
+| FDK2.14 | (commit này) | `PRD_FRONTEND.md` v1.7; phần này của log |
+
+## Lệch PRD / ghi chú
+- **`attachment_ids` chỉ có ở câu trả lời.** Prompt ghi "tin user và tin assistant đều có", nhưng contract `UserMessage` không có trường này (backend có lưu trong DB nhưng không trả qua API). Không đổi contract: dải tệp lấy từ câu trả lời có `reply_to` là câu hỏi đó.
+- **`refused` chưa có test**: contract không có ví dụ, backend mock luôn đọc ra cùng một văn bản có căn cứ. Chỉ đọc code: hiện `content` như câu từ chối khác.
+- **Kết quả `out_of_corpus` / `unresolved` và con số `match` / `not_checkable`** chưa xuất hiện trong ví dụ ⇒ nhãn và màu chỉ kiểm bằng kiểu dữ liệu.
+- Thẻ dùng **danh sách**, không dùng bảng như chữ "bảng căn cứ" của E.9, để không tràn ở 390 px.
+- Câu `doc_check` hiện `content` khi thiếu khối `doc_check`: `content` đã có câu miễn trừ, frontend vẫn thêm `disclaimer` ⇒ có thể lặp một câu (không gặp với server đúng contract).
+
+## Chạy cuối phiên (phần 2)
+CHẠY_CUỐI_2
+
+## DoD FDK2 phần 2
+- [x] E26 qua trên MSW và backend mock (backend chạy bộ kiểm tra thật).
+DOD_2
+
+## Sign-off phần 2
 Người duyệt: | Ngày: | Ghi chú:
