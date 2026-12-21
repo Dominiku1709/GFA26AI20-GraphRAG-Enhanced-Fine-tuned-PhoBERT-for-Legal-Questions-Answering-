@@ -950,3 +950,19 @@ Người dùng chọn "OK DK4 phần 2, dùng nhánh style/font, thêm vào .env
 
 ### Sign-off
 - Người duyệt: | Ngày: | Ghi chú:
+
+## Chuẩn bị demo — nghiệm thu câu hỏi thực tế (2026-12-21) — ngoài session PRD
+Người dùng: "làm việc chuẩn bị demo trước" (việc 4a–4c của danh sách 2026-11-21). Chỉ tài liệu, không đổi code.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| 4c Thử 5 câu gõ **không dấu** (N010, N060, N023, L11, L07) trên Docker qua nginx: **0/5 đúng** (3 từ chối, 1 nói "không có quy định", 1 trích nguyên văn sai chủ đề); cùng câu có dấu đều đúng. Kết quả `runs/khong_dau_21-12.json` (gitignore); đã xoá tài khoản thử | (commit này) |
+| 4b `docs/eval/NGHIEM_THU_CAU_HOI_THUC_TE.md`: 3 lần chạy (R 21/11, L 21/11, K 21/12), kiểu lỗi, nguyên nhân, lời dặn, hướng sửa | (commit này) |
+| 4a `docs/ops/DEMO_SCRIPT.md` mục 5: 2 dòng "Hội đồng tự gõ câu hỏi" (gõ có dấu, một khái niệm mỗi lần, hỏi về quy định) và "Câu gõ không dấu bị từ chối" | (commit này) |
+
+### Vấn đề tồn đọng
+- Cột "Bạn chấm" trong `runs/real_test_qa.xlsx` và `runs/real_test_luat.xlsx` còn trống.
+
+### Đề xuất (ngoài PRD, chưa làm)
+- 4 mức sửa ở `docs/eval/NGHIEM_THU_CAU_HOI_THUC_TE.md` mục 5 (gợi ý / cảnh báo câu không dấu ở frontend; nút "Hỏi từng khái niệm"; tách câu nhiều khái niệm; khôi phục dấu). Làm sau buổi bảo vệ; mức 3–4 cần chạy lại parity.

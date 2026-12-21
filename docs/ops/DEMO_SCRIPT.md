@@ -100,6 +100,8 @@ Câu tra cứu mất 5–15 giây, câu tình huống 15–50 giây. Đừng im 
 | Tình huống ra "không kết luận" (khung dựng sẵn) | Như trên, cho chế độ tình huống: chỉ liệt kê quy định để người dùng tự đối chiếu |
 | Tình huống kết luận khác lần tập | Thừa nhận: mô hình 4B chưa ổn định với suy luận nhiều bước, đó là lý do chế độ này gắn nhãn **thử nghiệm**; số liệu chấm tay ở luận văn |
 | Báo "Hệ thống đang bận" / "hỏi quá nhanh" | Đúng thiết kế (một GPU; giới hạn 3 câu tình huống/phút mỗi tài khoản). Đổi sang tài khoản `demo.2` |
+| Hội đồng tự gõ câu hỏi | Trước khi họ gõ, dặn 3 điều: **gõ có dấu** (chạy thử 21/12: 5/5 câu gõ không dấu bị sai hoặc từ chối, cùng câu có dấu thì đúng); **một khái niệm mỗi lần** (hỏi 11 khái niệm trong một câu chỉ ra 2); **hỏi về quy định pháp luật**, không hỏi kiến thức kỹ thuật chung như "DDoS là gì" (luật không có, LLM có thể ghép luật vào). Chi tiết: `docs/eval/NGHIEM_THU_CAU_HOI_THUC_TE.md` |
+| Câu gõ không dấu bị từ chối / trả sai | Nói thẳng: app làm việc trên văn bản luật có dấu, chưa khôi phục dấu cho câu hỏi; gõ lại câu có dấu |
 | Treo quá 60 giây | RUNBOOK mục 3. Trong lúc đó chuyển sang chế độ Trích nguyên văn (F) để demo tiếp |
 
 ## 6. Câu hỏi dự phòng (hội đồng muốn xem thêm)
