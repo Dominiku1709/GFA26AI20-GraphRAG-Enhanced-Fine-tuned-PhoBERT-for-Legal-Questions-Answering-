@@ -1,4 +1,4 @@
-# FT1 — Font và màu chữ — XONG, chờ sign-off
+# FT1 — Font và màu chữ — XONG, đã sign-off (2026-12-21)
 
 Nhánh `style/font`, tách từ `feat/attachments` ở `9414a13`, chưa push. Đặc tả: `PRD_FRONTEND.md` v1.8 (FD11, FD33, FD34, 8.1, 8.2, mục 13 FT1).
 
@@ -33,4 +33,4 @@ Nhánh `style/font`, tách từ `feat/attachments` ở `9414a13`, chưa push. Đ
 - Số kiểu cổ của Cormorant ở tên căn cứ ("NĐ 332/2026") giữ nguyên theo quyết định 3.
 
 ## Sign-off
-Người duyệt: | Ngày: | Ghi chú:
+Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-21 | Ghi chú: Duyệt; giữ cách cuộn tới đầu khoản (`af5f9d7`). Nhánh `style/font` chưa push, chưa chạy CI
