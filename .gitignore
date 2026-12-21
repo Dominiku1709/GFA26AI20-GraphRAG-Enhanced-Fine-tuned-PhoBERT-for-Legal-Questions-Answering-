@@ -69,6 +69,8 @@ docs/writting/
 docs/fix/
 # QA set provenance notes (mention test-set hashes and review process): local only
 docs/qa_sets/
+# Handoff notes for other coding agents (internal status, mentions test material): local only
+docs/handoff/
 /*.docx
 ~$*
 # Team design inputs for the attachment feature (content copied into PRD appendix E) + LibreOffice lock files
