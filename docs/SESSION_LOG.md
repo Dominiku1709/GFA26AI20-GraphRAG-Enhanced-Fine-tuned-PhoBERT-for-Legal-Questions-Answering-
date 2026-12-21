@@ -907,3 +907,46 @@ Máy đo là laptop demo, giống lần load test S4.
 
 ### Sign-off
 - Người duyệt: người dùng (xác nhận qua chat, Claude ghi hộ) | Ngày: 2026-12-21 | Ghi chú: Duyệt DK4 phần 1; giữ cả 4 chỗ tự quyết. Q-DK1: người dùng chốt `OCR_WARN_CONF` = 0,70 (2026-12-21, `4e13d74`). Cùng lúc thử ảnh bài đăng Facebook của VIAGS (lưu ngoài git ở `docs/test_images/them/`): độ tin cậy 0,949, không cảnh báo, chữ đọc gần đúng hết; `doc_check` không thấy căn cứ nào (bài không viện dẫn luật).
+
+## DK4 phần 2 — Kịch bản + video dự phòng cho Kiểm tra văn bản (2026-12-21) — xong phần Claude, chờ video + duyệt
+Người dùng chọn "OK DK4 phần 2, dùng nhánh style/font, thêm vào .env". Làm trên nhánh `style/font`
+(= `feat/attachments` + 10 commit font FT1), để video có giao diện sẽ dùng khi bảo vệ.
+
+### Đã làm
+| Việc | Commit |
+|---|---|
+| `.env` thêm `ATTACHMENTS_ENABLED=true`, `DOC_CHECK_ENABLED=true` (file gitignore, không commit) | — |
+| Sửa lỗi chặn OCR trong Docker: `.env` có `TESSERACT_CMD` là đường dẫn Windows, `env_file` chép nguyên vào container Linux. Compose đặt lại `TESSERACT_CMD: ""` cho service `api` (rỗng = dùng `tesseract` trong PATH của image) | `395013e` |
+| DK4.6 `docs/ops/DEMO_SCRIPT.md` mục 3b (bước O–S: ảnh B1 → 6 căn cứ, trình xem chữ, mã điều luật, cảnh báo giấy tờ tùy thân; câu nói mẫu; khi lỗi) và mục 7 (video dự phòng: chuẩn bị, cách quay, 5 cảnh) | `a0b4f70`, `a802354` |
+| DK4.7 `docs/ops/RUNBOOK.md`: cờ bật tính năng, migration head 0006, 2 dòng kiểm tra (`/meta`, `tesseract --list-langs`), sự cố → video dự phòng / cờ tắt D42, quyền riêng tư của tệp | `a0b4f70` |
+| DK4.8 Build lại `legalqa-api` + `legalqa-web` từ `style/font`, chạy thử O, P, S qua nginx (cổng 8090) bằng script tạm (ngoài repo, dùng `Account` của `loadtest/attachments.py`) | — |
+| DK4.10 Xoá image `legalqa-api:dk4-measure` và tài khoản thử `lt.dk4.d2f97427` | — |
+
+### Kết quả chạy thử trên Docker (Tesseract 5.5.0 trong image)
+| Bước | Kết quả | Thời gian |
+|---|---|---|
+| O/P `B1_qd_xu_phat_01__sach.png` × 2 | Đúng E.5.2: 6 căn cứ, 4 hợp lệ, 1 hết hiệu lực, 1 không tồn tại (`ND330_2026.D53.K9`, đoạn 4), 150.000.000 đồng không khớp; `llm_calls = 0`; độ tin cậy 0,947, không cảnh báo | đọc 0,58–0,60 s; trả lời 29–45 ms |
+| O/P `B1_qd_xu_phat_01__chup_dien_thoai.jpg` × 2 | **Khác mong đợi**: OCR đọc sai cụm "khoản 9 Điều 53" ⇒ `out_of_corpus` thay cho `not_found` (5 dòng còn lại và con số đúng); độ tin cậy 0,949 nên không có cảnh báo `LOW_CONFIDENCE` (khớp ghi chú Q-DK1 ở DK4 phần 1) | đọc 1,13 s (lần đầu) / 0,60 s; trả lời 45–85 ms |
+| S `CHAN_giay_to_01__sach.png` | `ID_DOCUMENT`; xoá tệp 204 | đọc 0,25 s |
+
+⇒ Kịch bản và video dùng ảnh **sạch**; ảnh chụp điện thoại chỉ đưa ra nếu hội đồng hỏi (DEMO_SCRIPT 3b).
+
+### Kiểm tra
+- `ruff check` + `ruff format --check`: sạch.
+- `pytest -m "not integration and not parity"`: **490 passed, 1 skipped**.
+- `/health` qua nginx: mọi thành phần `up`; `/meta`: `attachments.enabled`, `doc_check.enabled` đều `true`; migration `0006 (head)`; đồng hồ container lệch < 1 s.
+- Log API của lần chạy thử: 195 dòng, toàn INFO, không có nội dung câu hỏi; 5 dòng "Attachment … ready" chỉ có mã tệp, số trang, số ký tự, thời gian.
+
+### Chỗ tự quyết
+1. Sửa `docker-compose.yml` (một dòng, `fix:`) thay vì bảo người dùng xoá `TESSERACT_CMD` khỏi `.env`: `.env` vẫn đúng cho API native.
+2. Chạy thử bằng API (script) thay vì bấm trên giao diện; phần giao diện (thẻ kết quả, trình xem, hộp thoại) đã có E2E E23–E31 ở chat frontend. Lần bấm thật là lúc người dùng tập + quay video.
+3. Đổi ảnh của bước O từ bản chụp điện thoại sang bản sạch sau khi thấy kết quả khác.
+4. Không tự quay video: quay bằng Playwright cần sửa `frontend/` (việc của chat frontend).
+
+### Vấn đề tồn đọng
+- **DK4.9 video**: người dùng quay theo DEMO_SCRIPT mục 7, lưu ngoài git (`runs/video/`). DK4 đóng khi có video.
+- Image `latest` giờ là bản `style/font` (có tính năng đính kèm). Muốn chạy lại bản `main` phải build lại từ `main`.
+- Chưa đo: PDF scan nhiều trang trong Docker, nhiều người cùng tải tệp (như DK4 phần 1).
+
+### Sign-off
+- Người duyệt: | Ngày: | Ghi chú:
