@@ -62,12 +62,12 @@ chạy API native; trong Docker, compose đặt lại thành rỗng để dùng 
 - Xoá dữ liệu: `cd backend && uv run python scripts/purge_logs.py` (chạy thử) → `--yes` để xoá thật. Luôn xoá hội thoại người dùng đã xoá; sau `LOG_RETENTION_UNTIL` (2026-12-31) xoá toàn bộ hội thoại. Tài khoản giữ nguyên.
 - Truy vấn thống kê thủ công: `docs/ops/queries.sql`.
 - Tệp đính kèm: tệp gốc (ảnh, PDF) **không được lưu**, xoá ngay sau khi đọc chữ. Chữ đọc được (đã che thông tin cá nhân) tự xoá sau `ATTACH_TTL_HOURS` (24 giờ) hoặc khi xoá hội thoại. Log chỉ ghi mã tệp, số trang, số ký tự, thời gian.
-- **Xoá tài khoản thử** (load test `lt.*`, kiểm DoD `dod.*`, test `e2e.*`) trước buổi demo hoặc trước khi host, để `/admin/stats` không tính câu hỏi thử. Xoá tài khoản thì hội thoại, tin nhắn và phản hồi của tài khoản đó bị xoá theo (khoá ngoại `CASCADE`).
+- **Xoá tài khoản thử** (load test `lt.*`, kiểm DoD `dod.*`, test `e2e.*` và `e2e_docker_*`) trước buổi demo hoặc trước khi host, để `/admin/stats` không tính câu hỏi thử. Xoá tài khoản thì hội thoại, tin nhắn và phản hồi của tài khoản đó bị xoá theo (khoá ngoại `CASCADE`).
   ```bash
   # đếm trước
-  docker compose exec -T postgres psql -U legalqa legalqa -c "SELECT count(*) FROM users WHERE username ~ '^(lt|dod|e2e)\.'"
+  docker compose exec -T postgres psql -U legalqa legalqa -c "SELECT count(*) FROM users WHERE username ~ '^(lt|dod|e2e)[._]'"
   # xoá thật
-  docker compose exec -T postgres psql -U legalqa legalqa -c "DELETE FROM users WHERE username ~ '^(lt|dod|e2e)\.'"
+  docker compose exec -T postgres psql -U legalqa legalqa -c "DELETE FROM users WHERE username ~ '^(lt|dod|e2e)[._]'"
   ```
 - Sao lưu trước khi xoá (tuỳ chọn): `docker compose exec -T postgres pg_dump -U legalqa legalqa > backup.sql`. File này chứa dữ liệu người dùng: **không commit**, xoá khi xong.
 
