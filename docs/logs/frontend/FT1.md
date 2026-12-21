@@ -15,14 +15,16 @@ Nhánh `style/font`, tách từ `feat/attachments` ở `9414a13`, chưa push. Đ
 | FT1.4 | `dde2527` | `--fg` / `--fg-2` / `--fg-muted`: nền sáng `#1A100C` / `#2A1A14` / `#4A3A30`, nền tối `#F8F0E4` / `#E8DCCB` / `#CDBBA9` |
 | FT1.5 | — | Ảnh xem trước 390 và 1440 px, sáng và tối (script tạm, không commit); người dùng xem trực tiếp trên server mock |
 | FT1.8 | `5811768`, `362b03f` | Thẻ căn cứ của câu trả lời vừa gõ xong mờ dần lên lần lượt (200 ms giữa hai thẻ, 300 ms mỗi thẻ). Lịch sử, `prefers-reduced-motion`, thẻ tình huống và thẻ kiểm tra văn bản ⇒ hiện ngay. Test FD27 kiểm thêm độ trễ (0, 200 ms) và lịch sử không có hiệu ứng. `362b03f` sửa mã quyết định FD43 → FD34 |
-| FT1.6 | `9c616dd`, (commit này) | `PRD_FRONTEND.md` v1.8; log này |
+| (sửa) | `af5f9d7` | Trang Điều cuộn tới **đầu** khoản được trích (`block: "start"`, đã có `scroll-mt-24`) thay vì giữa khoản: font mới rộng hơn làm khoản 5 Điều 9 dài ra, căn giữa đẩy nhãn "Được trích dẫn" lên khỏi vùng nhìn (E15 lỗi ở 1024 px cả hai đích). PRD 9.10 chỉ ghi "cuộn tới khoản tô đầu tiên" |
+| FT1.6 | `9c616dd`, `716e2c1`, (commit này) | `PRD_FRONTEND.md` v1.8; log này |
 
 ## Kết quả kiểm tra
 - `tsc -b`, eslint, prettier: sạch.
 - Vitest: 15 tệp, 79 test qua. Một lần lỗi đồng loạt cả 15 tệp ("Vitest failed to find the current suite") khi server dev đang chạy song song; chạy lại 3 lần đều qua, chưa rõ nguyên nhân.
 - Build + `check:no-msw`: qua.
-- E2E MSW toàn bộ: (điền sau)
-- E2E backend mock toàn bộ (2 workers): (điền sau)
+- E2E MSW toàn bộ (trước bản sửa `af5f9d7`): 143 qua, 1 lỗi (E15 ở 1024 px).
+- E2E backend mock toàn bộ (2 workers, trước bản sửa): 125 qua, 18 bỏ qua có chủ đích, 1 lỗi (E15 ở 1024 px, cùng nguyên nhân).
+- Sau bản sửa: `documents.e2e.ts` MSW chạy 2 lần, 12/12 qua; `documents` + `attachments` + `a11y` backend 45 qua, 3 bỏ qua (chỉ MSW); `attachments` + `a11y` MSW 42/42 qua. Các tệp còn lại không chạm trang Điều nên không chạy lại.
 
 ## Lệch PRD / ghi chú
 - Tỉ lệ tương phản ở 8.1 tính trên `--bg` (`#FBF7EE` / `#1C1114`), cùng cách các dòng cũ.
