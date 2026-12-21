@@ -79,11 +79,17 @@ Người duyệt: người dùng (PhucTH) | Ngày: 2026-12-21 | Ghi chú: Duyệ
 - Câu `doc_check` hiện `content` khi thiếu khối `doc_check`: `content` đã có câu miễn trừ, frontend vẫn thêm `disclaimer` ⇒ có thể lặp một câu (không gặp với server đúng contract).
 
 ## Chạy cuối phiên (phần 2)
-CHẠY_CUỐI_2
+- `npm run lint`, `typecheck`, `prettier --check .`: sạch.
+- `npm run test`: 15 file, 79 test qua.
+- `npm run build` + `check:no-msw`: qua, `dist/` không có MSW. JS tải ban đầu **200,1 KB gzip** (phần 1: 198,5 KB; giới hạn 250 KB).
+- E2E `attachments.e2e.ts`: MSW 36/36; backend mock 33 qua + 3 bỏ qua (E29 chỉ MSW). E26 qua ở backend, nơi bộ kiểm tra chạy thật: ra đúng 6 căn cứ và 1 con số như ví dụ.
+- E2E toàn bộ, MSW (4 luồng): **142 qua, 2 hỏng** (E1 và E15, cùng ở 1440 px, cùng lỗi `toHaveURL`; 12,8 phút). Chạy lại riêng 2 test này 3 lần ở cả 3 khổ: **27/27 qua** ⇒ chập chờn khi máy tải nặng, không do FDK2 (hai test không đụng phần tệp).
+- E2E toàn bộ, backend mock (2 luồng, như CI): **126 qua, 18 bỏ qua** (kịch bản chỉ MSW có), 0 lỗi (12,3 phút).
 
 ## DoD FDK2 phần 2
 - [x] E26 qua trên MSW và backend mock (backend chạy bộ kiểm tra thật).
-DOD_2
+- [x] E1–E31 vẫn qua trên cả 2 đích (E1, E15 chập chờn một lần ở MSW, chạy lại qua).
+- [x] axe 0 lỗi serious / critical trên thẻ kết quả, sáng và tối.
 
 ## Sign-off phần 2
 Người duyệt: | Ngày: | Ghi chú:
